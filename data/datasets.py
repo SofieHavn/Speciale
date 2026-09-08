@@ -1,7 +1,6 @@
-import struct
 import torch 
 from torch.utils.data import Dataset
-from data.preprocessing import PreprocessingStrategy
+from data.preparation import PreparationStrategy
 from abc import ABC
 
 from entities.bbox import Bbox
@@ -11,9 +10,10 @@ class AbstractDataset(Dataset, ABC):
     """
     
     """
-    def __init__(self, root_dir: str, strategy: PreprocessingStrategy, ext: str):
+
+    def __init__(self, image_dir_path: str, bbox_dir_path: str, hierarchy_path: str, strategy: PreparationStrategy, ext: str):
         self.strategy = strategy
-        self.strategy.prepare(root_dir, ext)
+        self.strategy.prepare(image_dir_path, ext, hierarchy_path, bbox_dir_path)
 
     def __len__(self) -> int:
         return len(self.strategy)
@@ -21,7 +21,6 @@ class AbstractDataset(Dataset, ABC):
     def __getitem__(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox]:
         return self.strategy.sample(idx)
 
-
 class CropAndWeed(AbstractDataset):
-    def __init__(self, root_dir: str, strategy: PreprocessingStrategy):
-        super().__init__(root_dir, strategy, ext="*.jpg")
+    def __init__(self, image_dir_path: str, bbox_dir_path: str, hierarchy_path: str, strategy: PreparationStrategy):
+        super().__init__(image_dir_path, bbox_dir_path, hierarchy_path, strategy, ext="*.jpg")
