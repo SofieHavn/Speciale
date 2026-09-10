@@ -1,10 +1,12 @@
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from data_processing.datasets import CropAndWeed
 from data_processing.preparation import CropAndWeedPreparationStrategy
 from torch.utils.data import DataLoader
 from pathlib import Path
 import os
-import matplotlib.pyplot as plt
 import pandas as pd
 from config import HIERARCHY_PATH, BBOX_DIR_PATH, IMAGE_DIR_PATH
 

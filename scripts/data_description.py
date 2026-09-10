@@ -1,9 +1,15 @@
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+
 from data_processing.datasets import CropAndWeed
 from data_processing.preparation import CropAndWeedPreparationStrategy
 from torch.utils.data import DataLoader
 from pathlib import Path
 import matplotlib.pyplot as plt
+from matplotlib.container import BarContainer
 import pandas as pd
+from typing import cast
 from config import HIERARCHY_PATH
 
 df = pd.read_csv("prepared_data.csv")
@@ -40,7 +46,7 @@ print("not a number bbox number ", df["bbox_number"].isna().sum())
 print("not a number image_path ", df["image_path"].isna().sum())
 
 # plot hierarchy id value counts
-axes = df_joined["species"].value_counts().plot(kind='bar', title='Label distribution')
+axes = df_joined["species"].value_counts().plot(kind='bar', figsize=(16, 6), title='Label distribution')
 
 axes.set_ylabel("Number of samples")
 axes.set_xlabel("Label")
