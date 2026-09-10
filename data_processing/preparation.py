@@ -45,7 +45,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         search_path = os.path.join(self.image_dir_path, "**", ext)
         image_path_list = glob.glob(search_path, recursive=True)
 
-        for image_path in image_path_list[:10]:  # Limit to first 10 images for testing
+        for image_path in image_path_list: 
             print(image_path)
             image_name = Path(os.path.basename(image_path)).stem
 
@@ -65,6 +65,8 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                 print(f"Warning: Bounding box file not found for {image_name} at {bbox_file_path}")
             except Exception as e:
                 print(f"Error processing bounding box for {image_name}: {e}")
+        
+        self.df.to_csv("prepared_data.csv", index=False)
 
     def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""

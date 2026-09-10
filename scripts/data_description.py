@@ -1,0 +1,49 @@
+from data_processing.datasets import CropAndWeed
+from data_processing.preparation import CropAndWeedPreparationStrategy
+from torch.utils.data import DataLoader
+from pathlib import Path
+import matplotlib.pyplot as plt
+import pandas as pd
+from config import HIERARCHY_PATH
+
+df = pd.read_csv("prepared_data.csv")
+hierarchy_df = pd.read_csv(HIERARCHY_PATH)
+
+df_joined = df.join(hierarchy_df.set_index("scientific_label_id"), on="hierarchy_id", how="left") 
+print(df_joined.head())
+#print(hierarchy_df.head())
+
+df["hierarchy_id"].value_counts()
+
+df["hierarchy_id"].unique()
+
+
+counts = df["hierarchy_id"].value_counts()
+
+#### Print class distribution statistics
+print(counts)
+print()
+print("Number of species:", df["hierarchy_id"].nunique())
+print("Total samples:", len(df))
+print("Smallest class:", counts.idxmin(), counts.min())
+print("Largest class:", counts.idxmax(), counts.max())
+print("Mean samples per species:", counts.mean())
+print("Median samples per species:", counts.median())
+
+#### print number of missing values in each column
+print("not a number hierarchy id ", df["hierarchy_id"].isna().sum())
+print("not a number left ", df["left"].isna().sum())
+print("not a number top ", df["top"].isna().sum())
+print("not a number right ", df["right"].isna().sum())
+print("not a number bottom ", df["bottom"].isna().sum())
+print("not a number bbox number ", df["bbox_number"].isna().sum())
+print("not a number image_path ", df["image_path"].isna().sum())
+
+# plot hierarchy id value counts
+axes = df_joined["species"].value_counts().plot(kind='bar', title='Label distribution')
+
+axes.set_ylabel("Number of samples")
+axes.set_xlabel("Label")
+
+#plt.show()
+plt.savefig("label_distribution.png", dpi=300, bbox_inches='tight')
