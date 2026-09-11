@@ -1,12 +1,19 @@
 from pathlib import Path
 
-#IMAGE_DIR_PATH = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/images"
-IMAGE_DIR_PATH = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data/images"
+PROJECT_ROOT = Path(__file__).resolve().parent  
 
-BBOX_DIR_PATH = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data/bboxes/Scientific"
+#IMAGE_DIR_PATH = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/images"
 #BBOX_DIR_PATH_SOFIE = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/bboxes/Scientific"
 
-PROJECT_ROOT = Path(__file__).resolve().parent  
-HIERARCHY_PATH = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
+IMAGE_DIR_PATH_CNW = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data/images"
+BBOX_DIR_PATH_CNW = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data/bboxes/Scientific"
 
-PREPARED_DATA_NAME = "prepared_data.csv"
+HIERARCHY_PATH_CNW = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
+
+PREPARED_DATA_NAME_CNW = "prepared_data_cnw.csv"
+
+
+## for bjerge data 
+IMAGE_DIR_PATH_BJERGE = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/Bjerge2023/hierarchicalTrain (Unzipped Files)/trainNIGBIF"
+HIERARCHY_PATH_BJERGE = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
+PREPARED_DATA_NAME_BJERGE = "prepared_data_bjerge.csv"

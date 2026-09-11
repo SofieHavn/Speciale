@@ -8,7 +8,7 @@ import os
 from abc import ABC, abstractmethod
 from PIL import Image
 
-from config import PREPARED_DATA_NAME
+from config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE
 from entities.bbox import Bbox
 from entities.hierarchy import Hierarchy
 
@@ -22,7 +22,7 @@ class PreparationStrategy(ABC):
         pass
 
     @abstractmethod
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox, str]:
+    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
         pass
 
     @abstractmethod
@@ -65,7 +65,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         
         self.df.to_csv(PREPARED_DATA_NAME, index=False)
 
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox, str]:
+    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["hierarchy_id"].iloc[idx]
@@ -101,4 +101,84 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         """Returns the length of the dataset."""
         return len(self.df)
     
+class BjergePreparationStrategy(PreparationStrategy):
+    """
+    Strategy for preparing crop and weed images.
+    """
+    def __init__(self, image_dir_path: str, hierarchy_path: str):
+        self.df = pd.DataFrame(columns=["image_path", "species_name"])
+        self.image_dir_path = image_dir_path
+        self.hierarchy_path = hierarchy_path
 
+    def prepare(self,  ext: str, ) -> None:
+
+    
+        search_path = os.path.join(self.image_dir_path, "**", ext)
+        # get list of folders
+        folder_list = [f for f in os.listdir(self.image_dir_path) if os.path.isdir(os.path.join(self.image_dir_path, f))]   
+        
+        for folder in folder_list:
+            species = ' '.join(folder.split(" ")[2:])
+            print(species)
+            search_path = os.path.join(self.image_dir_path, folder, ext)
+            print("Files and Directories in '% s':" % search_path)
+            obj = os.scandir(search_path)
+
+            # List all files and directories in the specified path
+            
+            for entry in obj:
+                if entry.is_dir() or entry.is_file():
+                    print(entry.name)
+
+        # for image_path in image_path_list: 
+        #     image_name = Path(os.path.basename(image_path)).stem
+
+        #     bbox_file_path = os.path.join(self.bbox_dir_path, f"{image_name}.csv")
+        #     try:
+        #         with open(bbox_file_path, 'r', newline='') as f:
+        #             bbox_data_list = list(csv.reader(f))
+        #             for i, bbox_data in enumerate(bbox_data_list):
+        #                 if len(bbox_data) == 7:
+        #                     left, top, right, bottom, label_id, _ , _ = map(int, bbox_data)
+        #                     if label_id != 255:
+        #                         self.df.loc[len(self.df)] = [image_path, i, label_id, left, top, right, bottom]
+        #                 else:
+        #                     print(f"Warning: Invalid bounding box data in {bbox_file_path}")
+        #     except FileNotFoundError: 
+        #         print(f"Warning: Bounding box file not found for {image_name} at {bbox_file_path}")
+        #     except Exception as e:
+        #         print(f"Error processing bounding box for {image_name}: {e}")
+        
+        # self.df.to_csv(PREPARED_DATA_NAME, index=False)
+
+    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+        """Samples an image and its corresponding hierarchy and bounding box."""
+        image_path = self.df["image_path"].iloc[idx]
+        species_name = self.df["species_name"].iloc[idx]
+        image = Image.open(image_path).convert('RGB')
+        return image, self.get_hierarchy(species_name), None, image_path
+    
+    def get_hierarchy(self, species_name: str) -> Hierarchy:
+        # read csv in hierarchy_path
+        hierarchy_df = pd.read_csv(self.hierarchy_path)
+
+        hierarchy_row = hierarchy_df[hierarchy_df['species'] == species_name]
+
+        if hierarchy_row.empty:
+            raise ValueError(f"No hierarchy found for species {species_name}")
+
+        row = hierarchy_row.iloc[0]
+
+        return Hierarchy(
+            kingdom=str(row["kingdom"]),
+            phylum=str(row["phylum"]),
+            class_=str(row["class"]),
+            order=str(row["order"]),
+            family=str(row["family"]),
+            genus=str(row["genus"]),
+            species=str(row["species"])
+        )
+
+    def __len__(self) -> int:
+        """Returns the length of the dataset."""
+        return len(self.df)

@@ -1,0 +1,10 @@
+,species,scientific_label_id,kingdom,phylum,class,order,family,genus
+0,Aglais urticae,100,Animalia,Arthropoda,Insecta,Lepidoptera,Nymphalidae,Aglais
+1,Vespula vulgaris,101,Animalia,Arthropoda,Insecta,Hymenoptera,Vespidae,Vespula  
+2,Bombus terrestris,102,Animalia,Arthropoda,Insecta,Hymenoptera,Apidae,Bombus 
+3,Bombus lapidarius,103,Animalia,Arthropoda,Insecta,Hymenoptera,Apidae,Bombus 
+4,Apis mellifera,104,Animalia,Arthropoda,Insecta,Hymenoptera,Apidae,Apis 
+5,Eupeodes corollae,105,Animalia,Arthropoda,Insecta,Diptera,Syrphidae,Eupeodes
+6,Eristalis tenax,106,Animalia,Arthropoda,Insecta,Diptera,Syrphidae,Eristalis
+7,Episyrphus balteatus,107,Animalia,Arthropoda,Insecta,Diptera,Syrphidae,Episyrphus
+8,Coccinella septempunctata, 108,Animalia,Arthropoda,Insecta,Coleoptera,Coccinellidae,Coccinellas

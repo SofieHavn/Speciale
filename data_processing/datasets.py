@@ -10,7 +10,6 @@ class AbstractDataset(Dataset, ABC):
     """
     
     """
-
     def __init__(self, strategy: PreparationStrategy, ext: str):
         self.strategy = strategy
         self.strategy.prepare(ext)
@@ -18,9 +17,13 @@ class AbstractDataset(Dataset, ABC):
     def __len__(self) -> int:
         return len(self.strategy)
 
-    def __getitem__(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox, str]:
+    def __getitem__(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
         return self.strategy.sample(idx)
 
 class CropAndWeed(AbstractDataset):
+    def __init__(self, strategy: PreparationStrategy):
+        super().__init__(strategy, ext="*.jpg")
+
+class Bjerge(AbstractDataset):
     def __init__(self, strategy: PreparationStrategy):
         super().__init__(strategy, ext="*.jpg")
