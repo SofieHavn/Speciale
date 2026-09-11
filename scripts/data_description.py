@@ -10,10 +10,12 @@ import matplotlib.pyplot as plt
 from matplotlib.container import BarContainer
 import pandas as pd
 from typing import cast
-from config import HIERARCHY_PATH
+from config import HIERARCHY_PATH, PREPARED_DATA_NAME 
 
-df = pd.read_csv("prepared_data.csv")
+df = pd.read_csv(PREPARED_DATA_NAME)
 hierarchy_df = pd.read_csv(HIERARCHY_PATH)
+print(PREPARED_DATA_NAME)
+print(df.head())
 
 df_joined = df.join(hierarchy_df.set_index("scientific_label_id"), on="hierarchy_id", how="left") 
 print(df_joined.head())
@@ -21,10 +23,19 @@ print(df_joined.head())
 
 df["hierarchy_id"].value_counts()
 
-df["hierarchy_id"].unique()
-
-
 counts = df["hierarchy_id"].value_counts()
+
+label_counts = (
+    df_joined.groupby(["hierarchy_id", "species"], dropna=False)
+    .size()
+    .reset_index(name="count")
+    .sort_values("count", ascending=False)
+)
+
+print(label_counts)
+
+# for row in label_counts.itertuples(index=False):
+#     print(row.hierarchy_id, row.species, row.count)
 
 #### Print class distribution statistics
 print(counts)
@@ -34,6 +45,7 @@ print("Total samples:", len(df))
 print("Smallest class:", counts.idxmin(), counts.min())
 print("Largest class:", counts.idxmax(), counts.max())
 print("Mean samples per species:", counts.mean())
+print("Std dev samples per species:", counts.std())
 print("Median samples per species:", counts.median())
 
 #### print number of missing values in each column
