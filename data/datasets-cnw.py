@@ -160,6 +160,64 @@ DATASETS['Fine24'] = Dataset({
     22: ('Plantago', (255, 232, 178), [56, 57, 64, 77]),
     23: ('Labiate', (255, 212, 0), [50, 59, 67, 76])})
 
+"""
+Purple crabgrass	Digitaria sanguinalis
+Annual meadow grass	Poa annua
+Rough meadow-grass	Poa trivialis
+Green bristlegrass	Setaria viridis
+Wall barley	Hordeum murinum
+Annual fescue	Vulpia myuros
+Soft brome	Bromus hordeaceus
+Common wild oat	Avena fatua
+Rye brome	Bromus secalinus
+Red-root amaranth	Amaranthus retroflexus
+Hybrid goosefoot	Chenopodiastrum hybridum
+White goosefoot	Chenopodium album
+Saltbush	
+Frosted orach	Atriplex laciniata
+Black-bindweed	Fallopia convolvulus
+Pale persicaria	Persicaria lapathifolia
+Redshank	Persicaria maculosa
+Knotgrass	
+Copse-bindweed	Fallopia dumetorum
+Common buckwheat	Fagopyrum esculentum
+Corn spurry	Spergula arvensis
+Common chickweed	Stellaria media
+Thorn apple	Datura stramonium
+Black nightshade	Solanum nigrum
+Field bindweed	Convolvulus arvensis
+Potato weed	Galinsoga parviflora
+German chamomile	Matricaria chamomilla
+Pineappleweed	Matricaria discoidea
+Creeping thistle	Cirsium arvense
+Field milk thistle	Sonchus arvensis
+Cornflower	Centaurea cyanus
+Common corn-cockle	Agrostemma githago
+Prickly lettuce	Lactuca serriola
+Mercuries	
+Geraniums	
+Small geranium	
+Whitetop	Lepidium draba
+Shepherds purse	Capsella bursa-pastoris
+Hedge mustard	Sisymbrium officinale
+White ball-mustard	Calepina irregularis
+Field pennycress	Thlaspi arvense
+Hedge mustard	Sisymbrium officinale
+Yellow rocket	Barbarea vulgaris
+Field mustard	Brassica rapa
+Poppy	
+Common fumitory	Fumaria officinalis
+Red poppy	Papaver rhoeas
+Speedwell	
+Broadleaf plantain	Plantago major
+Ivy-leaved speedwell	Veronica hederifolia
+Ribwort plantain	Plantago lanceolata
+Black horehound	Ballota nigra
+Peppermint	Mentha piperita
+Common hemp-nettle	Galeopsis tetrahit
+Purple dead-nettle	Lamium purpureum
+"""
+
 DATASETS['Scientific'] = Dataset({
     0: ('Zea mays', (255, 0, 0), [1, 2, 3, 4, 5, 6]),
     1: ('Beta vulgaris', (255, 85, 0), [7, 8, 9, 10, 11, 12]),
@@ -218,15 +276,15 @@ DATASETS['Scientific'] = Dataset({
     54: ('Brassica rapa', (159, 255, 0), [96]),
     #15: ('Pumpkins', (170, 255, 0)),
     #22: ('Poppy', (0, 85, 255)),
-    #87: ('Knotgrass', (251, 178, 255), [87]),
+    57: ('Polygonum aviculare', (251, 178, 255), [87]),
     #80: ('Sisymbrium officinale', (178, 182, 255), [80]),
-    #70: ('Small geranium', (178, 255, 220), [70]),
+    56: ('Geranium pusillum', (178, 255, 220), [70]),
     #56: ('Speedwell', (255, 232, 178), [56]),
     #48: ('Meadow-grass', (245, 178, 255), [48]),
     #45: ('Geraniums', (188, 178, 255), [45]),
     #42: ('Mercuries', (178, 226, 255), [42]),
     #37: ('Saltbush', (178, 255, 188), [37]),
-    #31: ('Cockspur grass', (255, 226, 178), [31]),
+    55: ('Echinochloa crus-galli', (255, 226, 178), [31]),
     255: ('Vegetation', (128, 128, 128), [255])})
 
 DATASETS['CropsOrWeed9'] = Dataset({

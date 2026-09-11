@@ -1,0 +1,2 @@
+function til at måle size på bbox
+
