@@ -12,7 +12,7 @@ from config import HIERARCHY_PATH, BBOX_DIR_PATH, IMAGE_DIR_PATH
 
 #print(image_dir_path_sofie)
 # creates a prepared_data.csv file 
-strategy = CropAndWeedPreparationStrategy(bbox_dir_path=BBOX_DIR_PATH, image_dir_path=IMAGE_DIR_PATH, hierarchy_path=HIERARCHY_PATH)
+strategy = CropAndWeedPreparationStrategy(bbox_dir_path=BBOX_DIR_PATH, image_dir_path=IMAGE_DIR_PATH, hierarchy_path=str(HIERARCHY_PATH))
 dataset = CropAndWeed(strategy=strategy)
 
 #dataloader = DataLoader(dataset, batch_size=16 ,shuffle=True)
