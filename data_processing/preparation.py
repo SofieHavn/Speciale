@@ -120,15 +120,17 @@ class BjergePreparationStrategy(PreparationStrategy):
         for folder in folder_list:
             species = ' '.join(folder.split(" ")[2:])
             print(species)
-            search_path = os.path.join(self.image_dir_path, folder, ext)
+            search_path = os.path.join(self.image_dir_path, folder)
             print("Files and Directories in '% s':" % search_path)
-            obj = os.scandir(search_path)
-
-            # List all files and directories in the specified path
             
-            for entry in obj:
-                if entry.is_dir() or entry.is_file():
-                    print(entry.name)
+            image_files = []
+            with os.scandir(search_path) as entries:
+                for entry in entries:
+                    if entry.is_file() and entry.name.endswith('.jpg'):
+                        image_files.append(entry.path)
+
+            for image_path in image_files:
+                self.df.loc[len(self.df)] = [image_path, species]
 
         # for image_path in image_path_list: 
         #     image_name = Path(os.path.basename(image_path)).stem
@@ -149,7 +151,7 @@ class BjergePreparationStrategy(PreparationStrategy):
         #     except Exception as e:
         #         print(f"Error processing bounding box for {image_name}: {e}")
         
-        # self.df.to_csv(PREPARED_DATA_NAME, index=False)
+        self.df.to_csv(PREPARED_DATA_NAME_BJERGE, index=False)
 
     def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""

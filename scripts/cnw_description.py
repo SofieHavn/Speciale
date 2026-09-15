@@ -10,11 +10,16 @@ import matplotlib.pyplot as plt
 from matplotlib.container import BarContainer
 import pandas as pd
 from typing import cast
-from config import HIERARCHY_PATH, PREPARED_DATA_NAME 
+from config import HIERARCHY_PATH_CNW, PREPARED_DATA_NAME_CNW , IMAGE_DIR_PATH_CNW
 
-df = pd.read_csv(PREPARED_DATA_NAME)
-hierarchy_df = pd.read_csv(HIERARCHY_PATH)
-print(PREPARED_DATA_NAME)
+# Create CropAndWeed dataset
+# strategy = CropAndWeedPreparationStrategy(image_dir_path=IMAGE_DIR_PATH_CNW, 
+#                                          hierarchy_path=str(HIERARCHY_PATH_CNW))
+# dataset = CropAndWeed(strategy=strategy)
+
+df = pd.read_csv(PREPARED_DATA_NAME_CNW)
+hierarchy_df = pd.read_csv(HIERARCHY_PATH_CNW)
+print(PREPARED_DATA_NAME_CNW)
 print(df.head())
 
 df_joined = df.join(hierarchy_df.set_index("scientific_label_id"), on="hierarchy_id", how="left") 
