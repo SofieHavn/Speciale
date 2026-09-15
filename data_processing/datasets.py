@@ -27,3 +27,8 @@ class CropAndWeed(AbstractDataset):
 class Bjerge(AbstractDataset):
     def __init__(self, strategy: PreparationStrategy):
         super().__init__(strategy, ext="*.jpg")
+
+
+class IP102(AbstractDataset):
+    def __init__(self, strategy: PreparationStrategy):
+        super().__init__(strategy, ext="*.jpg")

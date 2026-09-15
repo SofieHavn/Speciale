@@ -17,6 +17,8 @@ strategy = BjergePreparationStrategy(image_dir_path=IMAGE_DIR_PATH_BJERGE,
                                           hierarchy_path=str(HIERARCHY_PATH_BJERGE))
 dataset = Bjerge(strategy=strategy)
 
+
+# Describe
 df = pd.read_csv(PREPARED_DATA_NAME_BJERGE)
 hierarchy_df = pd.read_csv(HIERARCHY_PATH_BJERGE)
 print(PREPARED_DATA_NAME_BJERGE)

@@ -8,7 +8,7 @@ import os
 from abc import ABC, abstractmethod
 from PIL import Image
 
-from config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE
+from config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE, PREPARED_DATA_NAME_IP102
 from entities.bbox import Bbox
 from entities.hierarchy import Hierarchy
 
@@ -184,3 +184,74 @@ class BjergePreparationStrategy(PreparationStrategy):
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)
+    
+
+class IP102PreparationStrategy(PreparationStrategy):
+    """
+    Strategy for preparing IP102 dataset images.
+    """
+    def __init__(self, image_dir_path: str, hierarchy_path: str):
+        self.df = pd.DataFrame(columns=["image_path", "label_id"])
+        self.image_dir_path = image_dir_path
+        self.hierarchy_path = hierarchy_path
+    
+    def prepare(self,  ext: str, ) -> None:
+        search_path = os.path.join(self.image_dir_path, "**", ext)
+        # get list of folders
+        folder_list = [f for f in os.listdir(self.image_dir_path) if 
+                       os.path.isdir(os.path.join(self.image_dir_path, f))]   
+        
+        for folder in folder_list:
+            label_id = folder 
+            search_path = os.path.join(self.image_dir_path, folder)
+            
+            image_files = []
+            with os.scandir(search_path) as entries:
+                for entry in entries:
+                    if entry.is_file() and entry.name.endswith('.jpg'):
+                        image_files.append(entry.path)
+
+            for image_path in image_files:
+                self.df.loc[len(self.df)] = [image_path, label_id]
+        self.df.to_csv(PREPARED_DATA_NAME_IP102, index=False)
+
+    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+        """Samples an image and its corresponding hierarchy and bounding box."""
+        image_path = self.df["image_path"].iloc[idx]
+        label_id = self.df["label_id"].iloc[idx]
+        image = Image.open(image_path).convert('RGB')
+        return image, self.get_hierarchy(label_id), None, image_path
+
+
+
+    def get_hierarchy(self, label_id: str) -> Hierarchy:
+        # read csv in hierarchy_path
+        hierarchy_df = pd.read_csv(self.hierarchy_path)
+
+        hierarchy_row = hierarchy_df[hierarchy_df['label_id'] == label_id]
+
+        if hierarchy_row.empty:
+            raise ValueError(f"No hierarchy found for label_id {label_id}")
+
+        row = hierarchy_row.iloc[0]
+
+        return Hierarchy(
+            kingdom=str(row["kingdom"]),
+            phylum=str(row["phylum"]),
+            class_=str(row["class"]),
+            order=str(row["order"]),
+            family=str(row["family"]),
+            genus=str(row["genus"]),
+            species=str(row["species"])
+        )
+
+    def __len__(self) -> int:
+        """Returns the length of the dataset."""
+        return len(self.df)
+
+
+
+
+
+
+
