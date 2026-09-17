@@ -1,0 +1,65 @@
+Zea mays
+Beta vulgaris
+Glycine max
+Helianthus annuus
+Solanum tuberosum
+Lathyrus oleraceus
+Phaseolus vulgaris
+Vicia faba
+Digitaria sanguinalis
+Poa annua
+Poa trivialis
+Setaria viridis
+Hordeum murinum
+Festuca myuros
+Bromus hordeaceus
+Avena fatua
+Bromus secalinus
+Amaranthus retroflexus
+Chenopodiastrum hybridum
+Chenopodium album
+Atriplex laciniata
+Fallopia convolvulus
+Persicaria lapathifolia
+Persicaria maculosa
+Fallopia dumetorum
+Fagopyrum esculentum
+Spergula arvensis
+Stellaria media
+Datura stramonium
+Solanum nigrum
+Convolvulus arvensis
+Galinsoga parviflora
+Matricaria chamomilla
+Matricaria discoidea
+Cirsium arvense
+Sonchus arvensis
+Centaurea cyanus
+Agrostemma githago
+Lactuca serriola
+Lepidium draba
+Capsella bursa-pastoris
+Sisymbrium officinale
+Calepina irregularis
+Thlaspi arvense
+Barbarea vulgaris
+Brassica rapa
+Fumaria officinalis
+Papaver rhoeas
+Plantago major
+Veronica hederifolia
+Plantago lanceolata
+Ballota nigra
+Mentha piperita
+Galeopsis tetrahit
+Lamium purpureum
+Echinochloa crus-galli
+Geranium pusillum
+Polygonum aviculare
+Cucurbita
+Poa
+Atriplex
+Mercurialis
+Geranium
+Papaver
+Veronica

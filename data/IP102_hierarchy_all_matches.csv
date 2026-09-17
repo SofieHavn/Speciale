@@ -1,85 +1,99 @@
 ,search_name,species,kingdom,phylum,class,order,family,genus,label_id,match_type
-0,Cnaphalocrocis medinalis,Cnaphalocrocis medinalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Cnaphalocrocis,0,EXACT
-1,Naranga aenescens,Naranga aenescens,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Naranga,1,EXACT
-2,Chlorops oryzae,Chlorops oryzae,Animalia,Arthropoda,Insecta,Diptera,Chloropidae,Chlorops,2,EXACT
-3,Chilo suppressalis,Chilo suppressalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Chilo,3,EXACT
-4,Scirpophaga incertulas,Scirpophaga incertulas,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Scirpophaga,4,EXACT
-5,Orseolia oryzae,Orseolia oryzae,Animalia,Arthropoda,Insecta,Diptera,Cecidomyiidae,Orseolia,5,EXACT
-6,Hydrellia griseola,Hydrellia griseola,Animalia,Arthropoda,Insecta,Diptera,Ephydridae,Hydrellia,6,EXACT
-7,Nilaparvata lugens,Nilaparvata lugens,Animalia,Arthropoda,Insecta,Hemiptera,Delphacidae,Nilaparvata,7,EXACT
-8,Sogatella furcifera,Sogatella furcifera,Animalia,Arthropoda,Insecta,Hemiptera,Delphacidae,Sogatella,8,EXACT
-9,Laodelphax striatellus,Laodelphax striatellus,Animalia,Arthropoda,Insecta,Hemiptera,Delphacidae,Laodelphax,9,EXACT
-10,Lissorhoptrus oryzophilus,Lissorhoptrus oryzophilus,Animalia,Arthropoda,Insecta,Coleoptera,Brachyceridae,Lissorhoptrus,10,EXACT
-11,Nephotettix cincticeps,Nephotettix cincticeps,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Nephotettix,11,EXACT
-12,Haplothrips aculeatus,Haplothrips aculeatus,Animalia,Arthropoda,Insecta,Thysanoptera,Phlaeothripidae,Haplothrips,12,EXACT
-13,Parnara guttata,Parnara guttatus,Animalia,Arthropoda,Insecta,Lepidoptera,Hesperiidae,Parnara,13,VARIANT
-14,uncertain,,,,,,,,14,NONE
-15,Agriotes mancus,Agriotes mancus,Animalia,Arthropoda,Insecta,Coleoptera,Elateridae,Agriotes,16,EXACT
-16,"Leucoma salicis",Leucoma salicis,Animalia,Arthropoda,Insecta,Lepidoptera,Erebidae,Leucoma,17,EXACT
-17,Agrotis ipsilon,Agrotis ipsilon,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Agrotis,18,EXACT
-18,Agrotis segetum,Agrotis segetum,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Agrotis,20,EXACT
-19,Tetranychus urticae,Tetranychus urticae,Animalia,Arthropoda,Arachnida,Trombidiformes,Tetranychidae,Tetranychus,21,EXACT
-20,Ostrinia furnacalis,Ostrinia furnacalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Ostrinia,22,EXACT
-21,Mythimna separata,Mythimna separata,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Mythimna,23,EXACT
-22,Potosia brevitarsis ,,,,,,,,25,NONE
-23,Conogethes punctiferalis,Conogethes punctiferalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Conogethes,26,EXACT
-24,Sitobion avenae,Sitobion avenae,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Sitobion,27,EXACT
-25,Schizaphis graminum,Schizaphis graminum,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Schizaphis,28,EXACT
-26,Rhopalosiphum padi,Rhopalosiphum padi,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Rhopalosiphum,29,EXACT
-27,Sitodiplosis mosellana,Sitodiplosis mosellana,Animalia,Arthropoda,Insecta,Diptera,Cecidomyiidae,Sitodiplosis,30,EXACT
-28,Penthaleus major,Penthaleus major,Animalia,Arthropoda,Arachnida,Trombidiformes,Penthaleidae,Penthaleus,31,EXACT
-29,Haplothrips tritici,Haplothrips tritici,Animalia,Arthropoda,Insecta,Thysanoptera,Phlaeothripidae,Haplothrips,33,EXACT
-30,Cephus pygmaeus,Cephus pygmeus,Animalia,Arthropoda,Insecta,Hymenoptera,Cephidae,Cephus,34,EXACT
-31,Cerodontha denticornis,Cerodontha denticornis,Animalia,Arthropoda,Insecta,Diptera,Agromyzidae,Cerodontha,35,EXACT
-32,Pegomya hyoscyami,Pegomya hyoscyami,Animalia,Arthropoda,Insecta,Diptera,Anthomyiidae,Pegomya,36,EXACT
-33,Mamestra brassicae,Mamestra brassicae,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Mamestra,38,EXACT
-34,Spodoptera exigua,Spodoptera exigua,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Spodoptera,39,EXACT
-35,"Loxostege sticticalis",Loxostege sticticalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Loxostege,41,EXACT
-36,"Maladera orientalis",Maladera orientalis,Animalia,Arthropoda,Insecta,Coleoptera,Scarabaeidae,Maladera,43,EXACT
-37,Hypera postica,Hypera postica,Animalia,Arthropoda,Insecta,Coleoptera,Curculionidae,Hypera,44,EXACT
-38,Adelphocoris lineolatus,Adelphocoris lineolatus,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,Adelphocoris,46,EXACT
-39,Lygus lineolaris,Lygus lineolaris,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,Lygus,47,EXACT
-40,Lytta polita,Lytta polita,Animalia,Arthropoda,Insecta,Coleoptera,Meloidae,Lytta,49,EXACT
-41,Therioaphis maculata,Therioaphis trifolii,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Therioaphis,52,EXACT
-42,Odontothrips loti,Odontothrips loti,Animalia,Arthropoda,Insecta,Thysanoptera,Thripidae,Odontothrips,53,EXACT
-43,Bruchophagus roddi,Bruchophagus roddi,Animalia,Arthropoda,Insecta,Hymenoptera,Eurytomidae,Bruchophagus,55,EXACT
-44,Pieris canidia,Pieris canidia,Animalia,Arthropoda,Insecta,Lepidoptera,Pieridae,Pieris,56,EXACT
-45,Apolygus lucorum,Apolygus lucorum,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,Apolygus,57,EXACT
-46,Daktulosphaira vitifoliae,Daktulosphaira vitifoliae,Animalia,Arthropoda,Insecta,Hemiptera,Phylloxeridae,Daktulosphaira,59,EXACT
-47,Colomerus vitis,Colomerus vitis,Animalia,Arthropoda,Arachnida,Trombidiformes,Eriophyidae,Colomerus,60,EXACT
-48,Brevipalpus lewisi,Brevipalpus lewisi,Animalia,Arthropoda,Arachnida,Trombidiformes,Tenuipalpidae,Brevipalpus,61,EXACT
-49,Oides decempunctatus,Oides decempunctata,Animalia,Arthropoda,Insecta,Coleoptera,Chrysomelidae,Oides,62,VARIANT
-50,Polyphagotarsonemus latus,Polyphagotarsonemus latus,Animalia,Arthropoda,Arachnida,Trombidiformes,Tarsonemidae,Polyphagotarsonemus,63,EXACT
-51,Pseudococcus comstocki,Pseudococcus comstocki,Animalia,Arthropoda,Insecta,Hemiptera,Pseudococcidae,Pseudococcus,64,EXACT
-52,Paranthrene regalis,Paranthrene,Animalia,Arthropoda,Insecta,Lepidoptera,Sesiidae,Paranthrene,65,HIGHERRANK
-53,Lycorma delicatula,Lycorma delicatula,Animalia,Arthropoda,Insecta,Hemiptera,Fulgoridae,Lycorma,67,EXACT
-54,Cicadella viridis,Cicadella viridis,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Cicadella,69,EXACT
-55,Trialeurodes vaporariorum,Trialeurodes vaporariorum,Animalia,Arthropoda,Insecta,Hemiptera,Aleyrodidae,Trialeurodes,71,EXACT
-56,Erythroneura apicalis,Cicadellidae,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,,72,HIGHERRANK
-57,Papilio xuthus,Papilio xuthus,Animalia,Arthropoda,Insecta,Lepidoptera,Papilionidae,Papilio,73,EXACT
-58,Panonychus citri,Panonychus citri,Animalia,Arthropoda,Arachnida,Trombidiformes,Tetranychidae,Panonychus,74,EXACT
-59, Phyllocoptruta oleivora,Phyllocoptruta oleivora,Animalia,Arthropoda,Arachnida,Trombidiformes,Eriophyidae,Phyllocoptruta,75,EXACT
-60,Icerya purchasi,Icerya purchasi,Animalia,Arthropoda,Insecta,Hemiptera,Margarodidae,Icerya,76,EXACT
-61,Unaspis yanonensis,Unaspis yanonensis,Animalia,Arthropoda,Insecta,Hemiptera,Diaspididae,Unaspis,77,EXACT
-62,Ceroplastes rubens,Ceroplastes rubens,Animalia,Arthropoda,Insecta,Hemiptera,Coccidae,Ceroplastes,78,EXACT
-63,Chrysomphalus aonidum,Chrysomphalus aonidum,Animalia,Arthropoda,Insecta,Hemiptera,Diaspididae,Chrysomphalus,79,EXACT
-64,Parlatoria ziziphi,Parlatoria ziziphi,Animalia,Arthropoda,Insecta,Hemiptera,Diaspididae,Parlatoria,80,EXACT
-65,Nipaecoccus vastator,Nipaecoccus viridis,Animalia,Arthropoda,Insecta,Hemiptera,Pseudococcidae,Nipaecoccus,81,EXACT
-66,Aleurocanthus spiniferus,Aleurocanthus spiniferus,Animalia,Arthropoda,Insecta,Hemiptera,Aleyrodidae,Aleurocanthus,82,EXACT
-67,Bactrocera minax,Bactrocera minax,Animalia,Arthropoda,Insecta,Diptera,Tephritidae,Bactrocera,83,EXACT
-68,Bactrocera dorsalis,Bactrocera dorsalis,Animalia,Arthropoda,Insecta,Diptera,Tephritidae,Bactrocera,84,EXACT
-69,Bactrocera tsuneonis,Bactrocera tsuneonis,Animalia,Arthropoda,Insecta,Diptera,Tephritidae,Bactrocera,85,EXACT
-70,Spodoptera litura,Spodoptera litura,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Spodoptera,86,EXACT
-71,Adris tyrannus,Eudocima tyrannus,Animalia,Arthropoda,Insecta,Lepidoptera,Erebidae,Eudocima,87,EXACT
-72,Phyllocnistis citrella,Phyllocnistis citrella,Animalia,Arthropoda,Insecta,Lepidoptera,Gracillariidae,Phyllocnistis,88,EXACT
-73,Toxoptera citricida,Aphis citricidus,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Aphis,89,VARIANT
-74,Toxoptera aurantii,Aphis aurantii,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Aphis,90,VARIANT
-75,Aphis spiraecola,Aphis spiraecola,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Aphis,91,EXACT
-76,Scirtothrips dorsalis,Scirtothrips dorsalis,Animalia,Arthropoda,Insecta,Thysanoptera,Thripidae,Scirtothrips,92,EXACT
-77,Lawana imitata,Lawana imitata,Animalia,Arthropoda,Insecta,Hemiptera,Flatidae,Lawana,94,EXACT
-78,Salurnis marginella,Salurnis marginella,Animalia,Arthropoda,Insecta,Hemiptera,Flatidae,Salurnis,95,EXACT
-79,Deporaus marginatus,Deporaus marginatus,Animalia,Arthropoda,Insecta,Coleoptera,Attelabidae,Deporaus,96,EXACT
-80,Chlumetia transversa,Chlumetia transversa,Animalia,Arthropoda,Insecta,Lepidoptera,Euteliidae,Chlumetia,97,EXACT
-81,"Idioscopus nitidulus",Idioscopus nitidulus,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Idioscopus,98,EXACT
-82,Rhytidodera bowringii,Rhytidodera bowringii,Animalia,Arthropoda,Insecta,Coleoptera,Cerambycidae,Rhytidodera,99,EXACT
-83,Sternochetus frigidus,Sternochetus frigidus,Animalia,Arthropoda,Insecta,Coleoptera,Curculionidae,Sternochetus,100,EXACT
+0, Heliothis viriplaca,Heliothis viriplaca,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Heliothis,45,EXACT
+1, Phyllocoptruta oleivora,Phyllocoptruta oleivora,Animalia,Arthropoda,Arachnida,Trombidiformes,Eriophyidae,Phyllocoptruta,75,EXACT
+2,Adelphocoris lineolatus,Adelphocoris lineolatus,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,Adelphocoris,46,EXACT
+3,Adris tyrannus,Eudocima tyrannus,Animalia,Arthropoda,Insecta,Lepidoptera,Erebidae,Eudocima,87,EXACT
+4,Agriotes mancus,Agriotes mancus,Animalia,Arthropoda,Insecta,Coleoptera,Elateridae,Agriotes,16,EXACT
+5,Agrotis ipsilon,Agrotis ipsilon,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Agrotis,18,EXACT
+6,Agrotis segetum,Agrotis segetum,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Agrotis,20,EXACT
+7,Aleurocanthus spiniferus,Aleurocanthus spiniferus,Animalia,Arthropoda,Insecta,Hemiptera,Aleyrodidae,Aleurocanthus,82,EXACT
+8,Aphis spiraecola,Aphis spiraecola,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Aphis,91,EXACT
+9,Apolygus lucorum,Apolygus lucorum,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,Apolygus,57,EXACT
+10,Asproparthenis punctiventris,Asproparthenis punctiventris,Animalia,Arthropoda,Insecta,Coleoptera,Curculionidae,Asproparthenis,42,EXACT
+11,Bactrocera dorsalis,Bactrocera dorsalis,Animalia,Arthropoda,Insecta,Diptera,Tephritidae,Bactrocera,84,EXACT
+12,Bactrocera minax,Bactrocera minax,Animalia,Arthropoda,Insecta,Diptera,Tephritidae,Bactrocera,83,EXACT
+13,Bactrocera tsuneonis,Bactrocera tsuneonis,Animalia,Arthropoda,Insecta,Diptera,Tephritidae,Bactrocera,85,EXACT
+14,Brevipalpus lewisi,Brevipalpus lewisi,Animalia,Arthropoda,Arachnida,Trombidiformes,Tenuipalpidae,Brevipalpus,61,EXACT
+15,Bruchophagus roddi,Bruchophagus roddi,Animalia,Arthropoda,Insecta,Hymenoptera,Eurytomidae,Bruchophagus,55,EXACT
+16,Cephus pygmaeus,Cephus pygmeus,Animalia,Arthropoda,Insecta,Hymenoptera,Cephidae,Cephus,34,EXACT
+17,Cerodontha denticornis,Cerodontha denticornis,Animalia,Arthropoda,Insecta,Diptera,Agromyzidae,Cerodontha,35,EXACT
+18,Ceroplastes rubens,Ceroplastes rubens,Animalia,Arthropoda,Insecta,Hemiptera,Coccidae,Ceroplastes,78,EXACT
+19,Chilo suppressalis,Chilo suppressalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Chilo,3,EXACT
+20,Chlorops oryzae,Chlorops oryzae,Animalia,Arthropoda,Insecta,Diptera,Chloropidae,Chlorops,2,EXACT
+21,Chlumetia transversa,Chlumetia transversa,Animalia,Arthropoda,Insecta,Lepidoptera,Euteliidae,Chlumetia,97,EXACT
+22,Chrysomphalus aonidum,Chrysomphalus aonidum,Animalia,Arthropoda,Insecta,Hemiptera,Diaspididae,Chrysomphalus,79,EXACT
+23,Cicadella viridis,Cicadella viridis,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Cicadella,69,EXACT
+24,Cnaphalocrocis medinalis,Cnaphalocrocis medinalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Cnaphalocrocis,0,EXACT
+25,Colomerus vitis,Colomerus vitis,Animalia,Arthropoda,Arachnida,Trombidiformes,Eriophyidae,Colomerus,60,EXACT
+26,Conogethes punctiferalis,Conogethes punctiferalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Conogethes,26,EXACT
+27,Daktulosphaira vitifoliae,Daktulosphaira vitifoliae,Animalia,Arthropoda,Insecta,Hemiptera,Phylloxeridae,Daktulosphaira,59,EXACT
+28,Deporaus marginatus,Deporaus marginatus,Animalia,Arthropoda,Insecta,Coleoptera,Attelabidae,Deporaus,96,EXACT
+29, Arboridia apicalis,Arboridia apicalis,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Arboridia,72,EXACT
+30,Haplothrips aculeatus,Haplothrips aculeatus,Animalia,Arthropoda,Insecta,Thysanoptera,Phlaeothripidae,Haplothrips,12,EXACT
+31,Haplothrips tritici,Haplothrips tritici,Animalia,Arthropoda,Insecta,Thysanoptera,Phlaeothripidae,Haplothrips,33,EXACT
+32,Hydrellia griseola,Hydrellia griseola,Animalia,Arthropoda,Insecta,Diptera,Ephydridae,Hydrellia,6,EXACT
+33,Hypera postica,Hypera postica,Animalia,Arthropoda,Insecta,Coleoptera,Curculionidae,Hypera,44,EXACT
+34,Icerya purchasi,Icerya purchasi,Animalia,Arthropoda,Insecta,Hemiptera,Margarodidae,Icerya,76,EXACT
+35,Idioscopus nitidulus,Idioscopus nitidulus,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Idioscopus,98,EXACT
+36,Laodelphax striatellus,Laodelphax striatellus,Animalia,Arthropoda,Insecta,Hemiptera,Delphacidae,Laodelphax,9,EXACT
+37,Lawana imitata,Lawana imitata,Animalia,Arthropoda,Insecta,Hemiptera,Flatidae,Lawana,94,EXACT
+38,Leucoma salicis,Leucoma salicis,Animalia,Arthropoda,Insecta,Lepidoptera,Erebidae,Leucoma,17,EXACT
+39,Lissorhoptrus oryzophilus,Lissorhoptrus oryzophilus,Animalia,Arthropoda,Insecta,Coleoptera,Brachyceridae,Lissorhoptrus,10,EXACT
+40,Loxostege sticticalis,Loxostege sticticalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Loxostege,41,EXACT
+41,Lycorma delicatula,Lycorma delicatula,Animalia,Arthropoda,Insecta,Hemiptera,Fulgoridae,Lycorma,67,EXACT
+42,Lygus lineolaris,Lygus lineolaris,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,Lygus,47,EXACT
+43,Lytta polita,Lytta polita,Animalia,Arthropoda,Insecta,Coleoptera,Meloidae,Lytta,49,EXACT
+44,Maladera orientalis,Maladera orientalis,Animalia,Arthropoda,Insecta,Coleoptera,Scarabaeidae,Maladera,43,EXACT
+45,Mamestra brassicae,Mamestra brassicae,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Mamestra,38,EXACT
+46,Mythimna separata,Mythimna separata,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Mythimna,23,EXACT
+47,Naranga aenescens,Naranga aenescens,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Naranga,1,EXACT
+48,Nephotettix cincticeps,Nephotettix cincticeps,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,Nephotettix,11,EXACT
+49,Nilaparvata lugens,Nilaparvata lugens,Animalia,Arthropoda,Insecta,Hemiptera,Delphacidae,Nilaparvata,7,EXACT
+50,Nipaecoccus vastator,Nipaecoccus viridis,Animalia,Arthropoda,Insecta,Hemiptera,Pseudococcidae,Nipaecoccus,81,EXACT
+51,Odontothrips loti,Odontothrips loti,Animalia,Arthropoda,Insecta,Thysanoptera,Thripidae,Odontothrips,53,EXACT
+52,Oides decempunctatus,Oides decempunctata,Animalia,Arthropoda,Insecta,Coleoptera,Chrysomelidae,Oides,62,VARIANT
+53,Orseolia oryzae,Orseolia oryzae,Animalia,Arthropoda,Insecta,Diptera,Cecidomyiidae,Orseolia,5,EXACT
+54,Ostrinia furnacalis,Ostrinia furnacalis,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Ostrinia,22,EXACT
+55,Panonychus citri,Panonychus citri,Animalia,Arthropoda,Arachnida,Trombidiformes,Tetranychidae,Panonychus,74,EXACT
+56,Papilio xuthus,Papilio xuthus,Animalia,Arthropoda,Insecta,Lepidoptera,Papilionidae,Papilio,73,EXACT
+57,Parlatoria ziziphi,Parlatoria ziziphi,Animalia,Arthropoda,Insecta,Hemiptera,Diaspididae,Parlatoria,80,EXACT
+58,Parnara guttata,Parnara guttatus,Animalia,Arthropoda,Insecta,Lepidoptera,Hesperiidae,Parnara,13,VARIANT
+59,Pegomya hyoscyami,Pegomya hyoscyami,Animalia,Arthropoda,Insecta,Diptera,Anthomyiidae,Pegomya,36,EXACT
+60,Penthaleus major,Penthaleus major,Animalia,Arthropoda,Arachnida,Trombidiformes,Penthaleidae,Penthaleus,31,EXACT
+61,Phyllocnistis citrella,Phyllocnistis citrella,Animalia,Arthropoda,Insecta,Lepidoptera,Gracillariidae,Phyllocnistis,88,EXACT
+62,Pieris canidia,Pieris canidia,Animalia,Arthropoda,Insecta,Lepidoptera,Pieridae,Pieris,56,EXACT
+63,Polyphagotarsonemus latus,Polyphagotarsonemus latus,Animalia,Arthropoda,Arachnida,Trombidiformes,Tarsonemidae,Polyphagotarsonemus,63,EXACT
+64,Protaetia brevitarsis,Protaetia brevitarsis,Animalia,Arthropoda,Insecta,Coleoptera,Scarabaeidae,Protaetia,25,EXACT
+65,Pseudococcus comstocki,Pseudococcus comstocki,Animalia,Arthropoda,Insecta,Hemiptera,Pseudococcidae,Pseudococcus,64,EXACT
+66,Rhopalosiphum padi,Rhopalosiphum padi,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Rhopalosiphum,29,EXACT
+67,Rhytidodera bowringii,Rhytidodera bowringii,Animalia,Arthropoda,Insecta,Coleoptera,Cerambycidae,Rhytidodera,99,EXACT
+68,Salurnis marginella,Salurnis marginella,Animalia,Arthropoda,Insecta,Hemiptera,Flatidae,Salurnis,95,EXACT
+69,Schizaphis graminum,Schizaphis graminum,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Schizaphis,28,EXACT
+70,Scirpophaga incertulas,Scirpophaga incertulas,Animalia,Arthropoda,Insecta,Lepidoptera,Crambidae,Scirpophaga,4,EXACT
+71,Scirtothrips dorsalis,Scirtothrips dorsalis,Animalia,Arthropoda,Insecta,Thysanoptera,Thripidae,Scirtothrips,92,EXACT
+72,Sitobion avenae,Sitobion avenae,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Sitobion,27,EXACT
+73,Sitodiplosis mosellana,Sitodiplosis mosellana,Animalia,Arthropoda,Insecta,Diptera,Cecidomyiidae,Sitodiplosis,30,EXACT
+74,Sogatella furcifera,Sogatella furcifera,Animalia,Arthropoda,Insecta,Hemiptera,Delphacidae,Sogatella,8,EXACT
+75,Spodoptera exigua,Spodoptera exigua,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Spodoptera,39,EXACT
+76,Spodoptera litura,Spodoptera litura,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,Spodoptera,86,EXACT
+77,Sternochetus frigidus,Sternochetus frigidus,Animalia,Arthropoda,Insecta,Coleoptera,Curculionidae,Sternochetus,100,EXACT
+78,Tetranychus urticae,Tetranychus urticae,Animalia,Arthropoda,Arachnida,Trombidiformes,Tetranychidae,Tetranychus,21,EXACT
+79,Therioaphis maculata,Therioaphis trifolii,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Therioaphis,52,EXACT
+80,Toxoptera aurantii,Aphis aurantii,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Aphis,90,VARIANT
+81,Toxoptera citricida,Aphis citricidus,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,Aphis,89,VARIANT
+82,Trialeurodes vaporariorum,Trialeurodes vaporariorum,Animalia,Arthropoda,Insecta,Hemiptera,Aleyrodidae,Trialeurodes,71,EXACT
+83,Unaspis yanonensis,Unaspis yanonensis,Animalia,Arthropoda,Insecta,Hemiptera,Diaspididae,Unaspis,77,EXACT
+84,Paranthrene,,Animalia,Arthropoda,Insecta,Lepidoptera,Sesiidae,Paranthrene,65,EXACT
+85,Ampelophaga,,Animalia,Arthropoda,Insecta,Lepidoptera,Sphingidae,Ampelophaga,66,EXACT
+86,Xylotrechus,,Animalia,Arthropoda,Insecta,Coleoptera,Cerambycidae,Xylotrechus,68,EXACT
+87,Dasineura ,,Animalia,Arthropoda,Insecta,Diptera,Cecidomyiidae,Dasineura,93,EXACT
+88,Noctuidae,,Animalia,Arthropoda,Insecta,Lepidoptera,Noctuidae,,45,EXACT
+89,Gryllotalpidae,,Animalia,Arthropoda,Insecta,Orthoptera,Gryllotalpidae,,15,EXACT
+90,Aphididae,,Animalia,Arthropoda,Insecta,Hemiptera,Aphididae,,24,EXACT
+91,Tetranychidae,,Animalia,Arthropoda,Arachnida,Trombidiformes,Tetranychidae,,32,EXACT
+92,Chrysomelidae,,Animalia,Arthropoda,Insecta,Coleoptera,Chrysomelidae,,37,EXACT
+93,Meloidae,,Animalia,Arthropoda,Insecta,Coleoptera,Meloidae,,50,EXACT
+94,Meloidae,,Animalia,Arthropoda,Insecta,Coleoptera,Meloidae,,51,EXACT
+95,Limacodidae,,Animalia,Arthropoda,Insecta,Lepidoptera,Limacodidae,,58,EXACT
+96,Miridae,,Animalia,Arthropoda,Insecta,Hemiptera,Miridae,,70,EXACT
+97,Cicadellidae,,Animalia,Arthropoda,Insecta,Hemiptera,Cicadellidae,,101,EXACT

@@ -21,6 +21,6 @@ PREPARED_DATA_NAME_BJERGE = "prepared_data_bjerge_ni.csv"
 
 ## for IP102 data
 #SOFIE 
-IMAGE_DIR_PATH_IP102 = "/Users/sofiehavn/Downloads/IP102/classification/val"
+IMAGE_DIR_PATH_IP102 = "/Users/sofiehavn/Downloads/IP102/classification/train"
 HIERARCHY_PATH_IP102 = PROJECT_ROOT / "data" / "IP102_hierarchy_all_matches.csv"
-PREPARED_DATA_NAME_IP102 = "IP102_prepared_val.csv"
+PREPARED_DATA_NAME_IP102 = "IP102_prepared_train.csv"

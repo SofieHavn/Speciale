@@ -196,12 +196,19 @@ class IP102PreparationStrategy(PreparationStrategy):
         self.hierarchy_path = hierarchy_path
     
     def prepare(self,  ext: str, ) -> None:
+        # List of labels that we have disregarded 
+        labels_to_disregard = ['14','19','40','48','54']
+
+
         search_path = os.path.join(self.image_dir_path, "**", ext)
         # get list of folders
         folder_list = [f for f in os.listdir(self.image_dir_path) if 
                        os.path.isdir(os.path.join(self.image_dir_path, f))]   
         
         for folder in folder_list:
+            if folder in labels_to_disregard:
+                print(f"Disregarding label {folder}")
+                continue
             label_id = folder 
             search_path = os.path.join(self.image_dir_path, folder)
             

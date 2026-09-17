@@ -1,0 +1,97 @@
+Heliothis viriplaca
+Phyllocoptruta oleivora
+Adelphocoris lineolatus
+Eudocima tyrannus
+Agriotes mancus
+Agrotis ipsilon
+Agrotis segetum
+Aleurocanthus spiniferus
+Aphis spiraecola
+Apolygus lucorum
+Asproparthenis punctiventris
+Bactrocera dorsalis
+Bactrocera minax
+Bactrocera tsuneonis
+Brevipalpus lewisi
+Bruchophagus roddi
+Cephus pygmeus
+Cerodontha denticornis
+Ceroplastes rubens
+Chilo suppressalis
+Chlorops oryzae
+Chlumetia transversa
+Chrysomphalus aonidum
+Cicadella viridis
+Cnaphalocrocis medinalis
+Colomerus vitis
+Conogethes punctiferalis
+Daktulosphaira vitifoliae
+Deporaus marginatus
+Arboridia apicalis
+Haplothrips aculeatus
+Haplothrips tritici
+Hydrellia griseola
+Hypera postica
+Icerya purchasi
+Idioscopus nitidulus
+Laodelphax striatellus
+Lawana imitata
+Leucoma salicis
+Lissorhoptrus oryzophilus
+Loxostege sticticalis
+Lycorma delicatula
+Lygus lineolaris
+Lytta polita
+Maladera orientalis
+Mamestra brassicae
+Mythimna separata
+Naranga aenescens
+Nephotettix cincticeps
+Nilaparvata lugens
+Nipaecoccus viridis
+Odontothrips loti
+Oides decempunctata
+Orseolia oryzae
+Ostrinia furnacalis
+Panonychus citri
+Papilio xuthus
+Parlatoria ziziphi
+Parnara guttatus
+Pegomya hyoscyami
+Penthaleus major
+Phyllocnistis citrella
+Pieris canidia
+Polyphagotarsonemus latus
+Protaetia brevitarsis
+Pseudococcus comstocki
+Rhopalosiphum padi
+Rhytidodera bowringii
+Salurnis marginella
+Schizaphis graminum
+Scirpophaga incertulas
+Scirtothrips dorsalis
+Sitobion avenae
+Sitodiplosis mosellana
+Sogatella furcifera
+Spodoptera exigua
+Spodoptera litura
+Sternochetus frigidus
+Tetranychus urticae
+Therioaphis trifolii
+Aphis aurantii
+Aphis citricidus
+Trialeurodes vaporariorum
+Unaspis yanonensis
+Paranthrene
+Ampelophaga
+Xylotrechus
+Dasineura
+Noctuidae
+Gryllotalpidae
+Aphididae
+Tetranychidae
+Chrysomelidae
+Meloidae
+Limacodidae
+Miridae
+Cicadellidae
