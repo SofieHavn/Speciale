@@ -10,7 +10,7 @@ BBOX_DIR_PATH_CNW = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data
 
 HIERARCHY_PATH_CNW = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
 
-PREPARED_DATA_NAME_CNW = "prepared_data_cnw.csv"
+PREPARED_DATA_NAME_CNW = PROJECT_ROOT / "data" / "prepared_data_cnw.csv"
 
 
 ## for bjerge data 
@@ -20,7 +20,9 @@ PREPARED_DATA_NAME_BJERGE = "prepared_data_bjerge_ni_test.csv"
 
 
 ## for IP102 data
-#SOFIE 
-IMAGE_DIR_PATH_IP102 = "/Users/sofiehavn/Downloads/IP102/classification/train"
+split = "train"
+user = "linneaandersen"
+IMAGE_DIR_PATH_IP102 = "/Users/" + user + "/Downloads/IP102/classification/" + split
 HIERARCHY_PATH_IP102 = PROJECT_ROOT / "data" / "IP102_hierarchy_all_matches.csv"
-PREPARED_DATA_NAME_IP102 = "IP102_prepared_train.csv"
+PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
+
