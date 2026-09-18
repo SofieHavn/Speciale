@@ -1,0 +1,66 @@
+,Unnamed: 0,search_name,species,scientific_label_id,kingdom,phylum,class,order,family,genus,is_exact_match,weedOrCrop
+0,0,Zea mays,Zea mays,0,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Zea,True,Crop
+1,1,Beta vulgaris,Beta vulgaris,1,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Amaranthaceae,Beta,True,Crop
+2,2,Glycine max,Glycine max,2,Plantae,Tracheophyta,Magnoliopsida,Fabales,Fabaceae,Glycine,True,Crop
+3,3,Helianthus annuus,Helianthus annuus,3,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Helianthus,True,Crop
+4,4,Solanum tuberosum,Solanum tuberosum,4,Plantae,Tracheophyta,Magnoliopsida,Solanales,Solanaceae,Solanum,True,Crop
+5,5,Pisum sativum,Lathyrus oleraceus,5,Plantae,Tracheophyta,Magnoliopsida,Fabales,Fabaceae,Lathyrus,True,Crop
+6,6,Phaseolus vulgaris,Phaseolus vulgaris,17,Plantae,Tracheophyta,Magnoliopsida,Fabales,Fabaceae,Phaseolus,True,Crop
+7,7,Vicia faba,Vicia faba,6,Plantae,Tracheophyta,Magnoliopsida,Fabales,Fabaceae,Vicia,True,Crop
+8,8,Digitaria sanguinalis,Digitaria sanguinalis,30,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Digitaria,True,Weed
+9,9,Poa annua,Poa annua,33,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Poa,True,Weed
+10,10,Poa trivialis,Poa trivialis,36,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Poa,True,Weed
+11,11,Setaria viridis,Setaria viridis,37,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Setaria,True,Weed
+12,12,Hordeum murinum,Hordeum murinum,40,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Hordeum,True,Weed
+13,13,Festuca myuros,Festuca myuros,41,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Festuca,True,Weed
+14,14,Bromus hordeaceus,Bromus hordeaceus,46,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Bromus,True,Weed
+15,15,Avena fatua,Avena fatua,48,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Avena,True,Weed
+16,16,Bromus secalinus,Bromus secalinus,50,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Bromus,True,Weed
+17,17,Amaranthus retroflexus,Amaranthus retroflexus,9,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Amaranthaceae,Amaranthus,True,Weed
+18,18,Chenopodiastrum hybridum,Chenopodiastrum hybridum,7,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Amaranthaceae,Chenopodiastrum,True,Weed
+19,19,Chenopodium album,Chenopodium album,10,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Amaranthaceae,Chenopodium,True,Weed
+20,20,Atriplex laciniata,Atriplex laciniata,20,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Amaranthaceae,Atriplex,True,Weed
+21,21,Fallopia convolvulus,Fallopia convolvulus,8,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Polygonaceae,Fallopia,True,Weed
+22,22,Persicaria lapathifolia,Persicaria lapathifolia,18,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Polygonaceae,Persicaria,True,Weed
+23,23,Persicaria maculosa,Persicaria maculosa,34,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Polygonaceae,Persicaria,True,Weed
+24,24,Fallopia dumetorum,Fallopia dumetorum,52,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Polygonaceae,Fallopia,True,Weed
+25,25,Fagopyrum esculentum,Fagopyrum esculentum,53,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Polygonaceae,Fagopyrum,True,Weed
+26,26,Spergula arvensis,Spergula arvensis,29,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Caryophyllaceae,Spergula,True,Weed
+27,27,Stellaria media,Stellaria media,45,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Caryophyllaceae,Stellaria,True,Weed
+28,28,Datura stramonium,Datura stramonium,11,Plantae,Tracheophyta,Magnoliopsida,Solanales,Solanaceae,Datura,True,Weed
+29,29,Solanum nigrum,Solanum nigrum,16,Plantae,Tracheophyta,Magnoliopsida,Solanales,Solanaceae,Solanum,True,Weed
+30,30,Convolvulus arvensis,Convolvulus arvensis,23,Plantae,Tracheophyta,Magnoliopsida,Solanales,Convolvulaceae,Convolvulus,True,Weed
+31,31,Galinsoga parviflora,Galinsoga parviflora,12,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Galinsoga,True,Weed
+32,32,Matricaria chamomilla,Matricaria chamomilla,13,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Matricaria,True,Weed
+33,33,Matricaria discoidea,Matricaria discoidea,44,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Matricaria,True,Weed
+34,34,Cirsium arvense,Cirsium arvense,14,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Cirsium,True,Weed
+35,35,Sonchus arvensis,Sonchus arvensis,15,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Sonchus,True,Weed
+36,36,Centaurea cyanus,Centaurea cyanus,38,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Centaurea,True,Weed
+37,37,Agrostemma githago,Agrostemma githago,39,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Caryophyllaceae,Agrostemma,True,Weed
+38,38,Lactuca serriola,Lactuca serriola,51,Plantae,Tracheophyta,Magnoliopsida,Asterales,Asteraceae,Lactuca,True,Weed
+39,39,Lepidium draba,Lepidium draba,19,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Lepidium,True,Weed
+40,40,Capsella bursa-pastoris,Capsella bursa-pastoris,22,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Capsella,True,Weed
+41,41,Sisymbrium officinale,Sisymbrium officinale,24,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Sisymbrium,True,Weed
+42,42,Calepina irregularis,Calepina irregularis,26,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Calepina,True,Weed
+43,43,Thlaspi arvense,Thlaspi arvense,28,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Thlaspi,True,Weed
+44,44,Barbarea vulgaris,Barbarea vulgaris,47,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Barbarea,True,Weed
+45,45,Brassica rapa,Brassica rapa,54,Plantae,Tracheophyta,Magnoliopsida,Brassicales,Brassicaceae,Brassica,True,Weed
+46,46,Fumaria officinalis,Fumaria officinalis,31,Plantae,Tracheophyta,Magnoliopsida,Ranunculales,Papaveraceae,Fumaria,True,Weed
+47,47,Papaver rhoeas,Papaver rhoeas,49,Plantae,Tracheophyta,Magnoliopsida,Ranunculales,Papaveraceae,Papaver,True,Weed
+48,48,Plantago major,Plantago major,25,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Plantaginaceae,Plantago,True,Weed
+49,49,Veronica hederifolia,Veronica hederifolia,32,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Plantaginaceae,Veronica,True,Weed
+50,50,Plantago lanceolata,Plantago lanceolata,43,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Plantaginaceae,Plantago,True,Weed
+51,51,Ballota nigra,Ballota nigra,21,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Lamiaceae,Ballota,True,Weed
+52,52,Mentha piperita,Mentha piperita,27,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Lamiaceae,Mentha,True,Weed
+53,53,Galeopsis tetrahit,Galeopsis tetrahit,35,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Lamiaceae,Galeopsis,True,Weed
+54,54,Lamium purpureum,Lamium purpureum,42,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Lamiaceae,Lamium,True,Weed
+55,55,Echinochloa crus-galli,Echinochloa crus-galli,55,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Echinochloa,True,Weed
+56,56,Geranium pusillum,Geranium pusillum,56,Plantae,Tracheophyta,Magnoliopsida,Geraniales,Geraniaceae,Geranium,True,Weed
+57,57,Polygonum aviculare,Polygonum aviculare,57,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Polygonaceae,Polygonum,True,Weed
+58,58,Cucurbita,,58,Plantae,Tracheophyta,Magnoliopsida,Cucurbitales,Cucurbitaceae,Cucurbita,True,Crop
+59,59,Poa,,61,Plantae,Tracheophyta,Liliopsida,Poales,Poaceae,Poa,True,Weed
+60,60,Atriplex,,64,Plantae,Tracheophyta,Magnoliopsida,Caryophyllales,Amaranthaceae,Atriplex,True,Weed
+61,62,Mercurialis,,63,Plantae,Tracheophyta,Magnoliopsida,Malpighiales,Euphorbiaceae,Mercurialis,True,Weed
+62,63,Geranium,,62,Plantae,Tracheophyta,Magnoliopsida,Geraniales,Geraniaceae,Geranium,True,Weed
+63,64,Papaver,,59,Plantae,Tracheophyta,Magnoliopsida,Ranunculales,Papaveraceae,Papaver,True,Weed
+64,65,Veronica,,60,Plantae,Tracheophyta,Magnoliopsida,Lamiales,Plantaginaceae,Veronica,True,Weed

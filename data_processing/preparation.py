@@ -54,6 +54,8 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                     for i, bbox_data in enumerate(bbox_data_list):
                         if len(bbox_data) == 7:
                             left, top, right, bottom, label_id, _ , _ = map(int, bbox_data)
+                            if label_id > 57 and label_id < 255:
+                                print(label_id)
                             if label_id != 255:
                                 self.df.loc[len(self.df)] = [image_path, i, label_id, left, top, right, bottom]
                         else:
@@ -63,7 +65,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
             except Exception as e:
                 print(f"Error processing bounding box for {image_name}: {e}")
         
-        self.df.to_csv(PREPARED_DATA_NAME, index=False)
+        self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
 
     def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""

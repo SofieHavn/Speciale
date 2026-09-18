@@ -4,7 +4,7 @@ class Dataset:
         self.mapping = {}
         for label_id, label in labels.items():
             if type(label) is tuple:
-                self.labels[label_id] = (label[0], label[1], label_id) if len(label) > 1 else (label[0], (0, 0, 0))
+                self.labels[label_id] = (label[0], label[1], label[2]) if len(label) > 2 else (label[0], (0, 0, 0))
             else:
                 self.labels[label_id] = (label, (0, 0, 0))
             if len(label) > 2:
@@ -160,135 +160,8 @@ DATASETS['Fine24'] = Dataset({
     22: ('Plantago', (255, 232, 178), [56, 57, 64, 77]),
     23: ('Labiate', (255, 212, 0), [50, 59, 67, 76])})
 
-"""
-Purple crabgrass	Digitaria sanguinalis
-Annual meadow grass	Poa annua
-Rough meadow-grass	Poa trivialis
-Green bristlegrass	Setaria viridis
-Wall barley	Hordeum murinum
-Annual fescue	Vulpia myuros
-Soft brome	Bromus hordeaceus
-Common wild oat	Avena fatua
-Rye brome	Bromus secalinus
-Red-root amaranth	Amaranthus retroflexus
-Hybrid goosefoot	Chenopodiastrum hybridum
-White goosefoot	Chenopodium album
-Saltbush	
-Frosted orach	Atriplex laciniata
-Black-bindweed	Fallopia convolvulus
-Pale persicaria	Persicaria lapathifolia
-Redshank	Persicaria maculosa
-Knotgrass	
-Copse-bindweed	Fallopia dumetorum
-Common buckwheat	Fagopyrum esculentum
-Corn spurry	Spergula arvensis
-Common chickweed	Stellaria media
-Thorn apple	Datura stramonium
-Black nightshade	Solanum nigrum
-Field bindweed	Convolvulus arvensis
-Potato weed	Galinsoga parviflora
-German chamomile	Matricaria chamomilla
-Pineappleweed	Matricaria discoidea
-Creeping thistle	Cirsium arvense
-Field milk thistle	Sonchus arvensis
-Cornflower	Centaurea cyanus
-Common corn-cockle	Agrostemma githago
-Prickly lettuce	Lactuca serriola
-Mercuries	
-Geraniums	
-Small geranium	
-Whitetop	Lepidium draba
-Shepherds purse	Capsella bursa-pastoris
-Hedge mustard	Sisymbrium officinale
-White ball-mustard	Calepina irregularis
-Field pennycress	Thlaspi arvense
-Hedge mustard	Sisymbrium officinale
-Yellow rocket	Barbarea vulgaris
-Field mustard	Brassica rapa
-Poppy	
-Common fumitory	Fumaria officinalis
-Red poppy	Papaver rhoeas
-Speedwell	
-Broadleaf plantain	Plantago major
-Ivy-leaved speedwell	Veronica hederifolia
-Ribwort plantain	Plantago lanceolata
-Black horehound	Ballota nigra
-Peppermint	Mentha piperita
-Common hemp-nettle	Galeopsis tetrahit
-Purple dead-nettle	Lamium purpureum
-"""
-
-DATASETS['Scientific'] = Dataset({
-    0: ('Zea mays', (255, 0, 0), [1, 2, 3, 4, 5, 6]),
-    1: ('Beta vulgaris', (255, 85, 0), [7, 8, 9, 10, 11, 12]),
-    2: ('Glycine max', (42, 255, 0), [94]),
-    3: ('Helianthus annuus', (85, 0, 255), [24]),
-    4: ('Solanum tuberosum', (0, 255, 85), [18]),
-    5: ('Pisum sativum', (255, 170, 0), [13]),
-    6: ('Vicia faba', (255, 0, 170), [27]),
-    7: ('Chenopodiastrum hybridum', (255, 188, 178), [29]),
-    8: ('Fallopia convolvulus', (255, 207, 178), [30]),
-    9: ('Amaranthus retroflexus', (255, 245, 178), [32]),
-    10: ('Chenopodium album', (245, 255, 178), [33]),
-    11: ('Datura stramonium', (226, 255, 178), [34]),
-    12: ('Galinsoga parviflora', (207, 255, 178), [35]),
-    13: ('Matricaria chamomilla', (188, 255, 178), [36]),
-    14: ('Cirsium arvense', (178, 255, 207), [38]),
-    15: ('Sonchus arvensis', (178, 255, 226), [39]),
-    16: ('Solanum nigrum', (178, 245, 255), [41]),
-    17: ('Phaseolus vulgaris', (178, 207, 255), [26]),
-    18: ('Persicaria lapathifolia', (178, 188, 255), [44]),
-    19: ('Lepidium draba', (226, 178, 255), [47]),
-    20: ('Atriplex laciniata', (255, 178, 245), [49]),
-    21: ('Ballota nigra', (255, 178, 226), [50]),
-    22: ('Capsella bursa-pastoris', (255, 178, 207), [51]),
-    23: ('Convolvulus arvensis', (255, 178, 188), [52]),
-    24: ('Sisymbrium officinale', (255, 213, 178), [54, 80]), # two labels in original dataset??
-    25: ('Plantago major', (255, 238, 178), [57]),
-    26: ('Calepina irregularis', (255, 251, 178), [58]),
-    27: ('Mentha piperita', (255, 212, 0), [59]),
-    28: ('Thlaspi arvense', (239, 255, 178), [60]),
-    29: ('Spergula arvensis', (233, 255, 178), [61]),
-    30: ('Digitaria sanguinalis', (220, 255, 178), [62]),
-    31: ('Fumaria officinalis', (214, 255, 178), [63]),
-    32: ('Veronica hederifolia', (201, 255, 178), [64]),
-    33: ('Poa annua', (195, 255, 178), [65]),
-    34: ('Persicaria maculosa', (182, 255, 178), [66]),
-    35: ('Galeopsis tetrahit', (178, 255, 194), [67]),
-    36: ('Poa trivialis', (178, 255, 200), [68]),
-    37: ('Setaria viridis', (178, 255, 213), [69]),
-    38: ('Centaurea cyanus', (178, 255, 232), [71]),
-    39: ('Agrostemma githago', (178, 255, 238), [72]),
-    40: ('Hordeum murinum', (178, 239, 255), [74]),
-    41: ('Vulpia myuros', (178, 233, 255), [75]),
-    42: ('Lamium purpureum', (178, 220, 255), [76]),
-    43: ('Plantago lanceolata', (178, 214, 255), [77]),
-    44: ('Matricaria discoidea', (178, 201, 255), [78]),
-    45: ('Stellaria media', (178, 195, 255), [79]),
-    46: ('Bromus hordeaceus', (194, 178, 255), [81]),
-    47: ('Barbarea vulgaris', (213, 178, 255), [83]),
-    48: ('Avena fatua', (219, 178, 255), [84]),
-    49: ('Papaver rhoeas', (232, 178, 255), [85]),
-    50: ('Bromus secalinus', (238, 178, 255), [86]),
-    51: ('Lactuca serriola', (255, 178, 239), [88]),
-    52: ('Fallopia dumetorum', (255, 178, 233), [89]),
-    53: ('Fagopyrum esculentum', (255, 178, 214), [91]),
-    54: ('Brassica rapa', (159, 255, 0), [96]),
-    #15: ('Pumpkins', (170, 255, 0)),
-    #22: ('Poppy', (0, 85, 255)),
-    57: ('Polygonum aviculare', (251, 178, 255), [87]),
-    #80: ('Sisymbrium officinale', (178, 182, 255), [80]),
-    56: ('Geranium pusillum', (178, 255, 220), [70]),
-    #56: ('Speedwell', (255, 232, 178), [56]),
-    #48: ('Meadow-grass', (245, 178, 255), [48]),
-    #45: ('Geraniums', (188, 178, 255), [45]),
-    #42: ('Mercuries', (178, 226, 255), [42]),
-    #37: ('Saltbush', (178, 255, 188), [37]),
-    55: ('Echinochloa crus-galli', (255, 226, 178), [31]),
-    255: ('Vegetation', (128, 128, 128), [255])})
-
 DATASETS['CropsOrWeed9'] = Dataset({
-    0: ('Zea mays', (255, 0, 0), [1, 2, 3, 4, 5, 6]),
+    0: ('Maize', (255, 0, 0), [1, 2, 3, 4, 5, 6]),
     1: ('Sugar beet', (255, 85, 0), [7, 8, 9, 10, 11, 12]),
     2: ('Soy', (42, 255, 0), [94]),
     3: ('Sunflower', (85, 0, 255), [24]),
@@ -370,3 +243,74 @@ DATASETS['Coarse1'] = Dataset({
          31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58,
          59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86,
          87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 255])})
+
+
+
+DATASETS['Scientific'] = Dataset({
+    0: ('Zea mays', (255, 0, 0), [1, 2, 3, 4, 5, 6]),
+    1: ('Beta vulgaris', (255, 85, 0), [7, 8, 9, 10, 11, 12]),
+    2: ('Glycine max', (42, 255, 0), [94]),
+    3: ('Helianthus annuus', (85, 0, 255), [24]),
+    4: ('Solanum tuberosum', (0, 255, 85), [18]),
+    5: ('Pisum sativum', (255, 170, 0), [13]),
+    6: ('Vicia faba', (255, 0, 170), [27]),
+    7: ('Chenopodiastrum hybridum', (255, 188, 178), [29]),
+    8: ('Fallopia convolvulus', (255, 207, 178), [30]),
+    9: ('Amaranthus retroflexus', (255, 245, 178), [32]),
+    10: ('Chenopodium album', (245, 255, 178), [33]),
+    11: ('Datura stramonium', (226, 255, 178), [34]),
+    12: ('Galinsoga parviflora', (207, 255, 178), [35]),
+    13: ('Matricaria chamomilla', (188, 255, 178), [36]),
+    14: ('Cirsium arvense', (178, 255, 207), [38]),
+    15: ('Sonchus arvensis', (178, 255, 226), [39]),
+    16: ('Solanum nigrum', (178, 245, 255), [41]),
+    17: ('Phaseolus vulgaris', (178, 207, 255), [26]),
+    18: ('Persicaria lapathifolia', (178, 188, 255), [44]),
+    19: ('Lepidium draba', (226, 178, 255), [47]),
+    20: ('Atriplex laciniata', (255, 178, 245), [49]),
+    21: ('Ballota nigra', (255, 178, 226), [50]),
+    22: ('Capsella bursa-pastoris', (255, 178, 207), [51]),
+    23: ('Convolvulus arvensis', (255, 178, 188), [52]),
+    24: ('Sisymbrium officinale', (255, 213, 178), [54, 80]), # two labels in original dataset??
+    25: ('Plantago major', (255, 238, 178), [57]),
+    26: ('Calepina irregularis', (255, 251, 178), [58]),
+    27: ('Mentha piperita', (255, 212, 0), [59]),
+    28: ('Thlaspi arvense', (239, 255, 178), [60]),
+    29: ('Spergula arvensis', (233, 255, 178), [61]),
+    30: ('Digitaria sanguinalis', (220, 255, 178), [62]),
+    31: ('Fumaria officinalis', (214, 255, 178), [63]),
+    32: ('Veronica hederifolia', (201, 255, 178), [64]),
+    33: ('Poa annua', (195, 255, 178), [65]),
+    34: ('Persicaria maculosa', (182, 255, 178), [66]),
+    35: ('Galeopsis tetrahit', (178, 255, 194), [67]),
+    36: ('Poa trivialis', (178, 255, 200), [68]),
+    37: ('Setaria viridis', (178, 255, 213), [69]),
+    38: ('Centaurea cyanus', (178, 255, 232), [71]),
+    39: ('Agrostemma githago', (178, 255, 238), [72]),
+    40: ('Hordeum murinum', (178, 239, 255), [74]),
+    41: ('Vulpia myuros', (178, 233, 255), [75]),
+    42: ('Lamium purpureum', (178, 220, 255), [76]),
+    43: ('Plantago lanceolata', (178, 214, 255), [77]),
+    44: ('Matricaria discoidea', (178, 201, 255), [78]),
+    45: ('Stellaria media', (178, 195, 255), [79]),
+    46: ('Bromus hordeaceus', (194, 178, 255), [81]),
+    47: ('Barbarea vulgaris', (213, 178, 255), [83]),
+    48: ('Avena fatua', (219, 178, 255), [84]),
+    49: ('Papaver rhoeas', (232, 178, 255), [85]),
+    50: ('Bromus secalinus', (238, 178, 255), [86]),
+    51: ('Lactuca serriola', (255, 178, 239), [88]),
+    52: ('Fallopia dumetorum', (255, 178, 233), [89]),
+    53: ('Fagopyrum esculentum', (255, 178, 214), [91]),
+    54: ('Brassica rapa', (159, 255, 0), [96]),
+    58: ('Cucurbita', (170, 255, 0), [15]),
+    59: ('Papaver', (0, 85, 255), [22]),
+    57: ('Polygonum aviculare', (251, 178, 255), [87]),
+    #80: ('Sisymbrium officinale', (178, 182, 255), [80]),
+    56: ('Geranium pusillum', (178, 255, 220), [70]),
+    60: ('Veronica', (255, 232, 178), [56]),
+    61: ('Poa', (245, 178, 255), [48]),
+    62: ('Geranium', (188, 178, 255), [45]),
+    63: ('Mercurialis', (178, 226, 255), [42]),
+    64: ('Atriplex', (178, 255, 188), [37]),
+    55: ('Echinochloa crus-galli', (255, 226, 178), [31]),
+    255: ('Vegetation', (128, 128, 128), [255])})
