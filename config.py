@@ -14,9 +14,9 @@ PREPARED_DATA_NAME_CNW = "prepared_data_cnw.csv"
 
 
 ## for bjerge data 
-IMAGE_DIR_PATH_BJERGE = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/Bjerge2023/hierarchicalTrain (Unzipped Files)/trainNI"
+IMAGE_DIR_PATH_BJERGE = "/Users/sofiehavn/Downloads/hierarchicalTest/testNI"
 HIERARCHY_PATH_BJERGE = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
-PREPARED_DATA_NAME_BJERGE = "prepared_data_bjerge_ni.csv"
+PREPARED_DATA_NAME_BJERGE = "prepared_data_bjerge_ni_test.csv"
 
 
 ## for IP102 data
