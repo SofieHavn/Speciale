@@ -112,16 +112,15 @@ class BjergePreparationStrategy(PreparationStrategy):
         self.hierarchy_path = hierarchy_path
 
     def prepare(self,  ext: str, ) -> None:
-        print("kommer til prepare")
     
         search_path = os.path.join(self.image_dir_path, "**", ext)
         # get list of folders
         folder_list = [f for f in os.listdir(self.image_dir_path) if os.path.isdir(os.path.join(self.image_dir_path, f))]   
-        print("kommer forbi folders list")
 
         for folder in folder_list:
-            species = ' '.join(folder.split(" ")[2:])
-            print(species)
+            print(folder) 
+            #species = ' '.join(folder.split(" ")[2:])
+            #print(species)
             search_path = os.path.join(self.image_dir_path, folder)
             print("Files and Directories in '% s':" % search_path)
             
@@ -132,29 +131,11 @@ class BjergePreparationStrategy(PreparationStrategy):
                         image_files.append(entry.path)
 
             for image_path in image_files:
-                self.df.loc[len(self.df)] = [image_path, species]
-
-        # for image_path in image_path_list: 
-        #     image_name = Path(os.path.basename(image_path)).stem
-
-        #     bbox_file_path = os.path.join(self.bbox_dir_path, f"{image_name}.csv")
-        #     try:
-        #         with open(bbox_file_path, 'r', newline='') as f:
-        #             bbox_data_list = list(csv.reader(f))
-        #             for i, bbox_data in enumerate(bbox_data_list):
-        #                 if len(bbox_data) == 7:
-        #                     left, top, right, bottom, label_id, _ , _ = map(int, bbox_data)
-        #                     if label_id != 255:
-        #                         self.df.loc[len(self.df)] = [image_path, i, label_id, left, top, right, bottom]
-        #                 else:
-        #                     print(f"Warning: Invalid bounding box data in {bbox_file_path}")
-        #     except FileNotFoundError: 
-        #         print(f"Warning: Bounding box file not found for {image_name} at {bbox_file_path}")
-        #     except Exception as e:
-        #         print(f"Error processing bounding box for {image_name}: {e}")
+                self.df.loc[len(self.df)] = [image_path, folder]
         
         self.df.to_csv(PREPARED_DATA_NAME_BJERGE, index=False)
 
+    # TODO: skal opdateres
     def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]

@@ -3,6 +3,7 @@ from torch.utils.data import Dataset
 from data_processing.preparation import PreparationStrategy
 from abc import ABC
 
+
 from entities.bbox import Bbox
 from entities.hierarchy import Hierarchy
 

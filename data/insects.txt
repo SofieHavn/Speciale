@@ -95,3 +95,7 @@ Meloidae
 Limacodidae
 Miridae
 Cicadellidae
+Bombus
+Apidae
+Syrphidae
+Muscidae
