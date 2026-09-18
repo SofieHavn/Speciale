@@ -1,16 +1,15 @@
 import csv
 from pathlib import Path
-
 import pandas as pd
 import torch
 import glob
 import os
 from abc import ABC, abstractmethod
 from PIL import Image
-
 from config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE, PREPARED_DATA_NAME_IP102
 from entities.bbox import Bbox
 from entities.hierarchy import Hierarchy
+
 
 class PreparationStrategy(ABC):
     """
@@ -111,12 +110,13 @@ class BjergePreparationStrategy(PreparationStrategy):
         self.hierarchy_path = hierarchy_path
 
     def prepare(self,  ext: str, ) -> None:
-
+        print("kommer til prepare")
     
         search_path = os.path.join(self.image_dir_path, "**", ext)
         # get list of folders
         folder_list = [f for f in os.listdir(self.image_dir_path) if os.path.isdir(os.path.join(self.image_dir_path, f))]   
-        
+        print("kommer forbi folders list")
+
         for folder in folder_list:
             species = ' '.join(folder.split(" ")[2:])
             print(species)
