@@ -9,7 +9,7 @@ FLAG = 'DK'
 #species_counts_file_path = '../data/gbif/plants/occurrences/species_counts.csv'
 #file_path = '../data/gbif/plants/occurrences/occurrence.txt'
 file_path = '../data/gbif/'+ domain + '/occurrences/occurrence.txt'
-counts_file_path = '../data/gbif/'+ domain + '/occurrences/counts' + FLAG + 'test.csv'
+counts_file_path = '../data/gbif/'+ domain + '/occurrences/counts' + FLAG + '.csv'
 PLOTS_ROOT = '../plots/'
 
 counts = pd.read_csv(counts_file_path)

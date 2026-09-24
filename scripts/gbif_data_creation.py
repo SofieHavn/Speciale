@@ -2,7 +2,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import time
 from tqdm import tqdm
-
+from config import EXTERNAL_GBIF
 
 t1 = time.time()
 
@@ -17,8 +17,8 @@ print(FLAG)
 print(GEO_LEVEL)
 #species_counts_file_path = '../data/gbif/plants/occurrences/species_counts.csv'
 #file_path = '../data/gbif/plants/occurrences/occurrence.txt'
-file_path = '../data/gbif/'+ domain + '/occurrences/occurrence.txt'
-species_counts_file_path = '../data/gbif/'+ domain + '/occurrences/counts' + FLAG + 'test.csv'
+file_path = EXTERNAL_GBIF + domain + '/occurrences/occurrence.txt'
+species_counts_file_path = EXTERNAL_GBIF + domain + '/occurrences/counts' + FLAG + '.csv'
 FIGURE_NAME = '../plots/barplots_'+ domain + '.png'
 
 chunksize = 100

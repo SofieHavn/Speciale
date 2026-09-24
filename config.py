@@ -26,3 +26,5 @@ IMAGE_DIR_PATH_IP102 = "/Users/" + user + "/Downloads/IP102/classification/" + s
 HIERARCHY_PATH_IP102 = PROJECT_ROOT / "data" / "IP102_hierarchy_all_matches.csv"
 PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
 
+# Linnea ekstern drev
+EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
