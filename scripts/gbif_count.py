@@ -14,15 +14,34 @@ from config import EXTERNAL_GBIF
 # Configuration
 # ============================================================
 
-DOMAIN = "insects"
-#DOMAIN = "plants"
+#DOMAIN = "insects"
+DOMAIN = "plants"
 #FLAG = "DK"
 FLAG = "EUROPE"
 #FLAG = "WORLD"
-species_to_keep_path = EXTERNAL_GBIF + 'insects' + '/occurrences/' + f"species_interactions_{FLAG}.csv"
+THRESHOLD = 30
+USE_SPECIES_LIST = True
+EXTENDED_CROP_LIST = True
 
-species_to_keep_df = pd.read_csv(species_to_keep_path)
-species_to_keep = species_to_keep_df["species"]
+if USE_SPECIES_LIST:
+    species_to_keep_path = EXTERNAL_GBIF + DOMAIN + '/occurrences/' + f"species_interactions_{FLAG}_extended{EXTENDED_CROP_LIST}.csv"
+
+    species_to_keep_df = pd.read_csv(species_to_keep_path)
+    species_to_keep = species_to_keep_df["species"]
+
+    if DOMAIN == "plants":
+        if EXTENDED_CROP_LIST:
+            crops_to_keep_path = "../data/crops_extended.csv"
+        else:
+            crops_to_keep_path = "../data/crops.csv"
+        
+        crops_to_keep_df = pd.read_csv(crops_to_keep_path)
+        crops_to_keep = crops_to_keep_df["species"]
+
+        species_to_keep = pd.concat([species_to_keep, crops_to_keep], ignore_index=True)
+        print(len(species_to_keep))
+
+#print(species_to_keep)
 
 if FLAG == "DK":
     GEO_LEVEL = "countryCode"
@@ -47,7 +66,7 @@ OUTPUT_DIR = (
 
 OUTPUT = (
             OUTPUT_DIR
-            / f"occurrences_{FLAG}_interaction_filter.csv"
+            / f"occurrences_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
         )
 
 CHUNKSIZE = 100_000
@@ -86,7 +105,10 @@ def load_gbif_data():
         if FLAG == "WORLD":
             CRITERIA = pd.Series(True, index=chunk.index)
         else:
-            CRITERIA = (chunk[GEO_LEVEL] == FLAG) & chunk["species"].isin(species_to_keep)
+            CRITERIA = (chunk[GEO_LEVEL] == FLAG)
+
+        if USE_SPECIES_LIST:
+            CRITERIA = CRITERIA & chunk["species"].isin(species_to_keep)
 
         if DOMAIN == 'insects':
             CRITERIA = CRITERIA & (chunk["class"].isin(["Insecta", "Arachnida"]))
@@ -256,21 +278,22 @@ def find_small_taxa(
     species_counts,
     genus_counts,
     family_counts,
+    threshold = 1
 ):
 
     small_species = species_counts[
-        species_counts["occurrence_count"] < 2
+        species_counts["occurrence_count"] <= threshold 
     ]
 
     small_genera = genus_counts[
-        genus_counts["occurrence_count"] < 2
+        genus_counts["occurrence_count"] <= threshold
     ]
 
-    small_families = family_counts[
-        family_counts["occurrence_count"] < 2
+    small_families = family_counts[ 
+        family_counts["occurrence_count"] <= threshold 
     ]
 
-    print("\nTaxa with fewer than 2 occurrences:")
+    print(f"\nTaxa with fewer than {threshold} occurrences:")
 
     print(
         f"Species: {len(small_species):,}"
@@ -295,25 +318,26 @@ def remove_small_taxa(
     species_counts,
     genus_counts,
     family_counts,
+    threshold=THRESHOLD
 ):
     # Taxa that have at least 2 occurrences
     valid_species = set(
         species_counts.loc[
-            species_counts["occurrence_count"] >= 2,
+            species_counts["occurrence_count"] > threshold,
             "species"
         ]
     )
 
     valid_genera = set(
         genus_counts.loc[
-            genus_counts["occurrence_count"] >= 2,
+            genus_counts["occurrence_count"] > threshold,
             "genus"
         ]
     )
 
     valid_families = set(
         family_counts.loc[
-            family_counts["occurrence_count"] >= 2,
+            family_counts["occurrence_count"] > threshold,
             "family"
         ]
     )
@@ -337,6 +361,13 @@ def main():
     print(f"Domain: {DOMAIN}")
     print(f"Geography: {FLAG}")
     print(f"Input: {INPUT}")
+    if USE_SPECIES_LIST:
+        if EXTENDED_CROP_LIST:
+            print(f"Using species list from extended crop list")
+        else:
+            print(f"Using species list from small crop list")
+    else:
+        print("Not using species list")
 
     # Load/filter data
     if OUTPUT.exists():
@@ -369,6 +400,7 @@ def main():
         species_counts,
         genus_counts,
         family_counts,
+        threshold=THRESHOLD
     )
 
     df_filtered = remove_small_taxa(
@@ -376,6 +408,7 @@ def main():
         species_counts,
         genus_counts,
         family_counts,
+        threshold=THRESHOLD
     )
 
     print("\n====================")
@@ -388,7 +421,7 @@ def main():
     )
 
     print(
-        f"Occurrences after removing <2 "
+        f"Occurrences after removing < {THRESHOLD} "
         f"species/genus/family: "
         f"{len(df_filtered):,}"
     )
@@ -455,37 +488,37 @@ def main():
 
     filtered_df_file = (
         OUTPUT_DIR
-        / f"occurrences_filtered_{FLAG}.csv"
+        / f"occurrences_filtered_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     species_file = (
         OUTPUT_DIR
-        / f"species_counts_{FLAG}.csv"
+        / f"species_counts_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     genus_file = (
         OUTPUT_DIR
-        / f"genus_counts_{FLAG}.csv"
+        / f"genus_counts_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     family_file = (
         OUTPUT_DIR
-        / f"family_counts_{FLAG}.csv"
+        / f"family_counts_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     small_species_file = (
         OUTPUT_DIR
-        / f"species_fewer_than_2_{FLAG}.csv"
+        / f"species_t={THRESHOLD}_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     small_genus_file = (
         OUTPUT_DIR
-        / f"genus_fewer_than_2_{FLAG}.csv"
+        / f"genus_t={THRESHOLD}_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     small_family_file = (
         OUTPUT_DIR
-        / f"family_fewer_than_2_{FLAG}.csv"
+        / f"family_t={THRESHOLD}_{FLAG}_species_list{USE_SPECIES_LIST}_extended{EXTENDED_CROP_LIST}.csv"
     )
 
     df.to_csv(

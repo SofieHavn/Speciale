@@ -1,8 +1,8 @@
 import requests
 import json
 
-API_KEY = "6a140bdadd9040c3b763f27930279544"
-SPECIES = "Agrotis segetum"
+API_KEY = "1f0450ed5f0740b2986bf77200a3fa2d"
+SPECIES = "Zea mays"
 
 headers = {
     "Accept": "application/json",
@@ -23,7 +23,7 @@ if response_1.status_code == 200:
         print(f"Extracted EPPOCODE: {eppocode}")
         
         # 3. Pass the extracted variable into the second API call
-        url_2 = f"https://api.eppo.int/gd/v2/taxons/taxon/{eppocode}/hosts"
+        url_2 = f"https://api.eppo.int/gd/v2/taxons/taxon/{eppocode}/pests"
         response_2 = requests.get(url_2, headers=headers)
         
         if response_2.status_code == 200:
@@ -36,10 +36,10 @@ if response_1.status_code == 200:
 else:
     print(f"First request failed with status code {response_1.status_code}")
 
-url_3 = "https://api.globalbioticinteractions.org/interaction?sourceTaxon=Bombus%20terrestris&interactionType=pollinates"
-response_3 = requests.get(url_3)
-if response_2.status_code == 200:
-    # Print the formatted JSON response
-    print(json.dumps(response_3.json(), indent=2))
-else:
-    print(f"Second request failed with status code {response_3.status_code}")
+# url_3 = "https://api.globalbioticinteractions.org/interaction?sourceTaxon=Bombus%20terrestris&interactionType=pollinates"
+# response_3 = requests.get(url_3)
+# if response_2.status_code == 200:
+#     # Print the formatted JSON response
+#     print(json.dumps(response_3.json(), indent=2))
+# else:
+#     print(f"Second request failed with status code {response_3.status_code}")

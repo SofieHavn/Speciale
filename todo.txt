@@ -1,2 +1,3 @@
 function til at måle size på bbox
 
+HUSK HUSK at tilføje Common bean - Phaseolus vulgaris til extended liste
