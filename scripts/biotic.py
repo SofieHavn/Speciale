@@ -8,6 +8,8 @@ from config import EXTERNAL_GBIF
 import pandas as pd 
 from tqdm import tqdm
 
+CROP_LIST = 'fao_short'
+
 # Major European arable crops
 EUROPEAN_ARABLE_CROPS_EXTENDED = [
     "Triticum aestivum",  # Wheat
@@ -37,7 +39,7 @@ EUROPEAN_ARABLE_CROPS_EXTENDED = [
     "Cucurbita pepo"
 ]
 
-EUROPEAN_ARABLE_CROPS = [
+EUROPEAN_ARABLE_CROPS_SHORT = [
     "Zea mays",
     "Beta vulgaris",
     "Glycine max",
@@ -52,6 +54,8 @@ EUROPEAN_ARABLE_CROPS = [
     "Cucurbita moschata", 
     "Cucurbita pepo"
 ]
+
+EUROPEAN_ARABLE_CROPS = pd.read_csv(f"../data/crops_{CROP_LIST}.txt", header=None)[0].dropna().tolist()
 
 ALLOWED_LINEAGES = [
     "plantae", "archaeplastida", "streptophyta", "tracheophyta", "embryophytes", 
@@ -70,7 +74,7 @@ no_interaction_list = []
 interaction_list = []
 general_interaction_list = []
 
-def classify_species(scientific_name, extended_list):
+def classify_species(scientific_name, extended_list = False):
     encoded_name = urllib.parse.quote(scientific_name)
     url = f"https://api.globalbioticinteractions.org/interaction?sourceTaxon={encoded_name}"
     
@@ -195,17 +199,16 @@ if __name__ == "__main__":
 
     # read species from csv 
     FLAG ='EUROPE'
-    EXTENDED = False
-    species_counts_file_path = EXTERNAL_GBIF + 'insects' + '/occurrences/species_counts_' + FLAG + '_species_listFalse.csv'
+
+    species_counts_file_path = EXTERNAL_GBIF + 'insects' + '/occurrences/first_filtering/species_counts_' + FLAG + '.csv'
     all_insect_species_df = pd.read_csv(species_counts_file_path) 
     all_insect_species = all_insect_species_df['species']
 
     print(f"Reading from {species_counts_file_path}")
-    print(f"Using extended list?", EXTENDED)
     print(f"Total number of species: ", len(all_insect_species))
 
     for species in tqdm(all_insect_species, desc="Classifying species", unit="species"):
-        class_str = classify_species(species, extended_list = EXTENDED)
+        class_str = classify_species(species)
         if class_str == "Unknown":
             unknowns_list.append(species)
         elif class_str == "No interaction":
@@ -225,11 +228,11 @@ if __name__ == "__main__":
     interaction_df = pd.DataFrame({"species": interaction_list})
     general_interaction_df = pd.DataFrame({"species": general_interaction_list})
 
-    out_dir = EXTERNAL_GBIF + 'insects' + '/occurrences/'
-    unknowns_df.to_csv(out_dir + f"species_no_data_{FLAG}_extended{EXTENDED}.csv")
-    no_interaction_df.to_csv(out_dir + f"species_no_interaction_{FLAG}_extended{EXTENDED}.csv")
-    interaction_df.to_csv(out_dir + f"species_interactions_{FLAG}_extended{EXTENDED}.csv")
-    general_interaction_df.to_csv(out_dir + f"species_general_interactions_{FLAG}_extended{EXTENDED}.csv")
+    out_dir = EXTERNAL_GBIF + 'insects' + '/occurrences/filtered_species/'
+    unknowns_df.to_csv(out_dir + f"species_no_data_{FLAG}_{CROP_LIST}.csv")
+    no_interaction_df.to_csv(out_dir + f"species_no_interaction_{FLAG}_{CROP_LIST}.csv")
+    interaction_df.to_csv(out_dir + f"species_interactions_{FLAG}_{CROP_LIST}.csv")
+    general_interaction_df.to_csv(out_dir + f"species_general_interactions_{FLAG}_{CROP_LIST}.csv")
 
   
 

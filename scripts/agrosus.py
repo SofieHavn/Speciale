@@ -16,7 +16,77 @@ BASE_URL = "https://agrosus.eu/weeds-database/"
 
 
 # Scientific crop name -> AGROSUS name
-TARGET_CROPS = {
+
+# this list is made by taking from our fao crops list the corresponding possible options from agrosus website dropdown
+# TARGET_CROPS = [
+#     "Barley",
+#     "Beans",
+#     "Cabbage",
+#     "Carrot",
+#     "Cucumber",
+#     "Garlic",
+#     "Lettuce",
+#     "Maize",
+#     "Melon",
+#     "Oat",
+#     "Onion",
+#     "Pepper",
+#     "Potato",
+#     "Rapeseed",
+#     "Rice",
+#     "Rye",
+#     "Soybean",
+#     "Strawberry",
+#     "Sugar beet",
+#     "Sunflower",
+#     "Tobacco",
+#     "Tomato",
+#     "Triticale",
+#     "Wheat",
+#     "Zucchini",
+# ]
+
+# fao top30
+TARGET_CROPS = [
+    "Barley",
+    "Beans",
+    "Cabbage",
+    "Carrot",
+    "Maize",
+    "Oat",
+    "Onion",
+    "Potato",
+    "Rapeseed",
+    "Rice",
+    "Rye",
+    "Soybean",
+    "Sugar beet",
+    "Sunflower",
+    "Tomato",
+    "Triticale",
+    "Wheat",
+]
+
+# top 20
+TARGET_CROPS = [
+    "Wheat",       # Triticum aestivum
+    "Sunflower",   # Helianthus annuus
+    "Barley",      # Hordeum vulgare
+    "Maize",       # Zea mays
+    "Rapeseed",    # Brassica napus
+    "Soybean",     # Glycine max
+    "Oat",         # Avena sativa
+    "Potato",      # Solanum tuberosum
+    "Sugar beet",  # Beta vulgaris
+    "Beans",       # Vicia faba
+    "Triticale",   # × Triticosecale
+    "Rye",         # Secale cereale
+    "Rice",        # Oryza sativa
+    "Tomato",      # Solanum lycopersicum
+]
+
+
+TARGET_CROPS_SHORT = {
     "Zea mays": ["Maize"],
     "Beta vulgaris": ["Sugar beet"],
     "Glycine max": ["Soybean"],
@@ -154,7 +224,7 @@ def crop_is_present(crop_name, agrosus_crop_text):
     return re.search(pattern, crop_text) is not None
 
 
-def check_target_crops(scientific_name, result_row, extended_list):
+def check_target_crops(result_row):
     if not result_row:
         return {
             "found": False,
@@ -175,15 +245,11 @@ def check_target_crops(scientific_name, result_row, extended_list):
 
     matching_crops = []
 
-    target_crops = TARGET_CROPS_EXTENDED if extended_list else TARGET_CROPS
+    target_crops = TARGET_CROPS
+    print(target_crops)
 
-    all_crops = list(target_crops.values())
-    print(all_crops)
-
-    for target_crop_list in all_crops:
-        target_crop = target_crop_list[0]
-
-        if crop_is_present(target_crop, crop_field):
+    for target_crop in target_crops: 
+        if crop_is_present(target_crop, crop_field): 
             matching_crops.append(target_crop)
 
     return {
@@ -193,7 +259,7 @@ def check_target_crops(scientific_name, result_row, extended_list):
     }
 
 
-def query_weed(scientific_name, extended_list):
+def query_weed(scientific_name):
     result = search_agrosus(scientific_name)
 
     if result is None:
@@ -205,9 +271,7 @@ def query_weed(scientific_name, extended_list):
         }
 
     crop_result = check_target_crops(
-        scientific_name,
-        result, 
-        extended_list=extended_list
+        result
     )
 
     return {
@@ -225,21 +289,18 @@ if __name__ == "__main__":
     no_data_list = []
     not_in_crops_list = []
 
-    weed = "Veronica arvensis"
-
     # read species from csv 
     FLAG ='EUROPE'
-    EXTENDED = True
-    species_counts_file_path = EXTERNAL_GBIF + 'plants' + '/occurrences/species_counts_' + FLAG + '.csv'
+    CROP_LIST = 'fao_short'
+    species_counts_file_path = EXTERNAL_GBIF + 'plants' + '/occurrences/first_filtering/species_counts_' + FLAG + '.csv'
     all_plant_species_df = pd.read_csv(species_counts_file_path) 
     all_plant_species = all_plant_species_df['species']
 
     print(f"Reading from {species_counts_file_path}")
-    print(f"Using extended list?", EXTENDED)
     print(f"Total number of species: ", len(all_plant_species))
 
     for weed in tqdm(all_plant_species, desc="Classifying species", unit="species"):
-        result = query_weed(weed, extended_list=EXTENDED)
+        result = query_weed(weed)
 
         print(f"Weed: {result['weed']}")
         print(f"Found in AGROSUS: {result['found']}")
@@ -264,6 +325,6 @@ if __name__ == "__main__":
 
     out_dir = EXTERNAL_GBIF + 'plants' + '/occurrences/'
     
-    no_data_df.to_csv(out_dir + f"species_no_data_{FLAG}_extended{EXTENDED}.csv")
-    not_in_crops_df.to_csv(out_dir + f"species_no_interaction_{FLAG}_extended{EXTENDED}.csv")
-    weeds_df.to_csv(out_dir + f"species_interactions_{FLAG}_extended{EXTENDED}.csv")
+    no_data_df.to_csv(out_dir + f"species_no_data_{FLAG}_{CROP_LIST}.csv")
+    not_in_crops_df.to_csv(out_dir + f"species_no_interaction_{FLAG}_{CROP_LIST}.csv")
+    weeds_df.to_csv(out_dir + f"species_interactions_{FLAG}_{CROP_LIST}.csv")
