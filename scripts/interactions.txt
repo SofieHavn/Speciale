@@ -1,4 +1,0 @@
-Total number of species:  1187
-Could not find data for 0 species
-Found no interaction for 1 species
-Found interactions for 9 species
