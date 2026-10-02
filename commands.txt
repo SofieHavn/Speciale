@@ -1,0 +1,3 @@
+download_images.py --occurrence "/Volumes/Ekstern/Speciale/data/gbif/insects/occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv" --multimedia "/Volumes/Ekstern/Speciale/data/gbif/insects/multimedia/multimedia.txt" --output_folder "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif/insects/images" --limit 1000
+
+download_images.py --occurrence "/Volumes/Ekstern/Speciale/data/gbif/plants/occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv" --multimedia "/Volumes/Ekstern/Speciale/data/gbif/plants/occurrences/multimedia.txt" --output_folder "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif/plants/images" --limit 1000

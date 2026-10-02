@@ -2,7 +2,7 @@ import sys
 from pathlib import Path
 
 sys.path.append(
-    str(Path(__file__).resolve().parents[1])
+    str(Path(__file__).resolve().parents[4])
 )
 
 import pandas as pd
@@ -24,7 +24,7 @@ from src.dataset_creation.utils.gbif_processing import (
 # Configuration
 # ============================================================
 
-DOMAIN = "insects"
+DOMAIN = "plants"
 FLAG = "EUROPE"
 
 THRESHOLD = 100
@@ -83,8 +83,8 @@ def load_species_list():
 
         if CROP_LIST is not None:
             crops_to_keep_path = (
-                Path(__file__).resolve().parent.parent
-                / "data" / f"crops_{CROP_LIST}.txt"
+                Path(__file__).resolve().parent.parent.parent.parent.parent
+                / "data" / "scientific_names" / f"crops.txt"
             )
 
             crops_to_keep = pd.read_csv(

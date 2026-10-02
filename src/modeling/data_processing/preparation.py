@@ -168,7 +168,6 @@ class BjergePreparationStrategy(PreparationStrategy):
         """Returns the length of the dataset."""
         return len(self.df)
     
-
 class IP102PreparationStrategy(PreparationStrategy):
     """
     Strategy for preparing IP102 dataset images.
@@ -240,7 +239,101 @@ class IP102PreparationStrategy(PreparationStrategy):
         return len(self.df)
 
 
+class GBIFPreparationStrategy(PreparationStrategy):
+    """
+    Strategy for preparing GBIF dataset images.
+    """
+    def __init__(self, image_dir_path: str, hierarchy_path: str, prepared_data_path: str):
+        self.df = pd.DataFrame(columns=["image_path", "gbifID"])
+        self.image_dir_path = image_dir_path
+        self.hierarchy_path = hierarchy_path
+        self.hierarchy_df = pd.read_csv(
+            self.hierarchy_path,
+            dtype={"gbifID": int}
+        ).set_index("gbifID")
+        self.prepared_data_path = prepared_data_path
+        
+    def prepare(self,  ext: str, ) -> None:
+        search_path = os.path.join(self.image_dir_path, "**", ext)
 
+        # get list of folders
+        folder_list = [f for f in os.listdir(self.image_dir_path) if 
+                        os.path.isdir(os.path.join(self.image_dir_path, f))]   
+        
+        for folder in folder_list:
+            #label_id = folder 
+            search_path = os.path.join(self.image_dir_path, folder)
+            # antager at searh path er gibif_nummer.jp
+            
+            image_files = []
+            with os.scandir(search_path) as entries:
+                for entry in entries:
+                    if entry.is_file() and entry.name.endswith(ext[1:]):
+                        gbif_id = entry.name.split("_")[0]
+                        image_files.append(entry.path)
+
+            for image_path in image_files:
+                self.df.loc[len(self.df)] = [image_path, gbif_id]
+        self.df.to_csv(self.prepared_data_path, index=False)
+        
+    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+        """Samples an image and its corresponding hierarchy and bounding box."""
+        image_path = self.df["image_path"].iloc[idx]
+        gbif_id = int(self.df["gbifID"].iloc[idx])
+        image = Image.open(image_path).convert('RGB')
+        return image, self.get_hierarchy(gbif_id), None, image_path
+
+
+    def get_hierarchy(self, gbif_id: int) -> Hierarchy:
+        # read csv in hierarchy_path
+        try:
+            row = self.hierarchy_df.loc[gbif_id]
+        except KeyError:
+            raise ValueError(
+                f"No hierarchy found for gbifID {gbif_id}"
+            )
+
+        return Hierarchy(
+            kingdom=str(row["kingdom"]),
+            phylum=str(row["phylum"]),
+            class_=str(row["class"]),
+            order=str(row["order"]),
+            family=str(row["family"]),
+            genus=str(row["genus"]),
+            species=str(row["species"]),
+        )
+
+    def get_hierarchies(self):
+        hierarchy = self.hierarchy_df.loc[
+            self.df["gbifID"].astype(int)
+        ]
+
+        return hierarchy
+
+    def get_label_mappings(self):
+        hierarchy = self.get_hierarchies()
+
+        mappings = {}
+
+        for level in [
+            "order",
+            "family",
+            "genus",
+            "species",
+        ]:
+            labels = sorted(hierarchy[level].dropna().unique())
+
+            mappings[level] = {
+                label: idx
+                for idx, label in enumerate(labels)
+            }
+
+        return mappings
+
+
+    def __len__(self) -> int:
+        """Returns the length of the dataset."""
+        return len(self.df)
 
 
 
