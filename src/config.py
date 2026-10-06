@@ -2,6 +2,11 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent  
 
+# Linnea ekstern drev
+EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
+
+GBIF_DATA_DIR = PROJECT_ROOT / "data" / "gbif"
+
 #IMAGE_DIR_PATH = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/images"
 #BBOX_DIR_PATH_SOFIE = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/bboxes/Scientific"
 
@@ -47,27 +52,28 @@ COLOR_PALETTE = {
     },
     
     "teal": {
-        "light_teal": "#ABDDC9",
-        "mid_mint": "#5DA6A2",
-        "dark_teal": "#156064",
+        "light": "#ABDDC9",
+        "mid": "#5DA6A2",
+        "dark": "#156064",
     },
 
     "blue" : { 
-        "light_blue": "#C1EEFF",
-        "mid_blue": "#6F9CEB",
-        "dark_blue": "#2B3A67",
+        "light": "#C1EEFF",
+        "mid": "#6F9CEB",
+        "dark": "#2B3A67",
     },
 
     "pink": {
-        "light_pink": "#DDC3D0",
-        "mid_pink": "#AA4465",
-        "dark_pink": "#550527",
+        "light": "#DDC3D0",
+        "mid": "#AA4465",
+        "dark": "#550527",
     },
 
     "brown": {
-        "light_brown": "#DAA588",
-        "mid_brown": "#804E35",
-        "dark_brown": "#493126"
+        "light": "#DAA588",
+        "mid": "#804E35",
+        "dark": "#493126"
     },
     #"dark_plum": "#31081F",
 }
+

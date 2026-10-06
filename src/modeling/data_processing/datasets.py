@@ -1,11 +1,11 @@
 import torch 
 from torch.utils.data import Dataset
-from src.modeling.data_processing.preparation import PreparationStrategy
+from modeling.data_processing.preparation import PreparationStrategy
 from abc import ABC
 
 
-from src.modeling.entities.bbox import Bbox
-from src.modeling.entities.hierarchy import Hierarchy
+from modeling.entities.bbox import Bbox
+from modeling.entities.hierarchy import Hierarchy
 
 class AbstractDataset(Dataset, ABC):
     """
@@ -29,7 +29,6 @@ class Bjerge(AbstractDataset):
     def __init__(self, strategy: PreparationStrategy):
         super().__init__(strategy, ext="*.jpg")
 
-
 class IP102(AbstractDataset):
     def __init__(self, strategy: PreparationStrategy):
         super().__init__(strategy, ext="*.jpg")
@@ -37,15 +36,14 @@ class IP102(AbstractDataset):
 class GBIF(AbstractDataset):
     def __init__(self, strategy: PreparationStrategy):
         super().__init__(strategy, ext="*.jpg")
-
-class HierarchicalTrainingDataset(torch.utils.data.Dataset):
+class HierarchicalTrainingDataset(Dataset):
     def __init__(self, dataset, mappings, transform=None):
         self.dataset = dataset
         self.mappings = mappings
         self.transform = transform
 
     def __len__(self):
-        return len(self.dataset)
+        return len(self.dataset)    
 
     def __getitem__(self, idx):
         image, hierarchy, bbox, image_path = self.dataset[idx]

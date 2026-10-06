@@ -3,18 +3,18 @@ from pathlib import Path
 from torch.utils.data import DataLoader
 
 from tqdm import tqdm
-sys.path.append(str(Path(__file__).resolve().parents[4]))
+sys.path.append(str(Path(__file__).resolve().parents[3]))
 
-from src.modeling.data_processing.datasets import GBIF, HierarchicalTrainingDataset
-from src.modeling.data_processing.preparation import GBIFPreparationStrategy
+from modeling.data_processing.datasets import GBIF, HierarchicalTrainingDataset
+from modeling.data_processing.preparation import GBIFPreparationStrategy
 from pathlib import Path
 import pandas as pd
-from src.modeling.config import EXTERNAL_GBIF, GBIF_DATA_DIR
+from config import EXTERNAL_GBIF, GBIF_DATA_DIR
 
 DOMAIN = "insects"
-image_dir_path = Path(GBIF_DATA_DIR) / DOMAIN / "images"
+image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images"
 hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
-prepared_data_path = Path(GBIF_DATA_DIR) / DOMAIN / "prepared_data.csv"
+prepared_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "prepared_data.csv"
 
 # Create CropAndWeed dataset
 strategy = GBIFPreparationStrategy(image_dir_path=str(image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(prepared_data_path))
@@ -22,24 +22,26 @@ dataset = GBIF(strategy=strategy)
 
 mappings = dataset.strategy.get_label_mappings()
 
-print(len(mappings["order"]))
-print(len(mappings["family"]))
-print(len(mappings["genus"]))
-print(len(mappings["species"]))
-
-print("Order mappings:", mappings["order"])
+print(f"#Orders: {len(mappings['order'])}")
+print(f"#Families: {len(mappings['family'])}")
+print(f"#Genus: {len(mappings['genus'])}")
+print(f"#Species: {len(mappings['species'])}")
 
 train_dataset = HierarchicalTrainingDataset(
     dataset,
     mappings
 )
 
-image, targets = train_dataset[0]
-print(targets["order"])
-print(targets["family"])
-print(targets["genus"])
-print(targets["species"])
+image, targets = train_dataset[1]
+idx_to_name = {
+    level: {v: k for k, v in mapping.items()}
+    for level, mapping in mappings.items()
+}
 
+print("Order:", idx_to_name["order"].get(targets["order"]))
+print("Family:", idx_to_name["family"].get(targets["family"]))
+print("Genus:", idx_to_name["genus"].get(targets["genus"]))
+print("Species:", idx_to_name["species"].get(targets["species"]))
 
 
 # for sample in tqdm(trainloader):

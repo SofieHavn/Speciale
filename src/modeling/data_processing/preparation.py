@@ -6,10 +6,10 @@ import glob
 import os
 from abc import ABC, abstractmethod
 from PIL import Image
-from src.dataset_creation.config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE, PREPARED_DATA_NAME_IP102
-from src.modeling.entities.bbox import Bbox
-from src.modeling.entities.hierarchy import Hierarchy
-
+from config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE, PREPARED_DATA_NAME_IP102
+from modeling.entities.bbox import Bbox
+from modeling.entities.hierarchy import Hierarchy
+import numpy as np
 
 class PreparationStrategy(ABC):
     """
@@ -27,6 +27,11 @@ class PreparationStrategy(ABC):
     @abstractmethod
     def __len__(self) -> int:
         """Returns the length of the dataset."""
+        pass
+
+    @abstractmethod
+    def get_label_mappings(self) -> dict:
+        """Returns the label names to int mappings."""
         pass
 
 class CropAndWeedPreparationStrategy(PreparationStrategy):
@@ -71,8 +76,12 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["hierarchy_id"].iloc[idx]
         image = Image.open(image_path).convert('RGB')
-        left, top, right, bottom = self.df.loc[idx, ["left", "top", "right", "bottom"]].astype(int)
-        return image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
+        bbox = self.df.loc[
+            idx, ["left", "top", "right", "bottom"]
+        ].to_numpy(dtype=int)
+
+        left, top, right, bottom = bbox
+        return torch.Tensor(image), self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
     def get_hierarchy(self, label_id: int) -> Hierarchy:
         # read csv in hierarchy_path
@@ -263,17 +272,13 @@ class GBIFPreparationStrategy(PreparationStrategy):
         for folder in folder_list:
             #label_id = folder 
             search_path = os.path.join(self.image_dir_path, folder)
-            # antager at searh path er gibif_nummer.jp
-            
-            image_files = []
+
             with os.scandir(search_path) as entries:
                 for entry in entries:
                     if entry.is_file() and entry.name.endswith(ext[1:]):
                         gbif_id = entry.name.split("_")[0]
-                        image_files.append(entry.path)
+                        self.df.loc[len(self.df)] = [entry.path, gbif_id]
 
-            for image_path in image_files:
-                self.df.loc[len(self.df)] = [image_path, gbif_id]
         self.df.to_csv(self.prepared_data_path, index=False)
         
     def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
@@ -281,7 +286,8 @@ class GBIFPreparationStrategy(PreparationStrategy):
         image_path = self.df["image_path"].iloc[idx]
         gbif_id = int(self.df["gbifID"].iloc[idx])
         image = Image.open(image_path).convert('RGB')
-        return image, self.get_hierarchy(gbif_id), None, image_path
+        tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
+        return tensor, self.get_hierarchy(gbif_id), None, image_path
 
 
     def get_hierarchy(self, gbif_id: int) -> Hierarchy:

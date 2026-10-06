@@ -108,6 +108,11 @@ def load_species_list():
                 f"{len(species_to_keep):,}"
             )
 
+            print(
+                f"Species in filter list: "
+                f"{species_to_keep}"
+            )
+
             return species_to_keep
         else:
             return []
@@ -133,7 +138,6 @@ def main():
     print(f"Input: {INPUT}")
 
     species_to_keep = load_species_list()
-    print(species_to_keep)
 
     # --------------------------------------------------------
     # Load and filter GBIF
@@ -145,6 +149,17 @@ def main():
         flag=FLAG,
         species_to_keep=species_to_keep,
     )
+
+    if species_to_keep is not None:
+        observed_species = set(df["species"].dropna().unique())
+        missing_species = sorted(set(species_to_keep) - observed_species)
+
+        print(
+            f"Species in filter list with no matching {FLAG} occurrences: "
+            f"{len(missing_species)}"
+        )
+        for species in missing_species:
+            print(f"  {species}")
 
     # --------------------------------------------------------
     # Counts
