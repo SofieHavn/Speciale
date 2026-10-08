@@ -34,6 +34,11 @@ class PreparationStrategy(ABC):
         """Returns the label names to int mappings."""
         pass
 
+    @abstractmethod
+    def get_class_counts(self) -> dict:
+        """Returns the number of classes for each level."""
+        pass
+
 class CropAndWeedPreparationStrategy(PreparationStrategy):
     """
     Strategy for preparing crop and weed images.
@@ -286,8 +291,8 @@ class GBIFPreparationStrategy(PreparationStrategy):
         image_path = self.df["image_path"].iloc[idx]
         gbif_id = int(self.df["gbifID"].iloc[idx])
         image = Image.open(image_path).convert('RGB')
-        tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
-        return tensor, self.get_hierarchy(gbif_id), None, image_path
+        #tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
+        return image, self.get_hierarchy(gbif_id), None, image_path
 
 
     def get_hierarchy(self, gbif_id: int) -> Hierarchy:
@@ -336,7 +341,7 @@ class GBIFPreparationStrategy(PreparationStrategy):
 
         return mappings
 
-    def get_class_count(self):
+    def get_class_counts(self):
         mappings = self.get_label_mappings()
         counts = {}
 

@@ -1,111 +1,274 @@
-from pathlib import Path
 import torch
 import torch.nn as nn
+from abc import ABC, abstractmethod
+from pathlib import Path
 import numpy as np
+import torch
+import torch.nn as nn
 import torch.optim as optim
-import torch.nn.functional as F
-from torch.autograd import Variable
-import torch.backends.cudnn as cudnn
-import torchvision
-import torchvision.transforms as transforms
-import torchvision.models as models
+import torchvision.transforms.functional as transformsF
+import torch.optim.lr_scheduler as lr_scheduler
 from torch.utils.data import DataLoader
 
+class AbstractTrainer(ABC):
+    @abstractmethod
+    def fit(self, trainloader, testloader):
+        pass
 
-use_cuda = torch.cuda.is_available()
-device = torch.device("cuda" if use_cuda else "cpu")
+    @abstractmethod
+    def train_epoch(self, trainloader) -> None:
+        """
+        Trains the model on the provided dataset.
+        """
+        pass
 
+    @abstractmethod
+    def evaluate_epoch(self, testloader) -> dict:
+        """
+        Predict
+        """
+        pass
 
-def train(epoch,net,trainloader,optimizer):
-    print('\nEpoch: %d' % epoch)
-    net.train()
-    train_loss = 0
-
-    order_correct = 0
-    family_correct = 0
-    genus_correct = 0
-    species_correct = 0
-
-
-    order_total = 0
-    family_total= 0
-    genus_total= 0
-    species_total= 0
-
-    idx = 0
-    
-
-    #for batch_idx, (inputs, targets) in enumerate(trainloader):
-    for batch_idx, (inputs, targets) in enumerate(trainloader):
-
-        
-        order_targets = targets["order"]
-        family_targets = targets["family"]
-        genus_targets = targets["genus"]
-        species_targets = targets["species"]
-
-        inputs = inputs.to(device)
-        species_targets = species_targets.to(device)
-        genus_targets = genus_targets.to(device)
-        family_targets = family_targets.to(device)
-        order_targets = order_targets.to(device)
-
-        idx = batch_idx
-
-        optimizer.zero_grad()
-        #inputs, targets = Variable(inputs), Variable(targets)
-        #out, ce_loss = net(inputs, targets)
-
-        # ce_loss,\
-        # [species_out, species_targets],\
-        # [family_out, family_targets],\
-        # [order_out, order_targets] = net(inputs, targets)
-
-        ce_loss, \
-        [species_out, species_targets], \
-        [genus_out, genus_targets], \
-        [family_out, family_targets], \
-        [order_out, order_targets] = net(
-            inputs,
-            species_targets,
-            genus_targets,
-            family_targets,
-            order_targets,
+class VanillaSingleTrainer(AbstractTrainer):
+    def __init__(self, model, optimizer, num_epochs, checkpoint_dir):
+        self.model = model
+        self.optimizer = optimizer
+        self.num_epochs = num_epochs
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.model = model.to(self.device)
+        self.criterion = nn.CrossEntropyLoss()
+        self.levels = ["order", "family", "genus", "species"]
+        self.checkpoint_dir = Path(checkpoint_dir)
+        self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
+        self.start_epoch = 0
+        self.best_test_loss = float("inf")
+        self.history = []
+        self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+            self.optimizer,
+            T_max=num_epochs,
+            eta_min=0.0,
         )
 
+    def fit(self, trainloader, testloader, resume_epoch=None):
 
-        loss = ce_loss
+        if resume_epoch is not None:
+            if not self._check_checkpoint(resume_epoch):
+                raise FileNotFoundError(
+                    f"No checkpoint found for epoch {resume_epoch}"
+                )
 
-        loss.backward()
-        optimizer.step()
+        for epoch in range(self.start_epoch, self.num_epochs):
 
-        train_loss += loss.item()
+            train_metrics = self.train_epoch(trainloader)
+            test_metrics = self.evaluate_epoch(testloader)
+            epoch_metrics = {
+                "epoch": epoch,
+                "train": train_metrics,
+                "test": test_metrics,
+            }
 
+            self.history.append(epoch_metrics)
+            self._print_epoch_metrics(epoch_metrics)
 
-        _, order_predicted = torch.max(order_out.data, 1)
-        order_total += order_targets.size(0)
-        order_correct += order_predicted.eq(order_targets.data).cpu().sum().item()
+            self.scheduler.step()
 
-        _, family_predicted = torch.max(family_out.data, 1)
-        family_total += family_targets.size(0)
-        family_correct += family_predicted.eq(family_targets.data).cpu().sum().item()
+            is_best = test_metrics["loss"] < self.best_test_loss
+            
+            if is_best:
+                self._save_checkpoint(
+                    epoch=epoch,
+                    test_loss=test_metrics["loss"], 
+                    is_best
+                )
 
-        _, genus_predicted = torch.max(genus_out.data, 1)
-        genus_total += genus_targets.size(0)
-        genus_correct += genus_predicted.eq(genus_targets.data).cpu().sum().item()
+            # create a checkpoint every 20 epochs and at the end of training
+            if (epoch + 1) % 5 == 0 or (epoch + 1) == self.num_epochs:
+                self._save_checkpoint(
+                    epoch=epoch,
+                    test_loss=test_metrics["loss"]
+                )
+
+            
+        return self.history
+
+   
+    def train_epoch(self, trainloader):
+        self.model.train()
+
+        running_loss = 0.0
+        correct = {level: 0 for level in self.levels}
+        total = {level: 0 for level in self.levels}
         
-        _, species_predicted = torch.max(species_out.data, 1)
-        species_total += species_targets.size(0)
-        species_correct += species_predicted.eq(species_targets.data).cpu().sum().item()
+        for inputs, targets in trainloader:
+            inputs = inputs.to(self.device)
+            targets = {
+                level: target.to(self.device)
+                for level, target in targets.items()
+            }
+
+            self.optimizer.zero_grad()
+
+            preds = self.model(inputs)
+            losses = {
+                level: self.criterion(preds[level], targets[level])
+                for level in self.levels
+            }
+
+            loss = torch.stack(list(losses.values())).sum()
+
+            loss.backward()
+            self.optimizer.step()
+
+            running_loss += loss.item()
+
+            for level in self.levels:
+                predicted = preds[level].argmax(dim=1)
+
+                total[level] += targets[level].size(0)
+                correct[level] += (
+                    predicted == targets[level]
+                ).sum().item()        
+
+        accuracies = {
+            level: 100.*correct[level]/total[level]
+            for level in self.levels
+        }
+
+        train_loss = running_loss / len(trainloader)
+
+        return {
+            "loss": train_loss,
+            "accuracies": accuracies,
+        }
+
+    @torch.no_grad()
+    def evaluate_epoch(self, testloader):
+        self.model.eval()
+
+        running_loss = 0
+        correct = {level: 0 for level in self.levels}
+        total = {level: 0 for level in self.levels}
+
+        for inputs, targets in testloader:
+            inputs = inputs.to(self.device)
+            targets = {
+                level: target.to(self.device)
+                for level, target in targets.items()
+            }
+
+            preds = self.model(inputs)
+            losses = {
+                level: self.criterion(preds[level], targets[level])
+                for level in self.levels
+            }
+
+            loss = torch.stack(list(losses.values())).sum()
+
+            running_loss += loss.item()
+
+            for level in self.levels:
+                predicted = preds[level].argmax(dim=1)
+
+                total[level] += targets[level].size(0)
+                correct[level] += (
+                    predicted == targets[level]
+                ).sum().item()        
+        
+        accuracies = {
+            level: 100.*correct[level]/total[level]
+            for level in self.levels
+        }
+    
+        test_loss = running_loss / len(testloader)
+
+        return {
+            "loss": test_loss,
+            "accuracies": accuracies,
+        }
 
 
-    train_order_acc = 100.*order_correct/order_total
-    train_family_acc = 100.*family_correct/family_total
-    train_genus_acc = 100.*genus_correct/genus_total
-    train_species_acc = 100.*species_correct/species_total
+    def _save_checkpoint(self, epoch, test_loss, is_best=False):
+        
+        checkpoint = {
+            "epoch": epoch,
+            "model_state_dict": self.model.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+            "scheduler_state_dict": self.scheduler.state_dict(),
+            "best_test_loss": self.best_test_loss,
+            "history": self.history,
+        }
 
-    train_loss = train_loss/(idx+1) 
-    print('Iteration %d, train_order_acc = %.5f,train_family_acc = %.5f,\
-train_genus_acc = %.5f, train_species_acc = %.5f, train_loss = %.6f' % \
-                          (epoch, train_order_acc,train_family_acc,train_genus_acc,train_species_acc,train_loss))
-    return train_order_acc, train_family_acc,train_genus_acc,train_species_acc,train_loss
+        if is_best:
+            checkpoint_path = (
+                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch + 1}.pt"
+            )
+        else:
+            checkpoint_path = (
+                self.checkpoint_dir / f"checkpoint_epoch_{epoch + 1}.pt"
+            )
+
+        torch.save(checkpoint, checkpoint_path)
+
+        if is_best:
+            print(f"Best checkpoint saved at epoch {epoch + 1}")
+        else:
+            print(f"Checkpoint saved at epoch {epoch + 1}")
+
+    def _check_checkpoint(self, epoch):
+        checkpoint_path = (
+            self.checkpoint_dir / f"checkpoint_epoch_{epoch}.pt"
+        )
+
+        if not checkpoint_path.exists():
+            return False
+
+        checkpoint = torch.load(
+            checkpoint_path,
+            map_location=self.device,
+            weights_only=True
+        )
+
+        self.model.load_state_dict(
+            checkpoint["model_state_dict"]
+        )
+
+        self.optimizer.load_state_dict(
+            checkpoint["optimizer_state_dict"]
+        )
+
+        self.scheduler.load_state_dict(
+            checkpoint["scheduler_state_dict"]
+        )
+
+        self.start_epoch = checkpoint["epoch"] + 1
+        self.best_test_loss = checkpoint["best_test_loss"]
+        self.history = checkpoint["history"]
+
+        print(
+            f"Checkpoint loaded from epoch {epoch}. "
+            f"Resuming at epoch {self.start_epoch + 1}."
+        )
+
+        return True
+
+    def _print_epoch_metrics(self, metrics):
+        epoch = metrics["epoch"]
+        train = metrics["train"]
+        test = metrics["test"]
+
+        print(f"\nEpoch {epoch + 1}/{self.num_epochs}")
+        print(
+            f"  Loss:    "
+            f"train={train['loss']:.4f}  "
+            f"test={test['loss']:.4f}"
+        )
+
+        for level in self.levels:
+            print(
+                f"  {level:7s}: "
+                f"train={train['accuracies'][level]:6.2f}%  "
+                f"test={test['accuracies'][level]:6.2f}%"
+            )
+
+    
+
