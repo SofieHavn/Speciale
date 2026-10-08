@@ -1,6 +1,10 @@
 # ignore large data files
 data/gbif
 
+#ignore python environment
+.specialeVenv/
+
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
@@ -8,6 +12,8 @@ __pycache__/
 
 # C extensions
 *.so
+
+
 
 # macOS system files
 .DS_Store
