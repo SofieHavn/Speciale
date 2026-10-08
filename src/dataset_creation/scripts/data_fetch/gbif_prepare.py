@@ -21,28 +21,31 @@ strategy = GBIFPreparationStrategy(image_dir_path=str(image_dir_path), hierarchy
 dataset = GBIF(strategy=strategy)
 
 mappings = dataset.strategy.get_label_mappings()
+counts = dataset.strategy.get_class_counts()
 
-print(f"#Orders: {len(mappings['order'])}")
-print(f"#Families: {len(mappings['family'])}")
-print(f"#Genus: {len(mappings['genus'])}")
-print(f"#Species: {len(mappings['species'])}")
+print(counts)
+print(counts['order'])
 
-train_dataset = HierarchicalTrainingDataset(
-    dataset,
-    mappings
-)
+# print(f"#Orders: {len(mappings['order'])}")
+# print(f"#Families: {len(mappings['family'])}")
+# print(f"#Genus: {len(mappings['genus'])}")
+# print(f"#Species: {len(mappings['species'])}")
 
-image, targets = train_dataset[1]
-idx_to_name = {
-    level: {v: k for k, v in mapping.items()}
-    for level, mapping in mappings.items()
-}
+# train_dataset = HierarchicalTrainingDataset(
+#     dataset,
+#     mappings
+# )
 
-print("Order:", idx_to_name["order"].get(targets["order"]))
-print("Family:", idx_to_name["family"].get(targets["family"]))
-print("Genus:", idx_to_name["genus"].get(targets["genus"]))
-print("Species:", idx_to_name["species"].get(targets["species"]))
+# image, targets = train_dataset[1]
+# idx_to_name = {
+#     level: {v: k for k, v in mapping.items()}
+#     for level, mapping in mappings.items()
+# }
 
+# print("Order:", idx_to_name["order"].get(targets["order"]))
+# print("Family:", idx_to_name["family"].get(targets["family"]))
+# print("Genus:", idx_to_name["genus"].get(targets["genus"]))
+# print("Species:", idx_to_name["species"].get(targets["species"]))
 
 # for sample in tqdm(trainloader):
 #     images, hierarchy, bbox, image_path = sample
