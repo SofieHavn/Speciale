@@ -336,6 +336,20 @@ class GBIFPreparationStrategy(PreparationStrategy):
 
         return mappings
 
+    def get_class_count(self):
+        mappings = self.get_label_mappings()
+        counts = {}
+
+        for level in [
+                    "order",
+                    "family",
+                    "genus",
+                    "species",
+                ]:
+        
+                    counts[level] = len(mappings[level])
+        
+        return counts
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""
