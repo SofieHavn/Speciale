@@ -24,7 +24,7 @@ echo "Python: $(which python)"
 python --version
 
 # Run GBIF preparation
-python -u src/dataset_creation/scripts/data_processing/gbif_prepare.py \
+python -u src/dataset_creation/scripts/data_fetch/gbif_prepare.py \
     --environment hendrix
 
 echo "GBIF preparation completed."

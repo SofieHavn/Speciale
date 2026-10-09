@@ -25,9 +25,10 @@ HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
 HENDRIX_IMAGE_ROOT = (
     HENDRIX_DATA_DIR / "image_full_dataset"
 )
-
+# er generet som occuence_filteret_EUROPE_crop_lsit_fao_short.csv
+# men hedder bare occurrences.csv paa hendrix
 OCCURRENCE_FILENAME = (
-    "occurrences_filtered_EUROPE_crop_list_fao_short.csv"
+    "occurrences.csv"
 )
 
 
