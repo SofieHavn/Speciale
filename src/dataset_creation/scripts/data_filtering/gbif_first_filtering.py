@@ -2,10 +2,10 @@ import sys
 from pathlib import Path
 
 sys.path.append(
-    str(Path(__file__).resolve().parents[1])
+    str(Path(__file__).resolve().parents[4])
 )
 
-from src.dataset_creation.config import EXTERNAL_GBIF
+from src.config import EXTERNAL_GBIF
 
 from src.dataset_creation.utils.gbif_processing import (
     load_gbif_data,
