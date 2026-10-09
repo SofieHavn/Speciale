@@ -75,10 +75,11 @@ class VanillaSingleTrainer(AbstractTrainer):
             is_best = test_metrics["loss"] < self.best_test_loss
             
             if is_best:
+                self.best_test_loss = test_metrics["loss"]
                 self._save_checkpoint(
                     epoch=epoch,
                     test_loss=test_metrics["loss"], 
-                    is_best
+                    is_best=True
                 )
 
             # create a checkpoint every 20 epochs and at the end of training
@@ -88,7 +89,6 @@ class VanillaSingleTrainer(AbstractTrainer):
                     test_loss=test_metrics["loss"]
                 )
 
-            
         return self.history
 
    
@@ -195,6 +195,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict(),
             "best_test_loss": self.best_test_loss,
+            "current_test_loss": test_loss,
             "history": self.history,
         }
 

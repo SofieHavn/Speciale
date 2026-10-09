@@ -7,66 +7,15 @@ from bs4 import BeautifulSoup
 from urllib.parse import urlencode
 
 import urllib.parse
-from src.dataset_creation.config import EXTERNAL_GBIF
+from config import EXTERNAL_GBIF
 import pandas as pd 
 from tqdm import tqdm
 
 
 BASE_URL = "https://agrosus.eu/weeds-database/"
 
-
 # Scientific crop name -> AGROSUS name
-
 # this list is made by taking from our fao crops list the corresponding possible options from agrosus website dropdown
-# TARGET_CROPS = [
-#     "Barley",
-#     "Beans",
-#     "Cabbage",
-#     "Carrot",
-#     "Cucumber",
-#     "Garlic",
-#     "Lettuce",
-#     "Maize",
-#     "Melon",
-#     "Oat",
-#     "Onion",
-#     "Pepper",
-#     "Potato",
-#     "Rapeseed",
-#     "Rice",
-#     "Rye",
-#     "Soybean",
-#     "Strawberry",
-#     "Sugar beet",
-#     "Sunflower",
-#     "Tobacco",
-#     "Tomato",
-#     "Triticale",
-#     "Wheat",
-#     "Zucchini",
-# ]
-
-# fao top30
-# TARGET_CROPS = [
-#     "Barley",
-#     "Beans",
-#     "Cabbage",
-#     "Carrot",
-#     "Maize",
-#     "Oat",
-#     "Onion",
-#     "Potato",
-#     "Rapeseed",
-#     "Rice",
-#     "Rye",
-#     "Soybean",
-#     "Sugar beet",
-#     "Sunflower",
-#     "Tomato",
-#     "Triticale",
-#     "Wheat",
-# ]
-
 # top 20
 TARGET_CROPS = [
     "Wheat",       # Triticum aestivum
@@ -84,71 +33,6 @@ TARGET_CROPS = [
     "Rice",        # Oryza sativa
     "Tomato",      # Solanum lycopersicum
 ]
-
-
-TARGET_CROPS_SHORT = {
-    "Zea mays": ["Maize"],
-    "Beta vulgaris": ["Sugar beet"],
-    "Glycine max": ["Soybean"],
-    "Helianthus annuus": ["Sunflower"],
-    "Solanum tuberosum": ["Potato"],
-    "Pisum sativum": ["Pea"],
-    "Phaseolus vulgaris": ["Beans"],
-    "Vicia faba": ["Beans"],
-    "Cucurbita argyrosperma": ["Zucchini", "Squash"],
-    "Cucurbita ficifolia": ["Squash"],
-    "Cucurbita maxima": ["Squash", "Pumpkin"],
-    "Cucurbita moschata": ["Squash", "Pumpkin"],
-    "Cucurbita pepo": ["Zucchini", "Squash", "Pumpkin"],
-}
-
-TARGET_CROPS_EXTENDED = {
-    "Triticum aestivum": ["Wheat"],
-    "Hordeum vulgare": ["Barley"],
-    "Avena sativa": ["Oat"],
-    "Zea mays": ["Maize"],
-    "Solanum tuberosum": ["Potato"],
-    "Beta vulgaris": ["Sugar beet"],
-    "Brassica napus": ["Oilseed rape", "Rapeseed"],
-    "Vicia faba": ["Field bean", "Bean"],
-    "Pisum sativum": ["Pea"],
-    "Helianthus annuus": ["Sunflower"],
-    "Allium cepa": ["Onion"],
-    "Allium sativum": ["Garlic"],
-    "Daucus carota": ["Carrot"],
-
-    "Allium fistulosum": ["Spring onion", "Green onion", "Welsh onion"],
-    "Allium ampeloprasum": ["Leek"],
-    "Allium lineare": ["Onion"],
-    "Allium paradoxum": ["Onion"],
-    "Allium narcissiflorum": ["Onion"],
-    "Allium suaveolens": ["Onion"],
-    "Allium ericetorum": ["Onion"],
-    "Allium carinatum": ["Onion"],
-    "Allium rotundum": ["Onion"],
-    "Allium lusitanicum": ["Onion"],
-    "Allium nigrum": ["Onion"],
-    "Allium victorialis": ["Wild garlic", "Garlic"],
-
-    "Lupinus albus": ["White lupin"],
-    "Lupinus angustifolius": ["Blue lupin", "Narrow-leaf lupin"],
-
-    "Medicago carstiensis": ["Carst alfalfa"],
-    "Medicago arabica": ["Spotted medick"],
-    "Medicago polymorpha": ["Bur medick"],
-    "Medicago orbicularis": ["Button medick"],
-    "Medicago minima": ["Little bur-clover", "Small medick"],
-    "Medicago prostrata": ["Prostrate medick"],
-    "Medicago rigidula": ["Tackweed", "Rigid medick"],
-    "Medicago xvaria": ["Hybrid alfalfa", "Sand lucerne"],
-
-    "Cucurbita argyrosperma": ["Zucchini", "Squash"],
-    "Cucurbita ficifolia": ["Squash"],
-    "Cucurbita maxima": ["Squash", "Pumpkin"],
-    "Cucurbita moschata": ["Squash", "Pumpkin"],
-    "Cucurbita pepo": ["Zucchini", "Squash", "Pumpkin"],
-}
-
 
 
 def normalize(text):
