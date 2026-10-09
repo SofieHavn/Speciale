@@ -47,25 +47,25 @@ BASE_URL = "https://agrosus.eu/weeds-database/"
 # ]
 
 # fao top30
-TARGET_CROPS = [
-    "Barley",
-    "Beans",
-    "Cabbage",
-    "Carrot",
-    "Maize",
-    "Oat",
-    "Onion",
-    "Potato",
-    "Rapeseed",
-    "Rice",
-    "Rye",
-    "Soybean",
-    "Sugar beet",
-    "Sunflower",
-    "Tomato",
-    "Triticale",
-    "Wheat",
-]
+# TARGET_CROPS = [
+#     "Barley",
+#     "Beans",
+#     "Cabbage",
+#     "Carrot",
+#     "Maize",
+#     "Oat",
+#     "Onion",
+#     "Potato",
+#     "Rapeseed",
+#     "Rice",
+#     "Rye",
+#     "Soybean",
+#     "Sugar beet",
+#     "Sunflower",
+#     "Tomato",
+#     "Triticale",
+#     "Wheat",
+# ]
 
 # top 20
 TARGET_CROPS = [

@@ -7,9 +7,9 @@ sys.path.append(
 
 import pandas as pd
 
-from src.dataset_creation.config import EXTERNAL_GBIF
+from dataset_creation.config import EXTERNAL_GBIF
 
-from src.dataset_creation.utils.gbif_processing import (
+from dataset_creation.utils.gbif_processing import (
     load_gbif_data,
     create_counts,
     print_summary,

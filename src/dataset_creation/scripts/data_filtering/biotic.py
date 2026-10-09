@@ -55,7 +55,7 @@ EUROPEAN_ARABLE_CROPS_SHORT = [
     "Cucurbita pepo"
 ]
 
-EUROPEAN_ARABLE_CROPS = pd.read_csv(f"../data/crops_{CROP_LIST}.txt", header=None)[0].dropna().tolist()
+EUROPEAN_ARABLE_CROPS = pd.read_csv(f"../data/scientific_names/crops.txt", header=None)[0].dropna().tolist()
 
 ALLOWED_LINEAGES = [
     "plantae", "archaeplastida", "streptophyta", "tracheophyta", "embryophytes", 
