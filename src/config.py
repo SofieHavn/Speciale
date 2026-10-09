@@ -2,6 +2,9 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent  
 
+## paths to hendrix (Sofie)
+
+
 # Linnea ekstern drev
 EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
 

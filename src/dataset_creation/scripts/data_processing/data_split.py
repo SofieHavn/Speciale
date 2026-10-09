@@ -6,11 +6,9 @@ sys.path.append(
 from config import EXTERNAL_GBIF, COLOR_PALETTE
 import pandas as pd 
 from sklearn.model_selection import StratifiedShuffleSplit
-from torch.utils.data import Subset, DataLoader
 import matplotlib.pyplot as plt
-import shutil
 
-DOMAIN = "insects"
+DOMAIN = "plants"
 image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images"
 hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
 prepared_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "prepared_data.csv"
@@ -94,6 +92,18 @@ train_path = Path(EXTERNAL_GBIF) / DOMAIN / "train.csv"
 val_path = Path(EXTERNAL_GBIF) / DOMAIN / "val.csv"
 test_path = Path(EXTERNAL_GBIF) / DOMAIN / "test.csv"
 
+output_paths = [
+    train_path,
+    val_path,
+    test_path
+]
+
+if any(path.exists() for path in output_paths):
+    raise FileExistsError(
+        "Split files already exist. "
+        "Refusing to overwrite existing splits."
+    )
+
 print(f"Total samples: {len(prepared_data_df)}")
 print(f"Train: {len(train_df)}")
 print(f"Val:   {len(val_df)}")
@@ -102,69 +112,28 @@ print(f"Species: {prepared_data_df['species'].nunique()}")
 
 
 
-train_images_paths = train_df["image_path"].tolist()
-val_images_paths = val_df["image_path"].tolist()
-test_images_paths = test_df["image_path"].tolist() 
+# Sanity checks
+assert train_df["gbifID"].is_unique
+assert val_df["gbifID"].is_unique
+assert test_df["gbifID"].is_unique
 
-# Move train images
-counter = 0
-for image_path in train_images_paths:
-    if Path(image_path).exists():
-        image_dir = Path(image_path).parent.parent
-        species = Path(image_path).parent.name
-        file_name = Path(image_path).name
-        new_path = image_dir / "train" / species / file_name
-        new_path.parent.mkdir(parents=True, exist_ok=True)
-        # update path in csv
-        prepared_data_df.loc[prepared_data_df["image_path"] == image_path, "image_path"] = str(new_path)
-        train_df.loc[train_df["image_path"] == image_path, "image_path"] = str(new_path)
-        shutil.move(image_path, str(new_path))
-    else:
-        counter +=1
+train_ids = set(train_df["gbifID"])
+val_ids = set(val_df["gbifID"])
+test_ids = set(test_df["gbifID"])
 
-print(f"Missing {counter} images")
+assert train_ids.isdisjoint(val_ids)
+assert train_ids.isdisjoint(test_ids)
+assert val_ids.isdisjoint(test_ids)
 
-# Move validation images
-for image_path in val_images_paths:
-    if Path(image_path).exists():
-        image_dir = Path(image_path).parent.parent
-        species = Path(image_path).parent.name
-        file_name = Path(image_path).name
-        new_path = image_dir / "val" / species / file_name
-        new_path.parent.mkdir(parents=True, exist_ok=True)
-        prepared_data_df.loc[prepared_data_df["image_path"] == image_path, "image_path"] = str(new_path)
-        val_df.loc[val_df["image_path"] == image_path, "image_path"] = str(new_path)
-        shutil.move(image_path, str(new_path))
-    else:
-        print("VAL - Missing ", image_path)
-
-# Move test images
-for image_path in test_images_paths:
-    if Path(image_path).exists():
-        image_dir = Path(image_path).parent.parent
-        species = Path(image_path).parent.name
-        file_name = Path(image_path).name
-        new_path = image_dir / "test" / species / file_name
-        new_path.parent.mkdir(parents=True, exist_ok=True)
-        prepared_data_df.loc[prepared_data_df["image_path"] == image_path, "image_path"] = str(new_path)
-        test_df.loc[test_df["image_path"] == image_path, "image_path"] = str(new_path)
-        shutil.move(image_path, str(new_path))
-    else:
-        print("TEST - Missing ", image_path)
-
+# Save only after validation
 train_df.to_csv(train_path, index=False)
 val_df.to_csv(val_path, index=False)
 test_df.to_csv(test_path, index=False)
-prepared_data_df.to_csv(prepared_data_path.parent / "prepared_data_single.csv", index=False)
 
-#/Volumes/Ekstern/Speciale/data/gbif/plants/images/train/5893704534_1.jpg
-## sanity check 
-train_paths = set(train_df["image_path"].tolist())
-val_paths = set(val_df["image_path"].tolist())
-test_paths = set(test_df["image_path"].tolist())
-assert train_paths.isdisjoint(val_paths), "Images shared between train and val!"
-assert train_paths.isdisjoint(test_paths), "Images shared between train and test!"
-assert val_paths.isdisjoint(test_paths), "Images shared between val and test!"
+prepared_data_df.to_csv(
+    prepared_data_path.parent / "prepared_data_single.csv",
+    index=False
+)
 
 ## plot distribution of species in train, val and test sets
 def plot_distribution():

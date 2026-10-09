@@ -1,20 +1,17 @@
 import sys
 from pathlib import Path
-from torch.utils.data import DataLoader
-
-from tqdm import tqdm
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 from modeling.data_processing.datasets import GBIF, HierarchicalTrainingDataset
 from modeling.data_processing.preparation import GBIFPreparationStrategy
-from pathlib import Path
-import pandas as pd
 from config import EXTERNAL_GBIF, GBIF_DATA_DIR
 
-DOMAIN = "insects"
-image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images"
-hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
-prepared_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "prepared_data.csv"
+DOMAIN = "plants"
+image_dir_path = Path("/Users/sofiehavn/Desktop/hendrix/plants/test_1000_v2")
+#hierarchy_path = Path("/Users/sofiehavn/Desktop/hendrix/plants/occurrences.csv")
+hierarchy_path = Path("/Users/sofiehavn/Desktop/ThingsForCluster/plants/occurrences.csv")
+
+prepared_data_path = Path("/Users/sofiehavn/Desktop/hendrix/plants/prepared_data.csv")
 
 # Create CropAndWeed dataset
 strategy = GBIFPreparationStrategy(image_dir_path=str(image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(prepared_data_path))
@@ -23,8 +20,10 @@ dataset = GBIF(strategy=strategy)
 mappings = dataset.strategy.get_label_mappings()
 counts = dataset.strategy.get_class_counts()
 
-print(counts)
-print(counts['order'])
+#NOTE: mener vi fjernede order da det er det samme for dem alle sammen... 
+#NOTE: plante occurence.csv har ihvertfald ikke det taxonomiske niveau
+#print(counts)
+#print(counts['order'])
 
 # print(f"#Orders: {len(mappings['order'])}")
 # print(f"#Families: {len(mappings['family'])}")
