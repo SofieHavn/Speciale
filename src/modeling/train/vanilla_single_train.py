@@ -2,13 +2,6 @@ import torch
 import torch.nn as nn
 from abc import ABC, abstractmethod
 from pathlib import Path
-import numpy as np
-import torch
-import torch.nn as nn
-import torch.optim as optim
-import torchvision.transforms.functional as transformsF
-import torch.optim.lr_scheduler as lr_scheduler
-from torch.utils.data import DataLoader
 
 class AbstractTrainer(ABC):
     @abstractmethod
@@ -246,7 +239,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         self.history = checkpoint["history"]
 
         print(
-            f"Checkpoint loaded from epoch {epoch}. "
+            f"Checkpoint loaded from epoch {epoch + 1}. "
             f"Resuming at epoch {self.start_epoch + 1}."
         )
 
