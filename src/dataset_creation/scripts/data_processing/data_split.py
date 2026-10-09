@@ -24,9 +24,11 @@ DOMAIN = "plants"
 LOCAL_DATA_DIR = Path(EXTERNAL_GBIF) / DOMAIN
 
 HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
+# svare til  "occurrences_filtered_EUROPE_crop_list_fao_short.csv"
+# men hedder bare occurences på hendrix
 
 OCCURRENCE_FILENAME = (
-    "occurrences_filtered_EUROPE_crop_list_fao_short.csv"
+    "occurrences.csv"
 )
 
 RANDOM_STATE = 42

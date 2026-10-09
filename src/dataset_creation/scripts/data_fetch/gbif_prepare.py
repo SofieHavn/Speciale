@@ -5,7 +5,6 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 
-from modeling.data_processing.datasets import GBIF
 from modeling.data_processing.preparation import GBIFPreparationStrategy
 from config import EXTERNAL_GBIF
 
@@ -29,6 +28,10 @@ HENDRIX_IMAGE_ROOT = (
 # men hedder bare occurrences.csv paa hendrix
 OCCURRENCE_FILENAME = (
     "occurrences.csv"
+)
+
+OCCURRENCE_FILENAME_LOCAL = (
+    "occurrences_EUROPE_crop_list_fao_short.csv"
 )
 
 
@@ -65,7 +68,7 @@ def get_paths(environment):
             data_dir
             / "occurrences"
             / "second_filtering"
-            / OCCURRENCE_FILENAME
+            / OCCURRENCE_FILENAME_LOCAL
         )
 
     else:
@@ -120,17 +123,7 @@ def main():
         prepared_data_path=str(prepared_data_path),
     )
 
-    dataset = GBIF(strategy=strategy)
-
-    mappings = dataset.strategy.get_label_mappings()
-    counts = dataset.strategy.get_class_counts()
-
-    print("\nClass counts:")
-    print(counts)
-
-    if "order" in counts:
-        print("\nOrder counts:")
-        print(counts["order"])
+    strategy.prepare("*.jpg")
 
     print(
         f"\nPreparation completed: {prepared_data_path}"

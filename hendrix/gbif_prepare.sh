@@ -2,7 +2,7 @@
 #SBATCH --job-name=gbif_prepare
 #SBATCH --output=gbif_prepare_%j.out
 #SBATCH --error=gbif_prepare_%j.err
-#SBATCH --time=01:00:00
+#SBATCH --time=04:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 
