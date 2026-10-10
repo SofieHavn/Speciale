@@ -25,19 +25,14 @@ from src.config import EXTERNAL_GBIF
 # Configuration
 # ============================================================
 
-DOMAIN = "plants"
+DOMAIN = "insects"
 
-LOCAL_DATA_DIR = Path(
-    "/Users/sofiehavn/Desktop/hendrix/plants"
-)
-
-LOCAL_IMAGE_ROOT = LOCAL_DATA_DIR / "test_1000_v2"
-
+LOCAL_DATA_DIR = Path(EXTERNAL_GBIF) / DOMAIN
+LOCAL_IMAGE_ROOT = LOCAL_DATA_DIR / "images"
 
 # Hendrix
-HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
+HENDRIX_DATA_DIR = Path("/home/wzp568") / DOMAIN
 HENDRIX_IMAGE_ROOT = HENDRIX_DATA_DIR / "image_full_dataset"
-
 
 SPLITS = ("train", "val", "test")
 

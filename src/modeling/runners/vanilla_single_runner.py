@@ -1,6 +1,7 @@
 # https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/air/Airs_ours_resnet.py
 
 import sys
+from itertools import islice
 from pathlib import Path
 from torch.utils.data import DataLoader
 
@@ -91,6 +92,9 @@ testloader = DataLoader(
     num_workers=0,
     drop_last=False
 )
+
+for i in islice(trainloader, 2):
+    print(i)
 
 print('==> Building model..')
 

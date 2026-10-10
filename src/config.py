@@ -41,6 +41,7 @@ PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
 
 # Linnea ekstern drev
 #EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
+EXTERNAL_GBIF = "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif"
 
 # Color palette
 COLOR_PALETTE = {

@@ -19,11 +19,12 @@ from config import EXTERNAL_GBIF, COLOR_PALETTE
 # Configuration
 # ============================================================
 
-DOMAIN = "plants"
+DOMAIN = "insects"
 
 LOCAL_DATA_DIR = Path(EXTERNAL_GBIF) / DOMAIN
 
-HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
+
+HENDRIX_DATA_DIR = Path("/home/wzp568") / DOMAIN
 # svare til  "occurrences_filtered_EUROPE_crop_list_fao_short.csv"
 # men hedder bare occurences på hendrix
 
@@ -64,8 +65,6 @@ def get_paths(environment):
 
         hierarchy_path = (
             data_dir
-            / "occurrences"
-            / "second_filtering"
             / OCCURRENCE_FILENAME
         )
 
@@ -163,7 +162,7 @@ def main():
     train_path = data_dir / "train.csv"
     val_path = data_dir / "val.csv"
     test_path = data_dir / "test.csv"
-    single_path = data_dir / "prepared_data_single.csv"
+    single_path = data_dir / "prepared_data_one_per_occurrence.csv"
 
     print(f"Environment: {args.environment}")
     print(f"Prepared data: {prepared_data_path}")
@@ -228,12 +227,15 @@ def main():
             "Duplicate gbifID values in occurrence CSV."
         )
 
+    print("Before merge: ", len(prepared_data_df))
+
     prepared_data_df = prepared_data_df.merge(
         hierarchy_df,
         on="gbifID",
         how="inner",
     )
 
+    print("After merge: ", len(prepared_data_df))
 
     # --------------------------------------------------------
     # Filter species only for local testing
@@ -339,6 +341,28 @@ def main():
     print(
         f"Species: {prepared_data_df['species'].nunique():,}"
     )
+
+    all_species = set(prepared_data_df["species"].unique())
+
+    for name, split_df in [("train", train_df), ("val", val_df), ("test", test_df)]:
+        split_species = set(split_df["species"].unique())
+        missing_species = all_species - split_species
+
+        print(f"\n{name.capitalize()} species check:")
+        print(f"  Total species: {len(split_species):,}")
+        print(f"  Missing species: {len(missing_species):,}")
+
+        if missing_species:
+            print("  Missing:")
+            for species in sorted(missing_species):
+                print(f"    - {species}")
+
+            raise ValueError(
+                f"{name} split is missing "
+                f"{len(missing_species)} species."
+            )
+
+        print("  All species are represented.")
 
     # --------------------------------------------------------
     # Save CSVs
