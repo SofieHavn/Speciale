@@ -45,13 +45,14 @@ transform_test = transforms.Compose([
 ])
 
 DOMAIN = "insects"
-hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
+#hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
+hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences.csv"
 
 train_image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images" / "train"
 test_image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images" / "test"
 
-train_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "train.csv"
-test_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "test.csv"
+train_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "train_moved.csv"
+test_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "test_moved.csv"
 
 # 
 strategy_train = GBIFPreparationStrategy(image_dir_path=str(train_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(train_data_path))
@@ -93,8 +94,6 @@ testloader = DataLoader(
     drop_last=False
 )
 
-for i in islice(trainloader, 2):
-    print(i)
 
 print('==> Building model..')
 
@@ -124,4 +123,4 @@ if use_cuda:
     cudnn.benchmark = True
 
 trainer = VanillaSingleTrainer(model, optimizer, num_epochs=NUM_EPOCHS, checkpoint_dir="checkpoints")
-history = trainer.fit(trainloader, testloader, resume_epoch=1)
+history = trainer.fit(trainloader, testloader)
