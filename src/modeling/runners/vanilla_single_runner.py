@@ -25,7 +25,7 @@ from modeling.train.vanilla_single_train import VanillaSingleTrainer
 
 BATCH_SIZE = 64
 #Hidden_Number = 600
-NUM_EPOCHS = 10
+NUM_EPOCHS = 100
 
 #Data
 print('==> Preparing data..')
