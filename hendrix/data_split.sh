@@ -8,16 +8,11 @@
 
 set -euo pipefail
 
-# Project directory
 cd /home/gdx888/Speciale
 
-# Load Python
 module load python/3.10.18
-
-# Activate virtual environment
 source .venv/bin/activate
 
-# Job information
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"
 echo "Python: $(which python)"
@@ -29,8 +24,9 @@ if [ ! -s /home/gdx888/plants/prepared_data.csv ]; then
     exit 1
 fi
 
-# Run stratified train/val/test split
+echo "Starting GBIF data split..."
+
 python -u src/dataset_creation/scripts/data_processing/data_split.py \
     --environment hendrix
 
-echo "Data split completed."
+echo "GBIF data split completed."
