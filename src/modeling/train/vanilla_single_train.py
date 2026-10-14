@@ -199,14 +199,10 @@ class VanillaSingleTrainer(AbstractTrainer):
             "history": self.history,
         }
 
-        if is_best:
-            checkpoint_path = (
-                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch + 1}.pt"
-            )
-        else:
-            checkpoint_path = (
-                self.checkpoint_dir / f"checkpoint_epoch_{epoch + 1}.pt"
-            )
+        checkpoint_name = (
+            "best_checkpoint.pt" if is_best else "checkpoint_latest.pt"
+        )
+        checkpoint_path = self.checkpoint_dir / checkpoint_name
 
         torch.save(checkpoint, checkpoint_path)
 
@@ -221,13 +217,18 @@ class VanillaSingleTrainer(AbstractTrainer):
         )
 
         if not checkpoint_path.exists():
-            return False
+            checkpoint_path = self.checkpoint_dir / "checkpoint_latest.pt"
+            if not checkpoint_path.exists():
+                return False
 
         checkpoint = torch.load(
             checkpoint_path,
             map_location=self.device,
             weights_only=True
         )
+
+        if checkpoint["epoch"] + 1 != epoch:
+            return False
 
         self.model.load_state_dict(
             checkpoint["model_state_dict"]
