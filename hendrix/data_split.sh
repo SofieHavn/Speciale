@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=gbif_split
-#SBATCH --output=split_%j.out
-#SBATCH --error=split_%j.err
+#SBATCH --output=/home/wzp568/logs/split_%j.out
+#SBATCH --error=/home/wzp568/logs/split_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G

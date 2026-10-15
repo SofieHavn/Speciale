@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=gbif_move
-#SBATCH --output=move_%j.out
-#SBATCH --error=move_%j.err
+#SBATCH --output=/home/wzp568/logs/move_%j.out
+#SBATCH --error=/home/wzp568/logs/move_%j.err
 #SBATCH --time=04:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
