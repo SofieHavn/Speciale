@@ -1,9 +1,6 @@
 
 import argparse
-import ctypes
-import errno
 import os
-import sys
 import tempfile
 from pathlib import Path
 
@@ -11,33 +8,18 @@ import pandas as pd
 
 
 # ============================================================
-# Imports
-# ============================================================
-
-sys.path.append(
-    str(Path(__file__).resolve().parents[4])
-)
-
-from src.config import EXTERNAL_GBIF
-
-
-# ============================================================
 # Configuration
 # ============================================================
-
-DOMAIN = "plants"
 
 LOCAL_DATA_DIR = Path(
     "/Users/sofiehavn/Desktop/hendrix/plants"
 )
-
 LOCAL_IMAGE_ROOT = LOCAL_DATA_DIR / "test_1000_v2"
 
-
-# Hendrix
 HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
-HENDRIX_IMAGE_ROOT = HENDRIX_DATA_DIR / "image_full_dataset"
-
+HENDRIX_IMAGE_ROOT = (
+    HENDRIX_DATA_DIR / "image_full_dataset"
+)
 
 SPLITS = ("train", "val", "test")
 
@@ -60,7 +42,7 @@ def parse_args():
     parser.add_argument(
         "--execute",
         action="store_true",
-        help="Move images and generate updated CSVs.",
+        help="Perform moves and write output CSVs.",
     )
 
     return parser.parse_args()
@@ -85,29 +67,29 @@ def load_manifest(data_dir):
     frames = []
 
     for split in SPLITS:
-        csv_path = data_dir / f"{split}.csv"
+        path = data_dir / f"{split}.csv"
 
-        if not csv_path.is_file():
+        if not path.is_file():
             raise FileNotFoundError(
-                f"Missing split CSV: {csv_path}"
+                f"Missing split CSV: {path}"
             )
 
         df = pd.read_csv(
-            csv_path,
+            path,
             dtype={"gbifID": "string"},
         )
 
         required = {"gbifID", "image_path"}
-        missing = required - set(df.columns)
 
-        if missing:
+        if not required.issubset(df.columns):
             raise ValueError(
-                f"Missing columns in {csv_path}: {missing}"
+                f"Missing columns in {path}: "
+                f"{required - set(df.columns)}"
             )
 
         if df[["gbifID", "image_path"]].isna().any().any():
             raise ValueError(
-                f"Missing gbifID or image_path in {csv_path}"
+                f"Missing gbifID or image_path in {path}"
             )
 
         df = df.copy()
@@ -137,48 +119,49 @@ def load_manifest(data_dir):
 # ============================================================
 
 def build_moves(manifest, data_dir, image_root):
-    image_root = image_root.resolve()
+    root = image_root.resolve()
+
     destination_root = (
         data_dir / "split_images"
     ).resolve()
 
-    if destination_root == image_root:
+    if (
+        root == destination_root
+        or root in destination_root.parents
+        or destination_root in root.parents
+    ):
         raise ValueError(
-            "Destination root cannot equal image root."
+            "Source and destination roots must not overlap."
         )
 
     moves = []
 
     for row in manifest.itertuples(index=False):
-        original_path = Path(row.image_path)
+        original = Path(row.image_path)
 
-        if not original_path.is_absolute():
+        if not original.is_absolute():
             raise ValueError(
-                f"Expected absolute image path: {original_path}"
+                f"Expected absolute image path: {original}"
             )
 
-        # Keep original source path even after the file
-        # has been moved in an earlier run.
-        source = Path(os.path.abspath(original_path))
+        source = Path(os.path.abspath(original))
 
         try:
-            relative_path = source.relative_to(image_root)
-        except ValueError:
+            relative = source.relative_to(root)
+        except ValueError as exc:
             raise ValueError(
                 f"Image outside image root: {source}"
-            )
+            ) from exc
 
         destination = (
             destination_root
             / row.split
-            / relative_path
+            / relative
         )
 
         moves.append((source, destination))
 
-    destinations = [dst for _, dst in moves]
-
-    if len(destinations) != len(set(destinations)):
+    if len({dst for _, dst in moves}) != len(moves):
         raise ValueError(
             "Multiple images have the same destination."
         )
@@ -187,260 +170,271 @@ def build_moves(manifest, data_dir, image_root):
 
 
 # ============================================================
-# Validate move plan
+# File state helpers
 # ============================================================
 
-def preflight(moves):
-    pending = []
-    completed = []
-    errors = []
+def path_present(path):
+    return path.exists() or path.is_symlink()
+
+
+def regular_file(path):
+    return path.is_file() and not path.is_symlink()
+
+
+def same_file(source, destination):
+    source_stat = source.stat()
+    destination_stat = destination.stat()
+
+    return (
+        source_stat.st_dev,
+        source_stat.st_ino,
+    ) == (
+        destination_stat.st_dev,
+        destination_stat.st_ino,
+    )
+
+
+def classify(source, destination):
+    source_present = path_present(source)
+    destination_present = path_present(destination)
+
+    if source_present and not regular_file(source):
+        raise RuntimeError(
+            f"Source is not a regular file: {source}"
+        )
+
+    if destination_present and not regular_file(destination):
+        raise RuntimeError(
+            f"Destination is not a regular file: {destination}"
+        )
+
+    if source_present and destination_present:
+        if same_file(source, destination):
+            # Interrupted between hardlink and unlink.
+            return "linked"
+
+        raise RuntimeError(
+            "Both paths exist with different files: "
+            f"{source} -> {destination}"
+        )
+
+    if destination_present:
+        return "completed"
+
+    if source_present:
+        return "pending"
+
+    return "missing"
+
+
+# ============================================================
+# Scan all moves
+# ============================================================
+
+def scan(moves):
+    states = {
+        "pending": [],
+        "completed": [],
+        "linked": [],
+        "missing": [],
+    }
 
     for source, destination in moves:
-        source_exists = source.exists()
-        destination_exists = destination.exists()
+        state = classify(source, destination)
+        states[state].append((source, destination))
 
-        if source_exists and destination_exists:
-            errors.append(
-                f"Both paths exist: {source} -> {destination}"
-            )
+    return states
 
-        elif not source_exists and not destination_exists:
-            errors.append(
-                f"Missing source and destination: "
-                f"{source} -> {destination}"
-            )
 
-        elif source_exists:
-            if not source.is_file() or source.is_symlink():
-                errors.append(
-                    f"Source is not a regular file: {source}"
-                )
-            else:
-                pending.append((source, destination))
+# ============================================================
+# Move one image safely
+# ============================================================
+
+def move_one(source, destination):
+    """
+    Use hardlink + unlink instead of renameat2.
+
+    This avoids overwriting existing destinations and
+    supports recovery after interrupted moves.
+
+    Requires hardlink support on the filesystem.
+    """
+
+    state = classify(source, destination)
+
+    if state == "completed":
+        return "completed"
+
+    if state == "missing":
+        return "missing"
+
+    if state == "linked":
+        # Both paths point to the same inode.
+        # Safe to remove the old source name.
+        os.unlink(source)
+        return "recovered"
+
+    destination.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    if (
+        source.stat().st_dev
+        != destination.parent.stat().st_dev
+    ):
+        raise RuntimeError(
+            f"Cross-filesystem move refused: {source}"
+        )
+
+    try:
+        # Creates destination without overwriting it.
+        os.link(source, destination)
+
+    except FileExistsError:
+        state = classify(source, destination)
+
+        if state == "linked":
+            os.unlink(source)
+            return "recovered"
+
+        if state == "completed":
+            return "completed"
+
+        raise
+
+    except FileNotFoundError:
+        # Skip only if the image is genuinely absent
+        # from both source and destination.
+        if (
+            not path_present(source)
+            and not path_present(destination)
+            and source.parent.is_dir()
+            and destination.parent.is_dir()
+        ):
+            return "missing"
+
+        raise
+
+    # If interrupted here, both paths point to
+    # the same inode. A rerun can recover safely.
+    os.unlink(source)
+
+    return "moved"
+
+
+# ============================================================
+# Atomic CSV writer
+# ============================================================
+
+def write_csv_atomic(df, path):
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{path.stem}_",
+        suffix=".tmp",
+        dir=path.parent,
+    )
+
+    try:
+        with os.fdopen(
+            fd,
+            "w",
+            encoding="utf-8",
+            newline="",
+        ) as file:
+            df.to_csv(file, index=False)
+            file.flush()
+            os.fsync(file.fileno())
+
+        os.replace(temp_name, path)
+
+    finally:
+        if os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+# ============================================================
+# Save updated CSVs and missing images
+# ============================================================
+
+def save_outputs(manifest, moves, states, data_dir):
+    missing_sources = {
+        source for source, _ in states["missing"]
+    }
+
+    missing_rows = []
+
+    verified_rows = {
+        split: [] for split in SPLITS
+    }
+
+    for row, (source, destination) in zip(
+        manifest.to_dict("records"),
+        moves,
+    ):
+        if source in missing_sources:
+            missing_rows.append({
+                "split": row["split"],
+                "gbifID": row["gbifID"],
+                "source_path": str(source),
+                "destination_path": str(destination),
+                "reason": "missing_both",
+            })
 
         else:
-            if not destination.is_file() or destination.is_symlink():
-                errors.append(
-                    f"Destination is not a regular file: {destination}"
-                )
-            else:
-                completed.append((source, destination))
+            updated = {
+                key: value
+                for key, value in row.items()
+                if key != "split"
+            }
 
-    if errors:
-        preview = "\n".join(errors[:20])
+            updated["image_path"] = str(destination)
 
-        raise RuntimeError(
-            f"{len(errors)} invalid file states:\n{preview}"
-        )
-
-    return pending, completed
-
-
-# ============================================================
-# Atomic move without overwrite
-# ============================================================
-
-def move_no_replace(source, destination):
-    """
-    Linux: renameat2(RENAME_NOREPLACE)
-    macOS: renamex_np(RENAME_EXCL)
-
-    Prevents overwriting an existing destination.
-    Requires source and destination on the same filesystem.
-    """
-
-    libc = ctypes.CDLL(None, use_errno=True)
-
-    if sys.platform.startswith("linux"):
-        renameat2 = libc.renameat2
-
-        renameat2.argtypes = [
-            ctypes.c_int,
-            ctypes.c_char_p,
-            ctypes.c_int,
-            ctypes.c_char_p,
-            ctypes.c_uint,
-        ]
-
-        renameat2.restype = ctypes.c_int
-
-        result = renameat2(
-            -100,  # AT_FDCWD
-            os.fsencode(source),
-            -100,
-            os.fsencode(destination),
-            1,     # RENAME_NOREPLACE
-        )
-
-    elif sys.platform == "darwin":
-        renamex_np = libc.renamex_np
-
-        renamex_np.argtypes = [
-            ctypes.c_char_p,
-            ctypes.c_char_p,
-            ctypes.c_uint,
-        ]
-
-        renamex_np.restype = ctypes.c_int
-
-        result = renamex_np(
-            os.fsencode(source),
-            os.fsencode(destination),
-            0x00000004,  # RENAME_EXCL
-        )
-
-    else:
-        raise RuntimeError(
-            f"Unsupported operating system: {sys.platform}"
-        )
-
-    if result != 0:
-        error_code = ctypes.get_errno()
-
-        raise OSError(
-            error_code,
-            os.strerror(error_code),
-            str(source),
-        )
-
-
-# ============================================================
-# Execute moves
-# ============================================================
-
-def execute_moves(pending):
-    moved = 0
-
-    for source, destination in pending:
-        destination.parent.mkdir(
-            parents=True,
-            exist_ok=True,
-        )
-
-        if not source.is_file() or source.is_symlink():
-            raise FileNotFoundError(
-                f"Source is missing or invalid: {source}"
+            verified_rows[row["split"]].append(
+                updated
             )
 
-        if destination.exists() or destination.is_symlink():
-            raise FileExistsError(destination)
+    # Save missing images.
+    missing_df = pd.DataFrame(
+        missing_rows,
+        columns=[
+            "split",
+            "gbifID",
+            "source_path",
+            "destination_path",
+            "reason",
+        ],
+    )
 
-        # Atomic rename requires the same filesystem.
-        if (
-            source.stat().st_dev
-            != destination.parent.stat().st_dev
-        ):
-            raise RuntimeError(
-                f"Cross-filesystem move refused: {source}"
-            )
+    write_csv_atomic(
+        missing_df,
+        data_dir / "missing_images.csv",
+    )
 
-        try:
-            move_no_replace(source, destination)
+    print(
+        f"Saved missing_images.csv "
+        f"({len(missing_df):,} images)",
+        flush=True,
+    )
 
-        except OSError as exc:
-            if exc.errno == errno.EEXIST:
-                raise FileExistsError(
-                    f"Destination already exists: {destination}"
-                ) from exc
-            raise
-
-        moved += 1
-
-        if moved % 1000 == 0:
-            print(
-                f"Moved {moved:,} images",
-                flush=True,
-            )
-
-    return moved
-
-
-# ============================================================
-# Save CSVs with updated image paths
-# ============================================================
-
-def save_updated_split_csvs(data_dir, image_root):
-    """
-    Generate:
-        train_moved.csv
-        val_moved.csv
-        test_moved.csv
-
-    Original split CSVs remain unchanged.
-    """
-    image_root = image_root.resolve()
-    destination_root = (
-        data_dir / "split_images"
-    ).resolve()
-
+    # Save updated split CSVs.
     for split in SPLITS:
-        original_csv = data_dir / f"{split}.csv"
-        updated_csv = data_dir / f"{split}_moved.csv"
+        columns = [
+            column
+            for column in manifest.columns
+            if column != "split"
+        ]
 
-        df = pd.read_csv(
-            original_csv,
-            dtype={"gbifID": "string"},
+        df = pd.DataFrame(
+            verified_rows[split],
+            columns=columns,
         )
 
-        new_paths = []
+        path = data_dir / f"{split}_moved.csv"
 
-        for old_path in df["image_path"]:
-            original_path = Path(old_path)
-
-            if not original_path.is_absolute():
-                raise ValueError(
-                    f"Expected absolute path: {original_path}"
-                )
-
-            source = Path(os.path.abspath(original_path))
-
-            try:
-                relative_path = source.relative_to(image_root)
-            except ValueError:
-                raise ValueError(
-                    f"Image outside image root: {source}"
-                )
-
-            destination = (
-                destination_root
-                / split
-                / relative_path
-            )
-
-            if (
-                not destination.is_file()
-                or destination.is_symlink()
-            ):
-                raise FileNotFoundError(
-                    f"Moved image not found: {destination}"
-                )
-
-            new_paths.append(str(destination))
-
-        df["image_path"] = new_paths
-
-        # Create the temporary CSV in the same directory,
-        # then atomically publish the completed file.
-        fd, temp_name = tempfile.mkstemp(
-            prefix=f".{split}_moved_",
-            suffix=".tmp",
-            dir=data_dir,
-        )
-
-        try:
-            with os.fdopen(fd, "w", encoding="utf-8") as file:
-                df.to_csv(file, index=False)
-                file.flush()
-                os.fsync(file.fileno())
-
-            os.replace(temp_name, updated_csv)
-
-        finally:
-            if os.path.exists(temp_name):
-                os.unlink(temp_name)
+        write_csv_atomic(df, path)
 
         print(
-            f"Saved {updated_csv} ({len(df):,} images)",
+            f"Saved {path} ({len(df):,} images)",
             flush=True,
         )
 
@@ -456,11 +450,21 @@ def main():
         args.environment
     )
 
-    print(f"Environment: {args.environment}")
-    print(f"Data directory: {data_dir}")
-    print(f"Image root: {image_root}")
     print(
-        f"Mode: {'EXECUTE' if args.execute else 'DRY RUN'}"
+        f"Environment: {args.environment}",
+        flush=True,
+    )
+    print(
+        f"Data directory: {data_dir}",
+        flush=True,
+    )
+    print(
+        f"Image root: {image_root}",
+        flush=True,
+    )
+    print(
+        f"Mode: {'EXECUTE' if args.execute else 'DRY RUN'}",
+        flush=True,
     )
 
     if not image_root.is_dir():
@@ -468,62 +472,136 @@ def main():
             f"Image root does not exist: {image_root}"
         )
 
-    # Load and validate assignments.
     manifest = load_manifest(data_dir)
 
-    # Determine source and destination for every image.
     moves = build_moves(
         manifest,
         data_dir,
         image_root,
     )
 
-    # Validate all paths before moving anything.
-    pending, completed = preflight(moves)
+    states = scan(moves)
 
-    print(f"\nTotal images:   {len(moves):,}")
-    print(f"Already moved:  {len(completed):,}")
-    print(f"Pending moves:  {len(pending):,}")
+    print(
+        f"\nTotal images: {len(moves):,}",
+        flush=True,
+    )
+    print(
+        f"Already moved: {len(states['completed']):,}",
+        flush=True,
+    )
+    print(
+        f"Pending moves: {len(states['pending']):,}",
+        flush=True,
+    )
+    print(
+        "Interrupted moves to recover: "
+        f"{len(states['linked']):,}",
+        flush=True,
+    )
+    print(
+        f"Missing images: {len(states['missing']):,}",
+        flush=True,
+    )
 
     for split in SPLITS:
         count = (manifest["split"] == split).sum()
-        print(f"{split}: {count:,}")
 
-    # Default mode never changes files.
+        print(
+            f"{split}: {count:,}",
+            flush=True,
+        )
+
+    # Dry-run: no changes to files.
     if not args.execute:
-        print("\nDRY RUN completed. No files moved.")
+        print(
+            "\nDRY RUN completed. No files moved.",
+            flush=True,
+        )
         return
 
-    print("\nStarting image moves...", flush=True)
+    counts = {
+        "moved": 0,
+        "recovered": 0,
+        "completed": 0,
+        "missing": 0,
+    }
 
-    moved = execute_moves(pending)
-
-    print(f"\nMoved this run: {moved:,}")
-    print(f"Previously moved: {len(completed):,}")
-
-    # Check every destination after moving.
-    remaining, verified = preflight(moves)
-
-    if remaining:
-        raise RuntimeError(
-            f"{len(remaining)} images have not been moved."
-        )
-
-    if len(verified) != len(moves):
-        raise RuntimeError(
-            "Not all images could be verified."
-        )
-
-    print("All image moves verified.")
-
-    # Only generate updated CSVs after successful
-    # verification of all image destinations.
-    save_updated_split_csvs(
-        data_dir=data_dir,
-        image_root=image_root,
+    work = (
+        states["pending"]
+        + states["linked"]
     )
 
-    print("\nAll requested moves completed.")
+    for index, (source, destination) in enumerate(
+        work,
+        start=1,
+    ):
+        result = move_one(
+            source,
+            destination,
+        )
+
+        counts[result] += 1
+
+        if index % 1000 == 0:
+            print(
+                f"Processed {index:,} moves | "
+                f"newly moved: {counts['moved']:,}",
+                flush=True,
+            )
+
+    print(
+        f"\nMoved this run: {counts['moved']:,}",
+        flush=True,
+    )
+    print(
+        "Recovered interrupted moves: "
+        f"{counts['recovered']:,}",
+        flush=True,
+    )
+
+    # Verify all images after moving.
+    final_states = scan(moves)
+
+    if (
+        final_states["pending"]
+        or final_states["linked"]
+    ):
+        raise RuntimeError(
+            "Some images still need moving; rerun the job."
+        )
+
+    if (
+        len(final_states["completed"])
+        + len(final_states["missing"])
+        != len(moves)
+    ):
+        raise RuntimeError(
+            "Final verification failed."
+        )
+
+    print(
+        "Verified moved images: "
+        f"{len(final_states['completed']):,}",
+        flush=True,
+    )
+    print(
+        "Verified missing images: "
+        f"{len(final_states['missing']):,}",
+        flush=True,
+    )
+
+    save_outputs(
+        manifest,
+        moves,
+        final_states,
+        data_dir,
+    )
+
+    print(
+        "\nImage move completed.",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

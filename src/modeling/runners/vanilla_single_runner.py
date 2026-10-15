@@ -1,7 +1,6 @@
 # https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/air/Airs_ours_resnet.py
 
 import sys
-from itertools import islice
 from pathlib import Path
 from torch.utils.data import DataLoader
 
@@ -26,7 +25,7 @@ from modeling.train.vanilla_single_train import VanillaSingleTrainer
 
 BATCH_SIZE = 64
 #Hidden_Number = 600
-NUM_EPOCHS = 10
+NUM_EPOCHS = 100
 
 #Data
 print('==> Preparing data..')
@@ -45,14 +44,13 @@ transform_test = transforms.Compose([
 ])
 
 DOMAIN = "insects"
-#hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
-hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences.csv"
+hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
 
 train_image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images" / "train"
 test_image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images" / "test"
 
-train_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "train_moved.csv"
-test_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "test_moved.csv"
+train_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "train.csv"
+test_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "test.csv"
 
 # 
 strategy_train = GBIFPreparationStrategy(image_dir_path=str(train_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(train_data_path))
@@ -94,7 +92,6 @@ testloader = DataLoader(
     drop_last=False
 )
 
-
 print('==> Building model..')
 
 model = models.resnet50(weights=models.ResNet50_Weights.DEFAULT)
@@ -123,4 +120,4 @@ if use_cuda:
     cudnn.benchmark = True
 
 trainer = VanillaSingleTrainer(model, optimizer, num_epochs=NUM_EPOCHS, checkpoint_dir="checkpoints")
-history = trainer.fit(trainloader, testloader)
+history = trainer.fit(trainloader, testloader, resume_epoch=1)

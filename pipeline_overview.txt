@@ -15,3 +15,9 @@ HOW TO: Split dataset
 2. Run data_split to get csv with updated paths
 3. Run move_images to physically move the images
 
+[wzp568@hendrixgate01fl image_full_dataset]$ find . -type f | wc -l
+2162666
+Matching rows in multimedia.txt: 
+2162881
+
+missing 215
