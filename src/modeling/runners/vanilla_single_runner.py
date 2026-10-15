@@ -3,17 +3,24 @@
 import sys
 from pathlib import Path
 from torch.utils.data import DataLoader
+import pandas as pd
+
 
 from tqdm import tqdm
 sys.path.append(str(Path(__file__).resolve().parents[2]))
+print("START RUNNER", flush=True)
 
 import torch
+print("TORCH IMPORTED", flush=True)
+
 import torch.backends.cudnn as cudnn
 import torch.nn as nn
 import torch.optim as optim
 import torchvision.transforms as transforms
 import torchvision.models as models
 from torch.utils.data import DataLoader
+print("TORCHVISION IMPORTED", flush=True)
+import argparse
 
 from config import EXTERNAL_GBIF
 from modeling.data_processing.datasets import GBIF, HierarchicalTrainingDataset
@@ -22,10 +29,91 @@ from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 
 #os.environ["CUDA_VISIBLE_DEVICES"] = "5"
+# BATCH_SIZE = 64
+# #Hidden_Number = 600
+# NUM_EPOCHS = 100
 
-BATCH_SIZE = 64
-#Hidden_Number = 600
-NUM_EPOCHS = 100
+parser = argparse.ArgumentParser()
+
+parser.add_argument(
+    "--environment",
+    choices=["local", "hendrix"],
+    required=True,
+)
+
+parser.add_argument(
+    "--epochs",
+    type=int,
+    default=100,
+)
+
+args = parser.parse_args()
+BATCH_SIZE = 8 if args.environment == "local" else 64
+NUM_EPOCHS = args.epochs
+
+if args.environment == "local":
+    DATA_DIR = Path(
+        "/Users/sofiehavn/Desktop/hendrix/plants"
+    )
+else:
+    DATA_DIR = Path(
+        "/home/gdx888/plants"
+    )
+
+checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
+hierarchy_path = DATA_DIR / "occurrences.csv"
+train_image_dir_path = DATA_DIR / "split_images" / "train"
+val_image_dir_path = DATA_DIR / "split_images" / "val"
+train_data_path = DATA_DIR / "train_moved.csv"
+val_data_path = DATA_DIR / "val_moved.csv"
+
+print("\n=== DATA PATH CHECK ===", flush=True)
+
+paths = {
+    "Hierarchy CSV": hierarchy_path,
+    "Train CSV": train_data_path,
+    "Val CSV": val_data_path,
+    "Train image directory": train_image_dir_path,
+    "Val image directory": val_image_dir_path,
+}
+
+for name, path in paths.items():
+    print(f"{name}: {path}", flush=True)
+
+    if not path.exists():
+        raise FileNotFoundError(f"{name} does not exist: {path}")
+
+print("All paths exist!", flush=True)
+
+print("\n=== TRAIN / VAL CSV CHECK ===", flush=True)
+
+train_df = pd.read_csv(train_data_path)
+val_df = pd.read_csv(val_data_path)
+
+for name, df in [("TRAIN", train_df), ("VAL", val_df)]:
+    print(f"\n{name}:", flush=True)
+    print(f"Rows: {len(df)}", flush=True)
+    print(f"Columns: {df.columns.tolist()}", flush=True)
+    print(df[["gbifID", "image_path"]].head(3).to_string(index=False), flush=True)
+
+    required_columns = {"gbifID", "image_path"}
+    if not required_columns.issubset(df.columns):
+        raise ValueError(f"{name} is missing required columns")
+
+    if df.empty:
+        raise ValueError(f"{name} CSV is empty")
+
+train_ids = set(train_df["gbifID"])
+val_ids = set(val_df["gbifID"])
+
+overlap = train_ids & val_ids
+
+print(f"\nOverlapping gbifIDs: {len(overlap)}", flush=True)
+
+if overlap:
+    raise ValueError(f"Train and val overlap on {len(overlap)} gbifIDs")
+
+print("Train/val CSV checks passed!", flush=True)
 
 #Data
 print('==> Preparing data..')
@@ -37,27 +125,18 @@ transform_train = transforms.Compose([
     transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
 ])
 
-transform_test = transforms.Compose([
+transform_val = transforms.Compose([
     transforms.Resize((224,224)),
     transforms.ToTensor(),
     transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
 ])
-
-DOMAIN = "insects"
-hierarchy_path = Path(EXTERNAL_GBIF) / DOMAIN / "occurrences/second_filtering/occurrences_filtered_EUROPE_crop_list_fao_short.csv"
-
-train_image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images" / "train"
-test_image_dir_path = Path(EXTERNAL_GBIF) / DOMAIN / "images" / "test"
-
-train_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "train.csv"
-test_data_path = Path(EXTERNAL_GBIF) / DOMAIN / "test.csv"
-
-# 
+print("PREPARING DATASETS", flush=True)
+ 
 strategy_train = GBIFPreparationStrategy(image_dir_path=str(train_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(train_data_path))
 dataset_train = GBIF(strategy=strategy_train)
 
-strategy_test = GBIFPreparationStrategy(image_dir_path=str(test_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(test_data_path))
-dataset_test= GBIF(strategy=strategy_test)
+strategy_val = GBIFPreparationStrategy(image_dir_path=str(val_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(val_data_path))
+dataset_val = GBIF(strategy=strategy_val)
 
 # TODO: lav mappings/counts om sådan at vi tæller for hele datasættet?
 mappings = dataset_train.strategy.get_label_mappings()
@@ -69,12 +148,11 @@ h_train_dataset = HierarchicalTrainingDataset(
     transform=transform_train
 )
 
-h_test_dataset = HierarchicalTrainingDataset(
-    dataset_test,
+h_val_dataset = HierarchicalTrainingDataset(
+    dataset_val,
     mappings,
-    transform=transform_test
+    transform=transform_val
 )
-
 
 trainloader = DataLoader(
     h_train_dataset,
@@ -84,8 +162,8 @@ trainloader = DataLoader(
     drop_last=True
 )
 
-testloader = DataLoader(
-    h_test_dataset,
+valloader = DataLoader(
+    h_val_dataset,
     batch_size=BATCH_SIZE,
     shuffle=False,
     num_workers=0,
@@ -119,5 +197,13 @@ optimizer = optim.SGD(
 if use_cuda:
     cudnn.benchmark = True
 
-trainer = VanillaSingleTrainer(model, optimizer, num_epochs=NUM_EPOCHS, checkpoint_dir="checkpoints")
-history = trainer.fit(trainloader, testloader, resume_epoch=1)
+
+
+trainer = VanillaSingleTrainer(
+    model,
+    optimizer,
+    num_epochs=NUM_EPOCHS,
+    checkpoint_dir=checkpoint_dir,
+)
+
+history = trainer.fit(trainloader, valloader)
