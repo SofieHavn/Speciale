@@ -176,6 +176,11 @@ model = models.resnet50(weights=models.ResNet50_Weights.DEFAULT)
 
 use_cuda = torch.cuda.is_available()
 device = torch.device("cuda" if use_cuda else "cpu")
+print(f"CUDA available: {use_cuda}", flush=True)
+print(f"Using device: {device}", flush=True)
+
+if use_cuda:
+    print(f"GPU: {torch.cuda.get_device_name(0)}", flush=True)
 
 model = VanillaSingle(model, class_counts_dict)
 #print(model)
