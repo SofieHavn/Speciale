@@ -53,11 +53,11 @@ NUM_EPOCHS = args.epochs
 
 if args.environment == "local":
     DATA_DIR = Path(
-        "/Users/sofiehavn/Desktop/hendrix/plants"
+        "/Users/sofiehavn/Desktop/hendrix/insects"
     )
 else:
     DATA_DIR = Path(
-        "/home/gdx888/plants"
+        "/home/wzp568/insects"
     )
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
