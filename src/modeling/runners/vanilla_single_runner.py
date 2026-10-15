@@ -170,6 +170,9 @@ valloader = DataLoader(
     drop_last=False
 )
 
+print("Size of training dataset: ", len(h_train_dataset))
+print("Size of validation dataset: ", len(h_val_dataset))
+
 print('==> Building model..')
 
 model = models.resnet50(weights=models.ResNet50_Weights.DEFAULT)
@@ -201,8 +204,6 @@ optimizer = optim.SGD(
 
 if use_cuda:
     cudnn.benchmark = True
-
-
 
 trainer = VanillaSingleTrainer(
     model,
