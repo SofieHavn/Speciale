@@ -8,7 +8,7 @@
 
 set -euo pipefail
 
-cd /home/gdx888/Speciale
+cd /home/wzp568/Speciale
 
 module load python/3.10.18
 source .venv/bin/activate
@@ -20,7 +20,7 @@ python --version
 
 # Check that split files exist
 for split in train val test; do
-    if [ ! -s "/home/gdx888/plants/${split}.csv" ]; then
+    if [ ! -s "/home/wzp568/insects/${split}.csv" ]; then
         echo "ERROR: ${split}.csv is missing or empty."
         exit 1
     fi

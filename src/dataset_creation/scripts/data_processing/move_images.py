@@ -16,7 +16,7 @@ LOCAL_DATA_DIR = Path(
 )
 LOCAL_IMAGE_ROOT = LOCAL_DATA_DIR / "test_1000_v2"
 
-HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
+HENDRIX_DATA_DIR = Path("/home/wzp568/insects")
 HENDRIX_IMAGE_ROOT = (
     HENDRIX_DATA_DIR / "image_full_dataset"
 )

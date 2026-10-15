@@ -8,7 +8,7 @@
 
 set -euo pipefail
 
-cd /home/gdx888/Speciale
+cd /home/wzp568/Speciale
 
 module load python/3.10.18
 source .venv/bin/activate
@@ -19,7 +19,7 @@ echo "Python: $(which python)"
 python --version
 
 # Check that preparation has completed
-if [ ! -s /home/gdx888/plants/prepared_data.csv ]; then
+if [ ! -s /home/wzp568/insects/prepared_data.csv ]; then
     echo "ERROR: prepared_data.csv is missing or empty."
     exit 1
 fi

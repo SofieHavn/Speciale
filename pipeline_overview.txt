@@ -16,7 +16,7 @@ HOW TO: Split dataset
 3. Run move_images to physically move the images
 
 [wzp568@hendrixgate01fl image_full_dataset]$ find . -type f | wc -l
-2162666
+2162666 --> 2172695
 Matching rows in multimedia.txt: 
 2162881
 
