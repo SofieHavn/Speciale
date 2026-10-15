@@ -12,7 +12,7 @@ from torch.utils.data import DataLoader
 
 class AbstractTrainer(ABC):
     @abstractmethod
-    def fit(self, trainloader, testloader):
+    def fit(self, trainloader, valloader):
         pass
 
     @abstractmethod
@@ -23,7 +23,7 @@ class AbstractTrainer(ABC):
         pass
 
     @abstractmethod
-    def evaluate_epoch(self, testloader) -> dict:
+    def evaluate_epoch(self, valloader) -> dict:
         """
         Predict
         """
@@ -41,7 +41,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         self.checkpoint_dir = Path(checkpoint_dir)
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         self.start_epoch = 0
-        self.best_test_loss = float("inf")
+        self.best_val_loss = float("inf")
         self.history = []
         self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             self.optimizer,
@@ -49,7 +49,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             eta_min=0.0,
         )
 
-    def fit(self, trainloader, testloader, resume_epoch=None):
+    def fit(self, trainloader, valloader, resume_epoch=None):
 
         if resume_epoch is not None:
             if not self._check_checkpoint(resume_epoch):
@@ -60,11 +60,11 @@ class VanillaSingleTrainer(AbstractTrainer):
         for epoch in range(self.start_epoch, self.num_epochs):
 
             train_metrics = self.train_epoch(trainloader)
-            test_metrics = self.evaluate_epoch(testloader)
+            val_metrics = self.evaluate_epoch(valloader)
             epoch_metrics = {
                 "epoch": epoch,
                 "train": train_metrics,
-                "test": test_metrics,
+                "val": val_metrics,
             }
 
             self.history.append(epoch_metrics)
@@ -72,13 +72,13 @@ class VanillaSingleTrainer(AbstractTrainer):
 
             self.scheduler.step()
 
-            is_best = test_metrics["loss"] < self.best_test_loss
+            is_best = val_metrics["loss"] < self.best_val_loss
             
             if is_best:
-                self.best_test_loss = test_metrics["loss"]
+                self.best_val_loss = val_metrics["loss"]
                 self._save_checkpoint(
                     epoch=epoch,
-                    test_loss=test_metrics["loss"], 
+                    val_loss=val_metrics["loss"], 
                     is_best=True
                 )
 
@@ -86,7 +86,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             if (epoch + 1) % 5 == 0 or (epoch + 1) == self.num_epochs:
                 self._save_checkpoint(
                     epoch=epoch,
-                    test_loss=test_metrics["loss"]
+                    val_loss=val_metrics["loss"]
                 )
 
         return self.history
@@ -142,14 +142,14 @@ class VanillaSingleTrainer(AbstractTrainer):
         }
 
     @torch.no_grad()
-    def evaluate_epoch(self, testloader):
+    def evaluate_epoch(self, valloader):
         self.model.eval()
 
         running_loss = 0
         correct = {level: 0 for level in self.levels}
         total = {level: 0 for level in self.levels}
 
-        for inputs, targets in testloader:
+        for inputs, targets in valloader:
             inputs = inputs.to(self.device)
             targets = {
                 level: target.to(self.device)
@@ -179,30 +179,34 @@ class VanillaSingleTrainer(AbstractTrainer):
             for level in self.levels
         }
     
-        test_loss = running_loss / len(testloader)
+        val_loss = running_loss / len(valloader)
 
         return {
-            "loss": test_loss,
+            "loss": val_loss,
             "accuracies": accuracies,
         }
 
 
-    def _save_checkpoint(self, epoch, test_loss, is_best=False):
+    def _save_checkpoint(self, epoch, val_loss, is_best=False):
         
         checkpoint = {
             "epoch": epoch,
             "model_state_dict": self.model.state_dict(),
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict(),
-            "best_test_loss": self.best_test_loss,
-            "current_test_loss": test_loss,
+            "best_val_loss": self.best_val_loss,
+            "current_val_loss": val_loss,
             "history": self.history,
         }
 
-        checkpoint_name = (
-            "best_checkpoint.pt" if is_best else "checkpoint_latest.pt"
-        )
-        checkpoint_path = self.checkpoint_dir / checkpoint_name
+        if is_best:
+            checkpoint_path = (
+                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch + 1}.pt"
+            )
+        else:
+            checkpoint_path = (
+                self.checkpoint_dir / f"checkpoint_epoch_{epoch + 1}.pt"
+            )
 
         torch.save(checkpoint, checkpoint_path)
 
@@ -217,18 +221,13 @@ class VanillaSingleTrainer(AbstractTrainer):
         )
 
         if not checkpoint_path.exists():
-            checkpoint_path = self.checkpoint_dir / "checkpoint_latest.pt"
-            if not checkpoint_path.exists():
-                return False
+            return False
 
         checkpoint = torch.load(
             checkpoint_path,
             map_location=self.device,
             weights_only=True
         )
-
-        if checkpoint["epoch"] + 1 != epoch:
-            return False
 
         self.model.load_state_dict(
             checkpoint["model_state_dict"]
@@ -243,7 +242,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         )
 
         self.start_epoch = checkpoint["epoch"] + 1
-        self.best_test_loss = checkpoint["best_test_loss"]
+        self.best_val_loss = checkpoint["best_val_loss"]
         self.history = checkpoint["history"]
 
         print(
@@ -256,20 +255,20 @@ class VanillaSingleTrainer(AbstractTrainer):
     def _print_epoch_metrics(self, metrics):
         epoch = metrics["epoch"]
         train = metrics["train"]
-        test = metrics["test"]
+        val = metrics["val"]
 
         print(f"\nEpoch {epoch + 1}/{self.num_epochs}")
         print(
             f"  Loss:    "
             f"train={train['loss']:.4f}  "
-            f"test={test['loss']:.4f}"
+            f"val={val['loss']:.4f}"
         )
 
         for level in self.levels:
             print(
                 f"  {level:7s}: "
                 f"train={train['accuracies'][level]:6.2f}%  "
-                f"test={test['accuracies'][level]:6.2f}%"
+                f"val={val['accuracies'][level]:6.2f}%"
             )
 
     
