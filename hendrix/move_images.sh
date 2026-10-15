@@ -11,7 +11,7 @@ set -euo pipefail
 cd /home/wzp568/Speciale
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/wzp568/.venv/bin/activate
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"
