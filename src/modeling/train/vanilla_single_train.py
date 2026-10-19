@@ -221,6 +221,11 @@ class VanillaSingleTrainer(AbstractTrainer):
         )
 
         if not checkpoint_path.exists():
+            checkpoint_path = (
+                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch}.pt"
+            )
+            
+        if not checkpoint_path.exists():
             return False
 
         checkpoint = torch.load(

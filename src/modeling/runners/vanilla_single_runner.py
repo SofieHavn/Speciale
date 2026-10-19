@@ -47,6 +47,12 @@ parser.add_argument(
     default=100,
 )
 
+parser.add_argument(
+    "--resume_epoch",
+    type=int,
+    default=None
+)
+
 args = parser.parse_args()
 BATCH_SIZE = 8 if args.environment == "local" else 64
 NUM_EPOCHS = args.epochs
@@ -212,4 +218,4 @@ trainer = VanillaSingleTrainer(
     checkpoint_dir=checkpoint_dir,
 )
 
-history = trainer.fit(trainloader, valloader)
+history = trainer.fit(trainloader, valloader, args.resume_epoch)
