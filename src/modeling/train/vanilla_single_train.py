@@ -256,7 +256,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             train_metrics = metrics['train']
             val_metrics = metrics["val"]
 
-        print(f"\nEpoch {epoch}")
+        print(f"\nEpoch {epoch+1}")
         print("-" * 40)
 
         for metric_name in metrics["val"]:
