@@ -1,13 +1,12 @@
 import sys
 from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parents[1]))
+sys.path.append(str(Path(__file__).resolve().parents[4]))
 import re
 import requests
 from bs4 import BeautifulSoup
 from urllib.parse import urlencode
 
-import urllib.parse
-from config import EXTERNAL_GBIF
+from src.config import EXTERNAL_GBIF
 import pandas as pd 
 from tqdm import tqdm
 

@@ -2,8 +2,16 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent  
 
+## External GBIF data path (sofie local)
+#EXTERNAL_GBIF = "Speciale/data/gbif/"
+EXTERNAL_GBIF = "/Users/sofiehavn/Desktop/Speciale/data/gbif/"
+
+
+
+
+
 # Linnea ekstern drev
-EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
+#EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
 
 GBIF_DATA_DIR = PROJECT_ROOT / "data" / "gbif"
 
@@ -32,7 +40,8 @@ HIERARCHY_PATH_IP102 = PROJECT_ROOT / "data" / "IP102_hierarchy_all_matches.csv"
 PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
 
 # Linnea ekstern drev
-EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
+#EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
+EXTERNAL_GBIF = "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif"
 
 # Color palette
 COLOR_PALETTE = {

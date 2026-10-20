@@ -148,7 +148,7 @@ def _match_name(name: str) -> dict:
     r = _SESSION.get(
         MATCH_URL,
         params={"scientificName": _strip_spp(name), 
-                #"kingdom": "Plantae", # edited here
+                "kingdom": "Plantae", # edited here
                 "strict": "false", 
                 "verbose": "true"}, 
         timeout=60,

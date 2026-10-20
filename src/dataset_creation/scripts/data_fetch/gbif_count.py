@@ -13,7 +13,6 @@ from src.dataset_creation.config import EXTERNAL_GBIF
 # ============================================================
 # Configuration
 # ============================================================
-
 #DOMAIN = "insects"
 DOMAIN = "plants"
 #FLAG = "DK"

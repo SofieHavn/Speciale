@@ -6,10 +6,13 @@ import glob
 import os
 from abc import ABC, abstractmethod
 from PIL import Image
+from PIL.Image import Image as PILImage
 from config import PREPARED_DATA_NAME_CNW, PREPARED_DATA_NAME_BJERGE, PREPARED_DATA_NAME_IP102
 from modeling.entities.bbox import Bbox
 from modeling.entities.hierarchy import Hierarchy
 import numpy as np
+import hashlib
+import time
 
 class PreparationStrategy(ABC):
     """
@@ -21,7 +24,7 @@ class PreparationStrategy(ABC):
         pass
 
     @abstractmethod
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+    def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         pass
 
     @abstractmethod
@@ -150,7 +153,7 @@ class BjergePreparationStrategy(PreparationStrategy):
         self.df.to_csv(PREPARED_DATA_NAME_BJERGE, index=False)
 
     # TODO: skal opdateres
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+    def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         species_name = self.df["species_name"].iloc[idx]
@@ -218,7 +221,7 @@ class IP102PreparationStrategy(PreparationStrategy):
                 self.df.loc[len(self.df)] = [image_path, label_id]
         self.df.to_csv(PREPARED_DATA_NAME_IP102, index=False)
 
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+    def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["label_id"].iloc[idx]
@@ -267,26 +270,135 @@ class GBIFPreparationStrategy(PreparationStrategy):
         ).set_index("gbifID")
         self.prepared_data_path = prepared_data_path
         
-    def prepare(self,  ext: str, ) -> None:
-        search_path = os.path.join(self.image_dir_path, "**", ext)
+    def prepare(self, ext: str) -> None:
+        if Path(self.prepared_data_path).exists():
+            self.df = pd.read_csv(self.prepared_data_path)
+        if self.df.empty:
+            image_root = Path(self.image_dir_path)
+            output_path = Path(self.prepared_data_path)
+            batch_dir = output_path.parent / "prepared_data_batches"
+            batch_dir.mkdir(parents=True, exist_ok=True)
+            batch_prefix = output_path.stem
 
-        # get list of folders
-        folder_list = [f for f in os.listdir(self.image_dir_path) if 
-                        os.path.isdir(os.path.join(self.image_dir_path, f))]   
-        
-        for folder in folder_list:
-            #label_id = folder 
-            search_path = os.path.join(self.image_dir_path, folder)
+            extension = ext.replace("*", "").lower()
 
-            with os.scandir(search_path) as entries:
-                for entry in entries:
-                    if entry.is_file() and entry.name.endswith(ext[1:]):
+            folders = sorted(
+                entry
+                for entry in image_root.iterdir()
+                if entry.is_dir()
+            )
+
+            total_folders = len(folders)
+            total_images = 0
+            start_time = time.time()
+
+            print(
+                f"Found {total_folders} image folders",
+                flush=True,
+            )
+
+            # --------------------------------------------------------
+            # Process folders individually
+            # --------------------------------------------------------
+
+            for folder_number, folder in enumerate(folders, start=1):
+
+                # Hash avoids collisions between similarly named folders.
+                folder_hash = hashlib.sha256(
+                    str(image_root.resolve() / folder.name).encode("utf-8")
+                ).hexdigest()[:16]
+
+                batch_path = batch_dir / f"{batch_prefix}_{folder_hash}.csv"
+
+                if batch_path.exists():
+                    print(
+                        f"[{folder_number}/{total_folders}] "
+                        f"Skipping completed folder: {folder.name}",
+                        flush=True,
+                    )
+                    continue
+
+                rows = []
+
+                with os.scandir(folder) as entries:
+                    for entry in entries:
+                        if not entry.is_file():
+                            continue
+
+                        if not entry.name.lower().endswith(extension):
+                            continue
+
                         gbif_id = entry.name.split("_")[0]
-                        self.df.loc[len(self.df)] = [entry.path, gbif_id]
 
-        self.df.to_csv(self.prepared_data_path, index=False)
+                        rows.append((entry.path, gbif_id))
+
+                # Write to temporary file first.
+                temp_path = batch_path.with_suffix(".csv.tmp")
+
+                with open(temp_path, "w", newline="") as file:
+                    writer = csv.writer(file)
+                    writer.writerow(["image_path", "gbifID"])
+                    writer.writerows(rows)
+
+                # Atomic rename on the same filesystem.
+                os.replace(temp_path, batch_path)
+
+                total_images += len(rows)
+
+                elapsed = time.time() - start_time
+
+                print(
+                    f"[{folder_number}/{total_folders}] "
+                    f"Completed {folder.name}: "
+                    f"{len(rows):,} images | "
+                    f"New images this run: {total_images:,} | "
+                    f"Elapsed: {elapsed:.1f}s",
+                    flush=True,
+                )
+
+            # --------------------------------------------------------
+            # Combine completed batches
+            # --------------------------------------------------------
+
+            print("Combining batches...", flush=True)
+
+            temp_output = output_path.with_suffix(".csv.tmp")
+
+            with open(temp_output, "w", newline="") as destination:
+                writer = csv.writer(destination)
+                writer.writerow(["image_path", "gbifID"])
+
+                for folder in folders:
+                    folder_hash = hashlib.sha256(
+                        str(image_root.resolve() / folder.name).encode("utf-8")
+                    ).hexdigest()[:16]
+
+                    batch_path = batch_dir / f"{batch_prefix}_{folder_hash}.csv"
+
+                    if not batch_path.is_file():
+                        raise RuntimeError(
+                            f"Missing batch for folder: {folder.name}"
+                        )
+
+                    with open(batch_path, "r", newline="") as source:
+                        reader = csv.reader(source)
+                        next(reader)
+
+                        for row in reader:
+                            writer.writerow(row)
+
+            os.replace(temp_output, output_path)
+
+            print(
+                f"Preparation completed: {output_path}",
+                flush=True,
+            )
+
+            print("reading into df")
+            self.df = pd.read_csv(self.prepared_data_path)
+
         
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+    def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         gbif_id = int(self.df["gbifID"].iloc[idx])
@@ -346,15 +458,16 @@ class GBIFPreparationStrategy(PreparationStrategy):
         counts = {}
 
         for level in [
-                    "order",
-                    "family",
-                    "genus",
-                    "species",
-                ]:
+            "order",
+            "family",
+            "genus",
+            "species",
+        ]:
         
                     counts[level] = len(mappings[level])
         
         return counts
+
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""

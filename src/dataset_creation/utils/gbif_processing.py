@@ -1,6 +1,10 @@
+import sys 
 import pandas as pd
 from pathlib import Path
 from tqdm import tqdm
+sys.path.append(
+    str(Path(__file__).resolve().parents[4])
+)
 
 
 CHUNKSIZE = 100_000
