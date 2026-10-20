@@ -1,3 +1,6 @@
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parents[3]))
 import torch
 import torch.nn as nn
 from abc import ABC, abstractmethod
@@ -9,6 +12,7 @@ import torch.optim as optim
 import torchvision.transforms.functional as transformsF
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.utils.data import DataLoader
+from modeling.metrics.metrics import HierarchicalMetricSuite
 
 class AbstractTrainer(ABC):
     @abstractmethod
@@ -35,7 +39,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         self.optimizer = optimizer
         self.num_epochs = num_epochs
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model = model.to(self.device)
+        #self.model = model.to(self.device)
         self.criterion = nn.CrossEntropyLoss()
         self.levels = ["order", "family", "genus", "species"]
         self.checkpoint_dir = Path(checkpoint_dir)
@@ -48,6 +52,13 @@ class VanillaSingleTrainer(AbstractTrainer):
             T_max=num_epochs,
             eta_min=0.0,
         )
+        class_counts = {
+            "order": self.model.order_classifier.out_features,
+            "family": self.model.family_classifier.out_features,
+            "genus": self.model.genus_classifier.out_features,
+            "species": self.model.species_classifier.out_features,
+        }
+        self.metrics = HierarchicalMetricSuite(self.device, class_counts)
 
     def fit(self, trainloader, valloader, resume_epoch=None):
 
@@ -56,6 +67,8 @@ class VanillaSingleTrainer(AbstractTrainer):
                 raise FileNotFoundError(
                     f"No checkpoint found for epoch {resume_epoch}"
                 )
+
+        self.metrics.reset() # Clear metrics before starting
 
         for epoch in range(self.start_epoch, self.num_epochs):
 
@@ -94,6 +107,7 @@ class VanillaSingleTrainer(AbstractTrainer):
    
     def train_epoch(self, trainloader):
         self.model.train()
+        self.metrics.reset()
 
         running_loss = 0.0
         correct = {level: 0 for level in self.levels}
@@ -129,21 +143,14 @@ class VanillaSingleTrainer(AbstractTrainer):
                     predicted == targets[level]
                 ).sum().item()        
 
-        accuracies = {
-            level: 100.*correct[level]/total[level]
-            for level in self.levels
-        }
+            self.metrics.update(preds, targets, loss)
 
-        train_loss = running_loss / len(trainloader)
-
-        return {
-            "loss": train_loss,
-            "accuracies": accuracies,
-        }
+        return self.metrics.compute()
 
     @torch.no_grad()
     def evaluate_epoch(self, valloader):
         self.model.eval()
+        self.metrics.reset()
 
         running_loss = 0
         correct = {level: 0 for level in self.levels}
@@ -166,25 +173,9 @@ class VanillaSingleTrainer(AbstractTrainer):
 
             running_loss += loss.item()
 
-            for level in self.levels:
-                predicted = preds[level].argmax(dim=1)
+            self.metrics.update(preds, targets, loss)
 
-                total[level] += targets[level].size(0)
-                correct[level] += (
-                    predicted == targets[level]
-                ).sum().item()        
-        
-        accuracies = {
-            level: 100.*correct[level]/total[level]
-            for level in self.levels
-        }
-    
-        val_loss = running_loss / len(valloader)
-
-        return {
-            "loss": val_loss,
-            "accuracies": accuracies,
-        }
+        return self.metrics.compute()
 
 
     def _save_checkpoint(self, epoch, val_loss, is_best=False):
@@ -257,24 +248,59 @@ class VanillaSingleTrainer(AbstractTrainer):
 
         return True
 
-    def _print_epoch_metrics(self, metrics):
+    def _print_epoch_metrics(self, metrics, eval_only = False):
         epoch = metrics["epoch"]
-        train = metrics["train"]
-        val = metrics["val"]
+        if eval_only:
+            val_metrics = metrics["val"]
+        else: 
+            train_metrics = metrics['train']
+            val_metrics = metrics["val"]
 
-        print(f"\nEpoch {epoch + 1}/{self.num_epochs}")
-        print(
-            f"  Loss:    "
-            f"train={train['loss']:.4f}  "
-            f"val={val['loss']:.4f}"
-        )
+        print(f"\nEpoch {epoch}")
+        print("-" * 40)
 
-        for level in self.levels:
-            print(
-                f"  {level:7s}: "
-                f"train={train['accuracies'][level]:6.2f}%  "
-                f"val={val['accuracies'][level]:6.2f}%"
-            )
+        for metric_name in metrics["val"]:
+            if eval_only: 
+                val_value = metrics["val"][metric_name]
+                print(
+                        f"{metric_name:<15} "
+                        f"Val: {val_value:.4f}"
+                    )
+            else:
+                train_value = metrics["train"][metric_name]
+                val_value = metrics["val"][metric_name]
 
+                print(
+                    f"{metric_name:<15} "
+                    f"Train: {train_value:.4f} | "
+                    f"Val: {val_value:.4f}"
+                )
+
+        # print(f"\nEpoch {epoch + 1}/{self.num_epoc = metrics['order_acc']hs}")
+        # print(
+        #     f"  Loss:    "
+        #     f"train={train['loss']:.4f}  "
+        #     f"val={val['loss']:.4f}"
+        # )
+
+        # for level in self.levels:
+        #     print(
+        #         f"  {level:7s}: "
+        #         f"train={train['accuracies'][level]:6.2f}%  "
+        #         f"val={val['accuracies'][level]:6.2f}%"
+        #     )
+
+    def evaluate(self, valloader, epoch):
+        self.model.eval()
+        self.metrics.reset()
+
+        val_metrics = self.evaluate_epoch(valloader)
+        metrics = {
+            "epoch": epoch,
+            "val": val_metrics,
+        }
+
+        self._print_epoch_metrics(metrics, eval_only=True)
+        return metrics
     
 

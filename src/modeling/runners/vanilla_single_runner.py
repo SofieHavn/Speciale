@@ -48,7 +48,19 @@ parser.add_argument(
 )
 
 parser.add_argument(
+    "--evaluate_only",
+    type=bool,
+    default=False
+)
+
+parser.add_argument(
     "--resume_epoch",
+    type=int,
+    default=None
+)
+
+parser.add_argument(
+    "--evaluate_at_epoch",
     type=int,
     default=None
 )
@@ -59,7 +71,7 @@ NUM_EPOCHS = args.epochs
 
 if args.environment == "local":
     DATA_DIR = Path(
-        "/Users/sofiehavn/Desktop/hendrix/insects"
+        "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif/insects"
     )
 else:
     DATA_DIR = Path(
@@ -192,6 +204,8 @@ if use_cuda:
     print(f"GPU: {torch.cuda.get_device_name(0)}", flush=True)
 
 model = VanillaSingle(model, class_counts_dict)
+model = model.to(device)
+
 #print(model)
 
 optimizer = optim.SGD(
@@ -218,4 +232,19 @@ trainer = VanillaSingleTrainer(
     checkpoint_dir=checkpoint_dir,
 )
 
-history = trainer.fit(trainloader, valloader, args.resume_epoch)
+if not args.evaluate_only:
+    # This handles loading the checkpoint internally if args.resume_epoch is passed
+    history = trainer.fit(trainloader, valloader, args.resume_epoch)
+else:
+    # If we are ONLY evaluating, we MUST load the weights first!
+    if args.evaluate_at_epoch is None:
+        raise ValueError("Must specify --evaluate_at_epoch when using --evaluate_only")
+    
+    print(f"Loading checkpoint for evaluation at epoch {args.evaluate_at_epoch}...")
+    trainer._check_checkpoint(args.evaluate_at_epoch)
+
+# Determine the epoch number for printing
+evaluate_at = args.evaluate_at_epoch if args.evaluate_at_epoch is not None else args.epochs
+
+# Run the final evaluation
+val_history = trainer.evaluate(valloader, evaluate_at)
