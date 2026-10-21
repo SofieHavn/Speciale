@@ -43,10 +43,10 @@ class HierarchicalMetricSuite:
         self.collection['tice'].update(preds, targets, self.prediction_tree_tensor, self.device)
 
         #print(preds)
-        print(preds['order'].argmax(dim=1)[0].item())
-        print(preds['family'].argmax(dim=1)[0].item())
-        print(preds['genus'].argmax(dim=1)[0].item())
-        print(preds['species'].argmax(dim=1)[0].item())
+        # print(preds['order'].argmax(dim=1)[0].item())
+        # print(preds['family'].argmax(dim=1)[0].item())
+        # print(preds['genus'].argmax(dim=1)[0].item())
+        # print(preds['species'].argmax(dim=1)[0].item())
 
     def compute(self):
         results = self.collection.compute()
