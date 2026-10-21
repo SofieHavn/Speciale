@@ -33,12 +33,13 @@ class HierarchicalMetricSuite:
         preds: Model distance matrix output (Batch, M, M)
         
         """
+        batch_size = targets['order'].size(0)
         self.collection['species_acc'].update(preds['species'], targets['species'])
         self.collection['genus_acc'].update(preds['genus'], targets['genus'])
         self.collection['family_acc'].update(preds['family'], targets['family'])
         self.collection['order_acc'].update(preds['order'], targets['order'])
 
-        self.collection['loss'].update(batch_loss)
+        self.collection['loss'].update(batch_loss, weight=batch_size)
         self.collection['fpa'].update(preds, targets, self.device)
         self.collection['tice'].update(preds, targets, self.prediction_tree_tensor, self.device)
 
