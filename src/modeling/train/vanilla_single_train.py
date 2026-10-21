@@ -238,7 +238,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         self.history = checkpoint["history"]
 
         print(
-            f"Checkpoint loaded from epoch {epoch}. "
+            f"Checkpoint loaded from epoch {epoch + 1}. "
             f"Resuming at epoch {self.start_epoch + 1}."
         )
 
