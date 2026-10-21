@@ -7,23 +7,20 @@ import os
 class WAP(Metric):
     def __init__(self):
         super().__init__()
-        self.add_state("total_fpa", default=torch.tensor(0.0), dist_reduce_fx="sum")
-        self.add_state("count", default=torch.tensor(0.0), dist_reduce_fx="sum")
+        self.add_state("wap", default=torch.tensor(0.0), dist_reduce_fx="sum")
+        #self.add_state("count", default=torch.tensor(0.0), dist_reduce_fx="sum")
+        self.levels = ['order', 'family', 'genus', 'species']
         
-    def update(self, preds, targets):
-        
-        
-        # Accumulate state
-        self.total_fpa += sum(batch_data["fpa_score"])
-        self.count += len(batch_data["fpa_score"])
+    def update(self, targets, class_counts, accuracies):
 
+        batch_size = targets['order'].size(0)
 
+        for level in self.levels:
+            self.wap += class_counts[level] / class_counts['sum'] * accuracies[level]
+    
     def compute(self):
-        return {
-            "avg_fpa": self.total_fpa / self.count,
-        }
-
+        return self.wap
+        
     def reset(self):
         super().reset()
-        self.total_fpa = torch.tensor(0.0)
-        self.count = torch.tensor(0.0)
+        self.wap = torch.tensor(0.0)

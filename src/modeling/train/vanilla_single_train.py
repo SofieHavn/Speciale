@@ -34,7 +34,7 @@ class AbstractTrainer(ABC):
         pass
 
 class VanillaSingleTrainer(AbstractTrainer):
-    def __init__(self, model, optimizer, num_epochs, checkpoint_dir):
+    def __init__(self, model, optimizer, num_epochs, checkpoint_dir, prediction_tree):
         self.model = model
         self.optimizer = optimizer
         self.num_epochs = num_epochs
@@ -52,13 +52,12 @@ class VanillaSingleTrainer(AbstractTrainer):
             T_max=num_epochs,
             eta_min=0.0,
         )
-        class_counts = {
-            "order": self.model.order_classifier.out_features,
-            "family": self.model.family_classifier.out_features,
-            "genus": self.model.genus_classifier.out_features,
-            "species": self.model.species_classifier.out_features,
-        }
-        self.metrics = HierarchicalMetricSuite(self.device, class_counts)
+        
+        class_counts = self.model.class_count_dict
+        #self.prediction_tree = prediction_tree
+        prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
+        self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
+        
 
     def fit(self, trainloader, valloader, resume_epoch=None):
 
@@ -250,11 +249,6 @@ class VanillaSingleTrainer(AbstractTrainer):
 
     def _print_epoch_metrics(self, metrics, eval_only = False):
         epoch = metrics["epoch"]
-        if eval_only:
-            val_metrics = metrics["val"]
-        else: 
-            train_metrics = metrics['train']
-            val_metrics = metrics["val"]
 
         print(f"\nEpoch {epoch+1}")
         print("-" * 40)
@@ -296,7 +290,7 @@ class VanillaSingleTrainer(AbstractTrainer):
 
         val_metrics = self.evaluate_epoch(valloader)
         metrics = {
-            "epoch": epoch,
+            "epoch": epoch-1,
             "val": val_metrics,
         }
 

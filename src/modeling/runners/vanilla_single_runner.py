@@ -23,8 +23,8 @@ print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
 from config import EXTERNAL_GBIF
-from modeling.data_processing.datasets import GBIF, HierarchicalTrainingDataset
-from modeling.data_processing.preparation import GBIFPreparationStrategy
+from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
+from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 
@@ -49,7 +49,7 @@ parser.add_argument(
 
 parser.add_argument(
     "--evaluate_only",
-    type=bool,
+    action='store_true',
     default=False
 )
 
@@ -73,10 +73,15 @@ if args.environment == "local":
     DATA_DIR = Path(
         "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif/insects"
     )
+    EXTERNAL_DIR = Path(
+        "/Volumes/Ekstern/Speciale/data/"
+    )
+
 else:
     DATA_DIR = Path(
         "/home/wzp568/insects"
     )
+    EXTERNAL_DIR = DATA_DIR
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
@@ -84,6 +89,9 @@ train_image_dir_path = DATA_DIR / "split_images" / "train"
 val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
+tree_file_path = DATA_DIR / "prediction_tree.json"
+bjerge_path_images = EXTERNAL_DIR / "bjerge/hierarchicalTest/testNI/"
+bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/hierarchicalTest/bjerge2023_hierarchy_label.csv"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -149,16 +157,24 @@ transform_val = transforms.Compose([
     transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
 ])
 print("PREPARING DATASETS", flush=True)
- 
+
+# NOTE: mappings and prediction tree is valid for the whole gbif dataset
 strategy_train = GBIFPreparationStrategy(image_dir_path=str(train_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(train_data_path))
 dataset_train = GBIF(strategy=strategy_train)
+prediction_tree = strategy_train.get_prediction_tree(tree_file_path)
 
 strategy_val = GBIFPreparationStrategy(image_dir_path=str(val_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(val_data_path))
 dataset_val = GBIF(strategy=strategy_val)
 
-# TODO: lav mappings/counts om sådan at vi tæller for hele datasættet?
 mappings = dataset_train.strategy.get_label_mappings()
 class_counts_dict = dataset_train.strategy.get_class_counts()
+
+# TODO: Test on IP102 - implement 'get_class_counts', 'get_label_mappings'
+#strategy_ip102 = IP102PreparationStrategy()
+
+# TODO: Test on Bjerge - implement 'get_class_counts', 'get_label_mappings'
+# strategy_bjerge = BjergePreparationStrategy(bjerge_path_images, bjerge_path_hierarchy)
+# dataset_bjerge = Bjerge(strategy_bjerge)
 
 h_train_dataset = HierarchicalTrainingDataset(
     dataset_train,
@@ -188,8 +204,24 @@ valloader = DataLoader(
     drop_last=False
 )
 
+#TODO: Test
+# h_test_dataset_bjerge = HierarchicalTrainingDataset(
+#     dataset_bjerge,
+#     mappings, # will these work?
+#     transform=transform_val
+# )
+
+# testloader_bjerge = DataLoader(
+#     h_test_dataset_bjerge,
+#     batch_size=BATCH_SIZE,
+#     shuffle=False,
+#     num_workers=0,
+#     drop_last=False
+# )
+
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
+#print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
 
 print('==> Building model..')
 
@@ -230,21 +262,26 @@ trainer = VanillaSingleTrainer(
     optimizer,
     num_epochs=NUM_EPOCHS,
     checkpoint_dir=checkpoint_dir,
+    prediction_tree=prediction_tree
 )
 
 if not args.evaluate_only:
     # This handles loading the checkpoint internally if args.resume_epoch is passed
     history = trainer.fit(trainloader, valloader, args.resume_epoch)
 else:
+    print("Skipping training")
     # If we are ONLY evaluating, we MUST load the weights first!
     if args.evaluate_at_epoch is None:
         raise ValueError("Must specify --evaluate_at_epoch when using --evaluate_only")
     
     print(f"Loading checkpoint for evaluation at epoch {args.evaluate_at_epoch}...")
-    trainer._check_checkpoint(args.evaluate_at_epoch)
+    trainer._check_checkpoint(args.evaluate_at_epoch-1) # -1 to translate to machine... 
 
 # Determine the epoch number for printing
 evaluate_at = args.evaluate_at_epoch if args.evaluate_at_epoch is not None else args.epochs
 
-# Run the final evaluation
+# Run the final evaluation on val
 val_history = trainer.evaluate(valloader, evaluate_at)
+
+# Run evaluation on test sets
+#test_history = trainer.evaluate(testloader_bjerge, evaluate_at)
