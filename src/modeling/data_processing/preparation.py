@@ -13,6 +13,7 @@ from modeling.entities.hierarchy import Hierarchy
 import numpy as np
 import hashlib
 import time
+import json
 
 class PreparationStrategy(ABC):
     """
@@ -228,8 +229,6 @@ class IP102PreparationStrategy(PreparationStrategy):
         image = Image.open(image_path).convert('RGB')
         return image, self.get_hierarchy(label_id), None, image_path
 
-
-
     def get_hierarchy(self, label_id: str) -> Hierarchy:
         # read csv in hierarchy_path
         hierarchy_df = pd.read_csv(self.hierarchy_path)
@@ -269,6 +268,7 @@ class GBIFPreparationStrategy(PreparationStrategy):
             dtype={"gbifID": int}
         ).set_index("gbifID")
         self.prepared_data_path = prepared_data_path
+        self.levels = ["order", "family", "genus", "species"]
         
     def prepare(self, ext: str) -> None:
         if Path(self.prepared_data_path).exists():
@@ -434,16 +434,11 @@ class GBIFPreparationStrategy(PreparationStrategy):
         return hierarchy
 
     def get_label_mappings(self):
-        hierarchy = self.get_hierarchies()
+        hierarchy = self.hierarchy_df
 
         mappings = {}
 
-        for level in [
-            "order",
-            "family",
-            "genus",
-            "species",
-        ]:
+        for level in self.levels:
             labels = sorted(hierarchy[level].dropna().unique())
 
             mappings[level] = {
@@ -457,16 +452,31 @@ class GBIFPreparationStrategy(PreparationStrategy):
         mappings = self.get_label_mappings()
         counts = {}
 
-        for level in [
-            "order",
-            "family",
-            "genus",
-            "species",
-        ]:
-        
-                    counts[level] = len(mappings[level])
+        for level in self.levels:
+            counts[level] = len(mappings[level])
         
         return counts
+
+    def get_prediction_tree(self, tree_file_path):
+        if tree_file_path.exists():
+            with open(tree_file_path, 'r') as f:
+                return json.load(f)
+        else:
+            # we need to generate the tree first
+            hierarchies = self.get_hierarchies()
+            mappings = self.get_label_mappings()
+            unique_paths = hierarchies[self.levels].drop_duplicates().dropna()
+
+            for level in self.levels:
+                unique_paths[level] = unique_paths[level].map(mappings[level])
+
+            valid_paths = unique_paths.astype(int).values.tolist()
+            print(valid_paths)
+
+            with open(tree_file_path, 'w') as f:
+                json.dump(valid_paths, f)
+
+            return valid_paths
 
 
     def __len__(self) -> int:

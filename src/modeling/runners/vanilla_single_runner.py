@@ -84,6 +84,7 @@ train_image_dir_path = DATA_DIR / "split_images" / "train"
 val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
+tree_file_path = DATA_DIR / "prediction_tree.json"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -155,6 +156,8 @@ dataset_train = GBIF(strategy=strategy_train)
 
 strategy_val = GBIFPreparationStrategy(image_dir_path=str(val_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(val_data_path))
 dataset_val = GBIF(strategy=strategy_val)
+
+strategy_val.get_prediction_tree(tree_file_path)
 
 # TODO: lav mappings/counts om sådan at vi tæller for hele datasættet?
 mappings = dataset_train.strategy.get_label_mappings()

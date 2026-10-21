@@ -35,6 +35,10 @@ class HierarchicalMetricSuite:
         self.collection['family_acc'].update(preds['family'], targets['family'])
         self.collection['order_acc'].update(preds['order'], targets['order'])
         self.collection['loss'].update(batch_loss)
+        self.collection['fpa'].update(preds, targets)
+
+        #print(preds)
+        print(preds['species'].argmax(dim=1))
 
     def compute(self):
         return self.collection.compute()
