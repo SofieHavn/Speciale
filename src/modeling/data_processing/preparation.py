@@ -426,7 +426,8 @@ class GBIFPreparationStrategy(PreparationStrategy):
             species=str(row["species"]),
         )
 
-    def get_hierarchies(self):
+    # hierarchies contained in the specific dataset 
+    def get_filtered_hierarchies(self):
         hierarchy = self.hierarchy_df.loc[
             self.df["gbifID"].astype(int)
         ]
@@ -463,7 +464,7 @@ class GBIFPreparationStrategy(PreparationStrategy):
                 return json.load(f)
         else:
             # we need to generate the tree first
-            hierarchies = self.get_hierarchies()
+            hierarchies = self.hierarchy_df
             mappings = self.get_label_mappings()
             unique_paths = hierarchies[self.levels].drop_duplicates().dropna()
 
@@ -471,7 +472,6 @@ class GBIFPreparationStrategy(PreparationStrategy):
                 unique_paths[level] = unique_paths[level].map(mappings[level])
 
             valid_paths = unique_paths.astype(int).values.tolist()
-            print(valid_paths)
 
             with open(tree_file_path, 'w') as f:
                 json.dump(valid_paths, f)

@@ -34,7 +34,7 @@ class AbstractTrainer(ABC):
         pass
 
 class VanillaSingleTrainer(AbstractTrainer):
-    def __init__(self, model, optimizer, num_epochs, checkpoint_dir):
+    def __init__(self, model, optimizer, num_epochs, checkpoint_dir, prediction_tree):
         self.model = model
         self.optimizer = optimizer
         self.num_epochs = num_epochs
@@ -54,7 +54,10 @@ class VanillaSingleTrainer(AbstractTrainer):
         )
         
         class_counts = self.model.class_count_dict
-        self.metrics = HierarchicalMetricSuite(self.device, class_counts)
+        #self.prediction_tree = prediction_tree
+        prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
+        self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
+        
 
     def fit(self, trainloader, valloader, resume_epoch=None):
 

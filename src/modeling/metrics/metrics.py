@@ -7,12 +7,11 @@ from torchmetrics import MetricCollection
 from torchmetrics import MeanMetric
 from modeling.metrics.fpa import FPA
 from modeling.metrics.tice import TICE
-from modeling.metrics.wap import WAP
 import numpy as np
 import torch.nn.functional as F
 
 class HierarchicalMetricSuite:
-    def __init__(self, device, class_counts):
+    def __init__(self, device, class_counts, prediction_tree_tensor):
         metrics = MetricCollection({
             'loss': MeanMetric(),
             'species_acc': Accuracy(task="multiclass", num_classes=class_counts['species']),
@@ -20,10 +19,13 @@ class HierarchicalMetricSuite:
             'family_acc': Accuracy(task="multiclass", num_classes=class_counts['family']),
             'order_acc': Accuracy(task="multiclass", num_classes=class_counts['order']),
             'fpa': FPA(), #FullPathAccuracy
-            'tice': TICE(), #TreebasedInconsistencyErrorRate
-            'wAP': WAP() #weighted average precision
+            'tice': TICE() #TreebasedInconsistencyErrorRate
         })
         self.collection = metrics.to(device)
+        self.prediction_tree_tensor = prediction_tree_tensor
+        self.class_counts = class_counts
+        self.class_counts['sum'] = class_counts['order'] + class_counts['family'] + class_counts['genus'] + class_counts['species']
+        self.levels = ['order', 'family', 'genus', 'species']
 
     def update(self, preds, targets, batch_loss):
         """
@@ -34,14 +36,30 @@ class HierarchicalMetricSuite:
         self.collection['genus_acc'].update(preds['genus'], targets['genus'])
         self.collection['family_acc'].update(preds['family'], targets['family'])
         self.collection['order_acc'].update(preds['order'], targets['order'])
+
         self.collection['loss'].update(batch_loss)
         self.collection['fpa'].update(preds, targets)
+        self.collection['tice'].update(preds, targets, self.prediction_tree_tensor)
 
         #print(preds)
-        print(preds['species'].argmax(dim=1))
+        print(preds['order'].argmax(dim=1)[0].item())
+        print(preds['family'].argmax(dim=1)[0].item())
+        print(preds['genus'].argmax(dim=1)[0].item())
+        print(preds['species'].argmax(dim=1)[0].item())
 
     def compute(self):
-        return self.collection.compute()
+        results = self.collection.compute()
+        
+        # Calculate wAP using the final computed accuracies (weighted average precision)
+        wap = 0.0
+        for level in self.levels:
+            acc_key = f"{level}_acc"
+            # class_num_l / sum(class_num_k) * P_l
+            weight = self.class_counts[level] / self.class_counts['sum']
+            wap += weight * results[acc_key]
+            
+        results['wap'] = wap
+        return results
 
     def reset(self):
         self.collection.reset()

@@ -24,7 +24,7 @@ import argparse
 
 from config import EXTERNAL_GBIF
 from modeling.data_processing.datasets import GBIF, HierarchicalTrainingDataset
-from modeling.data_processing.preparation import GBIFPreparationStrategy
+from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 
@@ -150,18 +150,23 @@ transform_val = transforms.Compose([
     transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
 ])
 print("PREPARING DATASETS", flush=True)
- 
+
+# NOTE: mappings and prediction tree is valid for the whole gbif dataset
 strategy_train = GBIFPreparationStrategy(image_dir_path=str(train_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(train_data_path))
 dataset_train = GBIF(strategy=strategy_train)
+prediction_tree = strategy_train.get_prediction_tree(tree_file_path)
 
 strategy_val = GBIFPreparationStrategy(image_dir_path=str(val_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(val_data_path))
 dataset_val = GBIF(strategy=strategy_val)
 
-strategy_val.get_prediction_tree(tree_file_path)
-
-# TODO: lav mappings/counts om sådan at vi tæller for hele datasættet?
 mappings = dataset_train.strategy.get_label_mappings()
 class_counts_dict = dataset_train.strategy.get_class_counts()
+
+# Test on IP102
+#strategy_ip102 = IP102PreparationStrategy()
+
+# Test on Bjerge
+#strategy_bjerge = BjergePreparationStrategy()
 
 h_train_dataset = HierarchicalTrainingDataset(
     dataset_train,
@@ -233,6 +238,7 @@ trainer = VanillaSingleTrainer(
     optimizer,
     num_epochs=NUM_EPOCHS,
     checkpoint_dir=checkpoint_dir,
+    prediction_tree=prediction_tree
 )
 
 if not args.evaluate_only:
@@ -249,5 +255,7 @@ else:
 # Determine the epoch number for printing
 evaluate_at = args.evaluate_at_epoch if args.evaluate_at_epoch is not None else args.epochs
 
-# Run the final evaluation
+# Run the final evaluation on val
 val_history = trainer.evaluate(valloader, evaluate_at)
+
+# Run evaluation on test sets

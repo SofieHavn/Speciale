@@ -14,5 +14,5 @@ source /home/wzp568/.venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
-    --epochs 25 \
-    --resume_epoch 24
+    --evaluate_only \
+    --evaluate_at_epoch 25 
