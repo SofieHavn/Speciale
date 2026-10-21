@@ -269,12 +269,13 @@ if not args.evaluate_only:
     # This handles loading the checkpoint internally if args.resume_epoch is passed
     history = trainer.fit(trainloader, valloader, args.resume_epoch)
 else:
+    print("Skipping training")
     # If we are ONLY evaluating, we MUST load the weights first!
     if args.evaluate_at_epoch is None:
         raise ValueError("Must specify --evaluate_at_epoch when using --evaluate_only")
     
     print(f"Loading checkpoint for evaluation at epoch {args.evaluate_at_epoch}...")
-    trainer._check_checkpoint(args.evaluate_at_epoch)
+    trainer._check_checkpoint(args.evaluate_at_epoch-1)
 
 # Determine the epoch number for printing
 evaluate_at = args.evaluate_at_epoch if args.evaluate_at_epoch is not None else args.epochs
