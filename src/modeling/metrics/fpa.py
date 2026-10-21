@@ -5,18 +5,21 @@ import re
 import os
 
 class FPA(Metric):
+    total_fpa: torch.Tensor
+    count: torch.Tensor
+
     def __init__(self):
         super().__init__()
         self.add_state("total_fpa", default=torch.tensor(0.0), dist_reduce_fx="sum")
         self.add_state("count", default=torch.tensor(0.0), dist_reduce_fx="sum")
         self.levels = ['order', 'family', 'genus', 'species']
         
-    def update(self, preds, targets):
+    def update(self, preds, targets, device):
 
         batch_size = targets['order'].size(0)
         
         # assume all items in the batch have a correct full path
-        is_full_path_correct = torch.ones(batch_size, dtype=torch.bool, device=targets['order'].device)
+        is_full_path_correct = torch.ones(batch_size, dtype=torch.bool, device=device)
         
         for level in self.levels:
             # check correctness for this specific level
@@ -34,5 +37,3 @@ class FPA(Metric):
         
     def reset(self):
         super().reset()
-        self.total_fpa = torch.tensor(0.0)
-        self.count = torch.tensor(0.0)

@@ -5,6 +5,9 @@ import re
 import os
 
 class TICE(Metric):
+    total_tice: torch.Tensor
+    count: torch.Tensor
+    
     def __init__(self):
         super().__init__()
         # total tice is the number of paths with CONSISTENT prediction paths 
@@ -12,7 +15,7 @@ class TICE(Metric):
         self.add_state("count", default=torch.tensor(0.0), dist_reduce_fx="sum")
         self.levels = ['order', 'family', 'genus', 'species']
         
-    def update(self, preds, targets, prediction_tree_tensor):
+    def update(self, preds, targets, prediction_tree_tensor, device):
 
         batch_size = targets['order'].size(0)
         #prediction_tree_tensor has shape (num_paths, 4) 
@@ -26,7 +29,7 @@ class TICE(Metric):
             pred_list.append(p)
 
         # (batch_size, 4)
-        pred_tensor = torch.stack(pred_list, dim=1)
+        pred_tensor = torch.stack(pred_list, dim=1).to(device)
 
         # broadcasting to compare (batch_size, 1, 4) with (1, num_tree_paths, 4)
         # boolean matrix of shape (batch_size, num_tree_paths, 4)
@@ -44,5 +47,3 @@ class TICE(Metric):
         
     def reset(self):
         super().reset()
-        self.total_tice = torch.tensor(0.0)
-        self.count = torch.tensor(0.0)

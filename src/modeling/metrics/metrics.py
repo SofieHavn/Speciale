@@ -26,6 +26,7 @@ class HierarchicalMetricSuite:
         self.class_counts = class_counts
         self.class_counts['sum'] = class_counts['order'] + class_counts['family'] + class_counts['genus'] + class_counts['species']
         self.levels = ['order', 'family', 'genus', 'species']
+        self.device = device
 
     def update(self, preds, targets, batch_loss):
         """
@@ -38,8 +39,8 @@ class HierarchicalMetricSuite:
         self.collection['order_acc'].update(preds['order'], targets['order'])
 
         self.collection['loss'].update(batch_loss)
-        self.collection['fpa'].update(preds, targets)
-        self.collection['tice'].update(preds, targets, self.prediction_tree_tensor)
+        self.collection['fpa'].update(preds, targets, self.device)
+        self.collection['tice'].update(preds, targets, self.prediction_tree_tensor, self.device)
 
         #print(preds)
         print(preds['order'].argmax(dim=1)[0].item())
