@@ -275,7 +275,7 @@ else:
         raise ValueError("Must specify --evaluate_at_epoch when using --evaluate_only")
     
     print(f"Loading checkpoint for evaluation at epoch {args.evaluate_at_epoch}...")
-    trainer._check_checkpoint(args.evaluate_at_epoch-1)
+    trainer._check_checkpoint(args.evaluate_at_epoch-1) # -1 to translate to machine... 
 
 # Determine the epoch number for printing
 evaluate_at = args.evaluate_at_epoch if args.evaluate_at_epoch is not None else args.epochs
