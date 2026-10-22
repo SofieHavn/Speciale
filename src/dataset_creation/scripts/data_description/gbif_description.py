@@ -143,8 +143,6 @@ def make_barplot(
     output_path,
 ):
     
-    
-
     count_column = counts.columns[-1]
     name_column = counts.columns[0]
 

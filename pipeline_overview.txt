@@ -1,0 +1,23 @@
+
+HOW TO: Get occurrence file
+1. Scientific names file .txt
+2. Run gbif_occurrence_download to get extended list of species
+3. First filtering: Filter by EUROPE and require at least 100 samples
+4. Run agrosus and biotic to get relevant list of species
+5. Second filtering: Filter by relevant species
+
+HOW TO: Get images
+1. Upload images and multimedia file 
+2. Run downloadImages script
+
+HOW TO: Split dataset
+1. Run gbif_prepare to get prepared_data.csv with image paths and gbif ids (hierarchy path is the occurrence file)
+2. Run data_split to get csv with updated paths
+3. Run move_images to physically move the images
+
+[wzp568@hendrixgate01fl image_full_dataset]$ find . -type f | wc -l
+2162666 --> 2172695
+Matching rows in multimedia.txt: 
+2162881
+
+missing 215

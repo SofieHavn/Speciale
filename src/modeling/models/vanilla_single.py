@@ -26,6 +26,8 @@ class VanillaSingle(nn.Module):
         self.family_classifier = nn.Linear(feature_size, class_count_dict['family'])
         self.genus_classifier = nn.Linear(feature_size, class_count_dict['genus'])
         self.species_classifier = nn.Linear(feature_size, class_count_dict['species'])
+        
+        self.class_count_dict = class_count_dict
      
     #def forward(self, x, targets):
     def forward(self, x):

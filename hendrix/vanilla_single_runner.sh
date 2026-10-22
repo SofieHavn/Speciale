@@ -14,4 +14,5 @@ source .venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
-    --epochs 25
+    --evaluate_only \
+    --evaluate_at_epoch 25 

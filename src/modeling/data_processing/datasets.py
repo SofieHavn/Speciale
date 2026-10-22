@@ -2,7 +2,7 @@ import torch
 from torch.utils.data import Dataset
 from modeling.data_processing.preparation import PreparationStrategy
 from abc import ABC
-
+from PIL.Image import Image as PILImage
 
 from modeling.entities.bbox import Bbox
 from modeling.entities.hierarchy import Hierarchy
@@ -18,7 +18,7 @@ class AbstractDataset(Dataset, ABC):
     def __len__(self) -> int:
         return len(self.strategy)
 
-    def __getitem__(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+    def __getitem__(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         return self.strategy.sample(idx)
 
 class CropAndWeed(AbstractDataset):
