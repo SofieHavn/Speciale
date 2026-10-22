@@ -65,6 +65,12 @@ parser.add_argument(
     default=None
 )
 
+parser.add_argument(
+    "--analyze",
+    action="store_true",
+    default=False
+)
+
 args = parser.parse_args()
 BATCH_SIZE = 8 if args.environment == "local" else 64
 NUM_EPOCHS = args.epochs
@@ -85,8 +91,8 @@ val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"
-bjerge_path_images = EXTERNAL_DIR / "bjerge/hierarchicalTest/testNI/"
-bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/hierarchicalTest/bjerge2023_hierarchy_label.csv"
+#bjerge_path_images = EXTERNAL_DIR / "bjerge/hierarchicalTest/testNI/"
+#bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/hierarchicalTest/bjerge2023_hierarchy_label.csv"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -261,22 +267,76 @@ trainer = VanillaSingleTrainer(
 )
 
 if not args.evaluate_only:
-    # This handles loading the checkpoint internally if args.resume_epoch is passed
     history = trainer.fit(trainloader, valloader, args.resume_epoch)
 else:
     print("Skipping training")
-    # If we are ONLY evaluating, we MUST load the weights first!
+
     if args.evaluate_at_epoch is None:
-        raise ValueError("Must specify --evaluate_at_epoch when using --evaluate_only")
-    
-    print(f"Loading checkpoint for evaluation at epoch {args.evaluate_at_epoch}...")
-    trainer._check_checkpoint(args.evaluate_at_epoch-1) # -1 to translate to machine... 
+        # Find the latest best checkpoint
+        checkpoints = list(checkpoint_dir.glob("best_checkpoint_epoch_*.pt"))
+
+        if not checkpoints:
+            raise FileNotFoundError("No best checkpoint found")
+
+        best_checkpoint = max(
+            checkpoints,
+            key=lambda p: int(p.stem.split("_")[-1])
+        )
+
+        evaluate_at = int(best_checkpoint.stem.split("_")[-1])
+
+        checkpoint = torch.load(
+            best_checkpoint,
+            map_location=device,
+            weights_only=True
+        )
+
+        model.load_state_dict(checkpoint["model_state_dict"])
+
+        print(f"Loaded best checkpoint from epoch {evaluate_at}")
+
+    else:
+        evaluate_at = args.evaluate_at_epoch
+
+        print(f"Loading checkpoint from epoch {evaluate_at}")
+
+        trainer._check_checkpoint(evaluate_at)
 
 # Determine the epoch number for printing
-evaluate_at = args.evaluate_at_epoch if args.evaluate_at_epoch is not None else args.epochs
-
+if not args.evaluate_only:
+    evaluate_at = args.epochs
 # Run the final evaluation on val
 val_history = trainer.evaluate(valloader, evaluate_at)
 
 # Run evaluation on test sets
 #test_history = trainer.evaluate(testloader_bjerge, evaluate_at)
+
+if args.analyze:
+    print("\nRunning model analysis...")
+
+    results = trainer.analyze(valloader)
+
+    output_dir = DATA_DIR / "analysis_results"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    for level, df in results["analysis"].items():
+        df.to_csv(
+            output_dir / f"{level}_performance.csv",
+            index=False
+        )
+
+        hard_classes = (
+            df[df["support"] > 0]
+            .sort_values("f1")
+            .head(20)
+        )
+
+        hard_classes.to_csv(
+            output_dir / f"{level}_hard_classes.csv",
+            index=False
+        )
+
+        print(f"\n{level.upper()} - Hardest classes")
+        print(hard_classes.to_string(index=False))
+
+    print(f"\nAnalysis saved to: {output_dir}")

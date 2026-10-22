@@ -13,6 +13,7 @@ import torchvision.transforms.functional as transformsF
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.utils.data import DataLoader
 from modeling.metrics.metrics import HierarchicalMetricSuite
+from modeling.metrics.model_analyzer import ModelAnalyzer
 
 class AbstractTrainer(ABC):
     @abstractmethod
@@ -57,6 +58,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         #self.prediction_tree = prediction_tree
         prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
         self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
+        self.analyzer = ModelAnalyzer()
         
 
     def fit(self, trainloader, valloader, resume_epoch=None):
@@ -107,6 +109,7 @@ class VanillaSingleTrainer(AbstractTrainer):
     def train_epoch(self, trainloader):
         self.model.train()
         self.metrics.reset()
+    
 
         running_loss = 0.0
         correct = {level: 0 for level in self.levels}
@@ -143,13 +146,18 @@ class VanillaSingleTrainer(AbstractTrainer):
                 ).sum().item()        
 
             self.metrics.update(preds, targets, loss)
+         
+        metrics = self.metrics.compute()
 
-        return self.metrics.compute()
+        return metrics
 
     @torch.no_grad()
-    def evaluate_epoch(self, valloader):
+    def evaluate_epoch(self, valloader, analyze=False):
         self.model.eval()
         self.metrics.reset()
+
+        if analyze:
+            self.analyzer.reset()
 
         running_loss = 0
         correct = {level: 0 for level in self.levels}
@@ -174,7 +182,15 @@ class VanillaSingleTrainer(AbstractTrainer):
 
             self.metrics.update(preds, targets, loss)
 
-        return self.metrics.compute()
+            if analyze:
+                self.analyzer.update(preds, targets)
+
+        metrics = self.metrics.compute()
+
+        if analyze:
+            return metrics, self.analyzer.compute()
+
+        return metrics
 
 
     def _save_checkpoint(self, epoch, val_loss, is_best=False):
@@ -296,5 +312,16 @@ class VanillaSingleTrainer(AbstractTrainer):
 
         self._print_epoch_metrics(metrics, eval_only=True)
         return metrics
+
+    def analyze(self, dataloader):
+        metrics, analysis = self.evaluate_epoch(
+            dataloader,
+            analyze=True
+        )
+
+        return {
+            "metrics": metrics,
+            "analysis": analysis
+        }
     
 
