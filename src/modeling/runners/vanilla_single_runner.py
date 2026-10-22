@@ -71,17 +71,12 @@ NUM_EPOCHS = args.epochs
 
 if args.environment == "local":
     DATA_DIR = Path(
-        "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif/insects"
+        "/Users/sofiehavn/Desktop/hendrix/plants"
     )
-    EXTERNAL_DIR = Path(
-        "/Volumes/Ekstern/Speciale/data/"
-    )
-
 else:
     DATA_DIR = Path(
-        "/home/wzp568/insects"
+        "/home/gdx888/plants"
     )
-    EXTERNAL_DIR = DATA_DIR
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"

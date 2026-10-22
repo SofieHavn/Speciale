@@ -8,10 +8,10 @@
 
 set -euo pipefail
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"
