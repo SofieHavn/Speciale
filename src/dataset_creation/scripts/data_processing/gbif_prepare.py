@@ -7,7 +7,7 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 
 from modeling.data_processing.preparation import GBIFPreparationStrategy
-from config import EXTERNAL_GBIF
+from config import EXTERNAL_GBIF, HENDRIX_USERS
 from modeling.data_processing.description import DatasetDescriber
 from modeling.data_processing.datasets import GBIF
 
@@ -16,19 +16,11 @@ from modeling.data_processing.datasets import GBIF
 # Configuration
 # ============================================================
 
-DOMAIN = "insects"
-
-LOCAL_DATA_DIR = Path(EXTERNAL_GBIF) / DOMAIN
-LOCAL_IMAGE_ROOT = LOCAL_DATA_DIR / "images"
 OCCURRENCE_FILENAME_LOCAL = (
     "occurrences.csv"
 )
 
 
-HENDRIX_DATA_DIR = Path("/home/wzp568") / DOMAIN
-HENDRIX_IMAGE_ROOT = (
-    HENDRIX_DATA_DIR / "image_full_dataset"
-)
 # er generet som occuence_filteret_EUROPE_crop_lsit_fao_short.csv
 # men hedder bare occurrences.csv paa hendrix
 OCCURRENCE_FILENAME = (
@@ -52,6 +44,15 @@ def parse_args():
         help="Select local Mac or Hendrix paths.",
     )
 
+
+    parser.add_argument(
+        "--domain",
+        choices=["plants", "insects"],
+        required=True,
+        help="Select dataset domain.",
+    )
+
+
     return parser.parse_args()
 
 
@@ -60,9 +61,10 @@ def parse_args():
 # ============================================================
 
 
-def get_paths(environment):
+def get_paths(environment, domain):
     if environment == "local":
-        data_dir = LOCAL_DATA_DIR
+        data_dir = Path(EXTERNAL_GBIF) / domain
+        LOCAL_IMAGE_ROOT = data_dir / "images"
         image_dir = LOCAL_IMAGE_ROOT
 
         hierarchy_path = (
@@ -71,15 +73,15 @@ def get_paths(environment):
         )
 
     else:
-        data_dir = HENDRIX_DATA_DIR
-        image_dir = HENDRIX_IMAGE_ROOT
+        data_dir = Path("/home") / HENDRIX_USERS[domain] / domain
+
+        image_dir = data_dir / "image_full_dataset"
 
         hierarchy_path = (
             data_dir / OCCURRENCE_FILENAME
         )
 
     prepared_data_path = data_dir / "prepared_data.csv"
-
     return image_dir, hierarchy_path, prepared_data_path
 
 
@@ -92,7 +94,7 @@ def main():
     args = parse_args()
 
     image_dir, hierarchy_path, prepared_data_path = (
-        get_paths(args.environment)
+        get_paths(args.environment, args.domain)
     )
 
     print(f"Environment: {args.environment}")

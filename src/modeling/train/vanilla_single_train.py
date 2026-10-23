@@ -219,16 +219,16 @@ class VanillaSingleTrainer(AbstractTrainer):
         if is_best:
             print(f"Best checkpoint saved at epoch {epoch + 1}")
         else:
-            print(f"Checkpoint saved at epoch {epoch + 1}")
+            print(f"Checkpoint saved at epoch {epoch + 1 }")
 
     def _check_checkpoint(self, epoch):
         checkpoint_path = (
-            self.checkpoint_dir / f"checkpoint_epoch_{epoch}.pt"
+            self.checkpoint_dir / f"checkpoint_epoch_{epoch + 1}.pt"
         )
 
         if not checkpoint_path.exists():
             checkpoint_path = (
-                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch}.pt"
+                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch + 1}.pt"
             )
             
         if not checkpoint_path.exists():
@@ -252,13 +252,13 @@ class VanillaSingleTrainer(AbstractTrainer):
             checkpoint["scheduler_state_dict"]
         )
 
-        self.start_epoch = checkpoint["epoch"] + 1
+        self.start_epoch = checkpoint["epoch"] 
         self.best_val_loss = checkpoint["best_val_loss"]
         self.history = checkpoint["history"]
 
         print(
             f"Checkpoint loaded from epoch {epoch + 1}. "
-            f"Resuming at epoch {self.start_epoch + 1}."
+            f"Resuming at epoch {self.start_epoch + 1 }."
         )
 
         return True
@@ -286,19 +286,6 @@ class VanillaSingleTrainer(AbstractTrainer):
                     f"Val: {val_value:.4f}"
                 )
 
-        # print(f"\nEpoch {epoch + 1}/{self.num_epoc = metrics['order_acc']hs}")
-        # print(
-        #     f"  Loss:    "
-        #     f"train={train['loss']:.4f}  "
-        #     f"val={val['loss']:.4f}"
-        # )
-
-        # for level in self.levels:
-        #     print(
-        #         f"  {level:7s}: "
-        #         f"train={train['accuracies'][level]:6.2f}%  "
-        #         f"val={val['accuracies'][level]:6.2f}%"
-        #     )
 
     def evaluate(self, valloader, epoch):
         self.model.eval()

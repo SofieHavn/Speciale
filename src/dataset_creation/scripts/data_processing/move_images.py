@@ -3,6 +3,10 @@ import argparse
 import os
 import tempfile
 from pathlib import Path
+import sys 
+sys.path.append(str(Path(__file__).resolve().parents[3]))
+
+from config import EXTERNAL_GBIF, HENDRIX_USERS
 
 import pandas as pd
 
@@ -16,10 +20,6 @@ LOCAL_DATA_DIR = Path(
 )
 LOCAL_IMAGE_ROOT = LOCAL_DATA_DIR / "test_1000_v2"
 
-HENDRIX_DATA_DIR = Path("/home/gdx888/plants")
-HENDRIX_IMAGE_ROOT = (
-    HENDRIX_DATA_DIR / "image_full_dataset"
-)
 
 SPLITS = ("train", "val", "test")
 
@@ -45,6 +45,13 @@ def parse_args():
         help="Perform moves and write output CSVs.",
     )
 
+    parser.add_argument(
+        "--domain",
+        choices=["plants", "insects"],
+        required=True,
+        help="Select dataset domain.",
+    )
+
     return parser.parse_args()
 
 
@@ -52,9 +59,16 @@ def parse_args():
 # Environment paths
 # ============================================================
 
-def get_paths(environment):
+def get_paths(environment, domain):
     if environment == "local":
         return LOCAL_DATA_DIR, LOCAL_IMAGE_ROOT
+
+    else:         
+        HENDRIX_DATA_DIR = Path("/home") / HENDRIX_USERS[domain] / domain
+        HENDRIX_IMAGE_ROOT = (
+             HENDRIX_DATA_DIR / "image_full_dataset"
+            )
+
 
     return HENDRIX_DATA_DIR, HENDRIX_IMAGE_ROOT
 
@@ -447,7 +461,7 @@ def main():
     args = parse_args()
 
     data_dir, image_root = get_paths(
-        args.environment
+        args.environment, args.domain
     )
 
     print(

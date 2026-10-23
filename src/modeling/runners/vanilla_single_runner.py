@@ -22,7 +22,7 @@ from torch.utils.data import DataLoader
 print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
-from config import EXTERNAL_GBIF
+from config import EXTERNAL_GBIF, HENDRIX_USERS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
@@ -39,6 +39,12 @@ parser.add_argument(
     "--environment",
     choices=["local", "hendrix"],
     required=True,
+)
+parser.add_argument(
+    "--domain",
+    choices=["plants", "insects"],
+    required=True,
+    help="Select dataset domain.",
 )
 
 parser.add_argument(
@@ -80,9 +86,8 @@ if args.environment == "local":
         "/Users/sofiehavn/Desktop/hendrix/plants"
     )
 else:
-    DATA_DIR = Path(
-        "/home/gdx888/plants"
-    )
+    DATA_DIR = Path("/home") / HENDRIX_USERS[args.domain] / args.domain
+
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
@@ -320,6 +325,9 @@ if args.analyze:
     output_dir.mkdir(parents=True, exist_ok=True)
 
     for level, df in results["analysis"].items():
+        #TODO er ikke helt sikker på det her er rigtigt
+        id_to_name = {idx: name for name, idx in mappings[level].items()}
+        df["class_name"] = df["class_id"].map(id_to_name)
         df.to_csv(
             output_dir / f"{level}_performance.csv",
             index=False

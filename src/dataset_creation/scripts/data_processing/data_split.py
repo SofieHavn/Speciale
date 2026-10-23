@@ -12,21 +12,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from sklearn.model_selection import StratifiedShuffleSplit
 
-from config import EXTERNAL_GBIF, COLOR_PALETTE
-
-
-# ============================================================
-# Configuration
-# ============================================================
-
-DOMAIN = "insects"
-
-LOCAL_DATA_DIR = Path(EXTERNAL_GBIF) / DOMAIN
-
-
-HENDRIX_DATA_DIR = Path("/home/wzp568") / DOMAIN
-# svare til  "occurrences_filtered_EUROPE_crop_list_fao_short.csv"
-# men hedder bare occurences på hendrix
+from config import EXTERNAL_GBIF, COLOR_PALETTE, HENDRIX_USERS
 
 OCCURRENCE_FILENAME = (
     "occurrences.csv"
@@ -34,6 +20,8 @@ OCCURRENCE_FILENAME = (
 
 RANDOM_STATE = 42
 MIN_SPECIES_COUNT = 10 # only used when testing localy
+
+
 
 
 # ============================================================
@@ -52,6 +40,13 @@ def parse_args():
         help="Select local Mac or Hendrix paths.",
     )
 
+    parser.add_argument(
+        "--domain",
+        choices=["plants", "insects"],
+        required=True,
+        help="Select dataset domain.",
+    )
+
     return parser.parse_args()
 
 
@@ -59,22 +54,15 @@ def parse_args():
 # Paths
 # ============================================================
 
-def get_paths(environment):
+def get_paths(environment, domain):
     if environment == "local":
-        data_dir = LOCAL_DATA_DIR
+        data_dir = Path(EXTERNAL_GBIF) / domain
 
-        hierarchy_path = (
-            data_dir
-            / OCCURRENCE_FILENAME
-        )
+    elif environment == "hendrix":
+  
+        data_dir = Path("/home") / HENDRIX_USERS[domain] / domain
 
-    else:
-        data_dir = HENDRIX_DATA_DIR
-
-        hierarchy_path = (
-            data_dir / OCCURRENCE_FILENAME
-        )
-
+    hierarchy_path = data_dir / OCCURRENCE_FILENAME
     prepared_data_path = data_dir / "prepared_data.csv"
 
     return data_dir, hierarchy_path, prepared_data_path
@@ -84,7 +72,7 @@ def get_paths(environment):
 # Plot species distribution
 # ============================================================
 
-def plot_distribution(train_df, val_df, test_df, data_dir):
+def plot_distribution(train_df, val_df, test_df, data_dir, domain):
     train_counts = train_df["species"].value_counts().sort_index()
     val_counts = val_df["species"].value_counts().sort_index()
     test_counts = test_df["species"].value_counts().sort_index()
@@ -107,7 +95,7 @@ def plot_distribution(train_df, val_df, test_df, data_dir):
         x,
         train_counts,
         label="Train",
-        color=COLOR_PALETTE[DOMAIN]["dark"],
+        color=COLOR_PALETTE[domain]["dark"],
         edgecolor="white",
         linewidth=1,
     )
@@ -117,7 +105,7 @@ def plot_distribution(train_df, val_df, test_df, data_dir):
         val_counts,
         bottom=train_counts,
         label="Val",
-        color=COLOR_PALETTE[DOMAIN]["mid"],
+        color=COLOR_PALETTE[domain]["mid"],
         edgecolor="white",
         linewidth=1,
     )
@@ -127,7 +115,7 @@ def plot_distribution(train_df, val_df, test_df, data_dir):
         test_counts,
         bottom=train_counts + val_counts,
         label="Test",
-        color=COLOR_PALETTE[DOMAIN]["light"],
+        color=COLOR_PALETTE[domain]["light"],
         edgecolor="white",
         linewidth=1,
     )
@@ -156,7 +144,7 @@ def main():
     args = parse_args()
 
     data_dir, hierarchy_path, prepared_data_path = (
-        get_paths(args.environment)
+        get_paths(args.environment, args.domain)
     )
 
     train_path = data_dir / "train.csv"
@@ -392,6 +380,7 @@ def main():
         val_df,
         test_df,
         data_dir,
+        args.domain
     )
 
     print("\nData split completed.")
