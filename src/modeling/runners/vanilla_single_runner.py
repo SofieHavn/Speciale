@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from torch.utils.data import DataLoader
 import pandas as pd
+from torch.utils.data import Subset
 
 
 from tqdm import tqdm
@@ -27,6 +28,7 @@ from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalT
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
+from modeling.utils import filter_ood_samples
 
 #os.environ["CUDA_VISIBLE_DEVICES"] = "5"
 # BATCH_SIZE = 64
@@ -88,6 +90,7 @@ if args.environment == "local":
 else:
     DATA_DIR = Path("/home") / HENDRIX_USERS[args.domain] / args.domain
 
+    EXTERNAL_DIR =  Path("/home") / HENDRIX_USERS[args.domain]
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
@@ -96,8 +99,12 @@ val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"
-#bjerge_path_images = EXTERNAL_DIR / "bjerge/hierarchicalTest/testNI/"
-#bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/hierarchicalTest/bjerge2023_hierarchy_label.csv"
+
+if args.domain == "insects":
+  bjerge_path_images = EXTERNAL_DIR / "bjerge/testNI"
+  bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/bjerge2023_hierarchy_label.csv"
+  ip102_path_images = EXTERNAL_DIR / "ip102/test"
+  ip102_path_hierarchy = EXTERNAL_DIR / "ip102/IP102_hierarchy_all_matches.csv"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -176,11 +183,25 @@ mappings = dataset_train.strategy.get_label_mappings()
 class_counts_dict = dataset_train.strategy.get_class_counts()
 
 # TODO: Test on IP102 - implement 'get_class_counts', 'get_label_mappings'
-#strategy_ip102 = IP102PreparationStrategy()
+strategy_ip102 = IP102PreparationStrategy(str(ip102_path_images), str(ip102_path_hierarchy))
+dataset_ip102 = IP102(strategy_ip102)
+
+# Filter IP102
+ip102_valid_idx = filter_ood_samples(dataset_ip102, mappings, "IP102")
+dataset_ip102_filtered = Subset(dataset_ip102, ip102_valid_idx)
+print(f"No OODs: Using {len(dataset_ip102_filtered)} samples out of {len(dataset_ip102)}")
+
 
 # TODO: Test on Bjerge - implement 'get_class_counts', 'get_label_mappings'
-# strategy_bjerge = BjergePreparationStrategy(bjerge_path_images, bjerge_path_hierarchy)
-# dataset_bjerge = Bjerge(strategy_bjerge)
+strategy_bjerge = BjergePreparationStrategy(str(bjerge_path_images), str(bjerge_path_hierarchy))
+dataset_bjerge = Bjerge(strategy_bjerge)
+
+# Filter Bjerge
+bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
+dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
+print(f"No OODs: Using {len(dataset_bjerge_filtered)} samples out of {len(dataset_bjerge)}")
+
+
 
 h_train_dataset = HierarchicalTrainingDataset(
     dataset_train,
@@ -211,19 +232,33 @@ valloader = DataLoader(
 )
 
 #TODO: Test
-# h_test_dataset_bjerge = HierarchicalTrainingDataset(
-#     dataset_bjerge,
-#     mappings, # will these work?
-#     transform=transform_val
-# )
+h_test_dataset_bjerge = HierarchicalTrainingDataset(
+    dataset_bjerge_filtered,
+    mappings, # will these work?
+    transform=transform_val
+)
 
-# testloader_bjerge = DataLoader(
-#     h_test_dataset_bjerge,
-#     batch_size=BATCH_SIZE,
-#     shuffle=False,
-#     num_workers=0,
-#     drop_last=False
-# )
+testloader_bjerge = DataLoader(
+    h_test_dataset_bjerge,
+    batch_size=BATCH_SIZE,
+    shuffle=False,
+    num_workers=0,
+    drop_last=False
+)
+
+h_test_dataset_ip102 = HierarchicalTrainingDataset(
+    dataset_ip102_filtered,
+    mappings, # will these work?
+    transform=transform_val
+)
+
+testloader_ip102 = DataLoader(
+    h_test_dataset_ip102,
+    batch_size=BATCH_SIZE,
+    shuffle=False,
+    num_workers=0,
+    drop_last=False
+)
 
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
@@ -397,7 +432,14 @@ if args.analyze:
     
     print(f"\nAnalysis saved to: {output_dir}")
 else:
+    print("Evaluating on validation set")
     val_history = trainer.evaluate(valloader, evaluate_at)
+    
 
+if args.domain == "insects":
+  # Run evaluation on test sets
+  print("Evaluating on Bjerge test set")
+  test_history_bjerge = trainer.evaluate(testloader_bjerge, evaluate_at)
 
-   
+  print("Evaluating on IP102 test set")
+  test_history_ip102 = trainer.evaluate(testloader_ip102, evaluate_at)
