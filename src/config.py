@@ -4,7 +4,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 
 ## External GBIF data path (sofie local)
 #EXTERNAL_GBIF = "Speciale/data/gbif/"
-EXTERNAL_GBIF = "/Users/sofiehavn/Desktop/Speciale/data/gbif/"
+#EXTERNAL_GBIF = "/Users/sofiehavn/Desktop/Speciale/data/gbif/"
 
 
 
@@ -29,19 +29,21 @@ PREPARED_DATA_NAME_CNW = PROJECT_ROOT / "data" / "prepared_data_cnw.csv"
 ## for bjerge data 
 IMAGE_DIR_PATH_BJERGE = "/Users/sofiehavn/Downloads/hierarchicalTest/testNI"
 HIERARCHY_PATH_BJERGE = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
-PREPARED_DATA_NAME_BJERGE = "prepared_data_bjerge_ni_test.csv"
+
 
 
 ## for IP102 data
-split = "train"
+split = "test"
 user = "linneaandersen"
 IMAGE_DIR_PATH_IP102 = "/Users/" + user + "/Downloads/IP102/classification/" + split
 HIERARCHY_PATH_IP102 = PROJECT_ROOT / "data" / "IP102_hierarchy_all_matches.csv"
-PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
+#PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
 
 # Linnea ekstern drev
-#EXTERNAL_GBIF = "/Volumes/Ekstern/Speciale/data/gbif/"
+EXTERNAL_DIR = "/Volumes/Ekstern/Speciale/data/"
 EXTERNAL_GBIF = "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif"
+PREPARED_DATA_NAME_BJERGE = EXTERNAL_DIR + "bjerge/hierarchicalTest/prepared_data_bjerge_ni_test.csv"
+PREPARED_DATA_NAME_IP102 = EXTERNAL_DIR + "ip102/IP102/" + "IP102_prepared_" + split + ".csv"
 
 # Color palette
 COLOR_PALETTE = {

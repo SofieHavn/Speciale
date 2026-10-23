@@ -52,11 +52,17 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         self.bbox_dir_path = bbox_dir_path
         self.image_dir_path = image_dir_path
         self.hierarchy_path = hierarchy_path
+        self.levels = ["order", "family", "genus", "species"]
+        self.hierarchy_df = pd.read_csv(
+                    self.hierarchy_path,
+                    dtype={"scientific_label_id": int}
+                ).set_index("scientific_label_id")
 
     def prepare(self,  ext: str, ) -> None:
         search_path = os.path.join(self.image_dir_path, "**", ext)
         image_path_list = glob.glob(search_path, recursive=True)
 
+        rows = []
         for image_path in image_path_list: 
             image_name = Path(os.path.basename(image_path)).stem
 
@@ -70,17 +76,18 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                             if label_id > 57 and label_id < 255:
                                 print(label_id)
                             if label_id != 255:
-                                self.df.loc[len(self.df)] = [image_path, i, label_id, left, top, right, bottom]
+                                rows.append({"image_path": image_path, "bbox_number": i, "hierarchy_id": label_id, "left": left, "top": top, "right": right, "bottom": bottom})
                         else:
                             print(f"Warning: Invalid bounding box data in {bbox_file_path}")
             except FileNotFoundError: 
                 print(f"Warning: Bounding box file not found for {image_name} at {bbox_file_path}")
             except Exception as e:
                 print(f"Error processing bounding box for {image_name}: {e}")
-        
+
+        self.df = pd.DataFrame(rows)
         self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
 
-    def sample(self, idx: int) -> tuple[torch.Tensor, Hierarchy, Bbox | None, str]:
+    def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["hierarchy_id"].iloc[idx]
@@ -90,7 +97,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         ].to_numpy(dtype=int)
 
         left, top, right, bottom = bbox
-        return torch.Tensor(image), self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
+        return image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
     def get_hierarchy(self, label_id: int) -> Hierarchy:
         # read csv in hierarchy_path
@@ -116,6 +123,33 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
     def get_bbox(self, left: int, top: int, right: int, bottom: int) -> Bbox:
         return Bbox(left=left, top=top, right=right, bottom=bottom)
 
+    def get_label_mappings(self):
+        hierarchy = self.hierarchy_df
+
+        mappings = {}
+
+        for level in self.levels:
+            labels = sorted(hierarchy[level].dropna().unique())
+
+            level_mapping = {
+                label: idx
+                for idx, label in enumerate(labels)
+            }
+            
+            level_mapping['<UNK>'] = len(labels)
+            mappings[level] = level_mapping
+
+        return mappings
+    
+    def get_class_counts(self):
+        mappings = self.get_label_mappings()
+        counts = {}
+
+        for level in self.levels:
+            counts[level] = len(mappings[level])
+        
+        return counts
+
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)
@@ -128,6 +162,11 @@ class BjergePreparationStrategy(PreparationStrategy):
         self.df = pd.DataFrame(columns=["image_path", "species_name"])
         self.image_dir_path = image_dir_path
         self.hierarchy_path = hierarchy_path
+        self.levels = ["order", "family", "genus", "species"]
+        self.hierarchy_df = pd.read_csv(
+                    self.hierarchy_path,
+                    dtype={"scientific_label_id": int}
+                ).set_index("scientific_label_id")
 
     def prepare(self,  ext: str, ) -> None:
     
@@ -135,12 +174,13 @@ class BjergePreparationStrategy(PreparationStrategy):
         # get list of folders
         folder_list = [f for f in os.listdir(self.image_dir_path) if os.path.isdir(os.path.join(self.image_dir_path, f))]   
 
+        rows = []
         for folder in folder_list:
-            print(folder) 
+            #print(folder) 
             #species = ' '.join(folder.split(" ")[2:])
             #print(species)
             search_path = os.path.join(self.image_dir_path, folder)
-            print("Files and Directories in '% s':" % search_path)
+            #print("Files and Directories in '% s':" % search_path)
             
             image_files = []
             with os.scandir(search_path) as entries:
@@ -149,38 +189,87 @@ class BjergePreparationStrategy(PreparationStrategy):
                         image_files.append(entry.path)
 
             for image_path in image_files:
-                self.df.loc[len(self.df)] = [image_path, folder]
-        
+                rows.append({"image_path": image_path, "species_name": folder})
+
+        self.df = pd.DataFrame(rows)
         self.df.to_csv(PREPARED_DATA_NAME_BJERGE, index=False)
 
-    # TODO: skal opdateres
+    # TODO: skal opdateres?
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         species_name = self.df["species_name"].iloc[idx]
         image = Image.open(image_path).convert('RGB')
         return image, self.get_hierarchy(species_name), None, image_path
-    
-    def get_hierarchy(self, species_name: str) -> Hierarchy:
-        # read csv in hierarchy_path
-        hierarchy_df = pd.read_csv(self.hierarchy_path)
 
-        hierarchy_row = hierarchy_df[hierarchy_df['species'] == species_name]
+    # TODO: support for not full label
+    def get_hierarchy(self, folder_name: str) -> Hierarchy:
+        # read csv in hierarchy_path
+        hierarchy_df = self.hierarchy_df
+
+        parts = folder_name.split(" ")
+        if len(parts) >= 4:
+            # It's a species. Reconstruct the binomial name (Genus + Epithet)
+            target_level = 'species'
+            target_name = " ".join(parts[2:]) 
+        elif len(parts) == 3:
+            # It's a genus
+            target_level = 'genus'
+            target_name = parts[2]
+        elif len(parts) == 2:
+            target_level = 'family'
+            target_name = parts[1]
+        else:
+            target_level = 'order'
+            target_name = parts[0]
+
+        # Search the appropriate column
+        hierarchy_row = hierarchy_df[hierarchy_df[target_level] == target_name]
 
         if hierarchy_row.empty:
-            raise ValueError(f"No hierarchy found for species {species_name}")
+            raise ValueError(f"No hierarchy found for {target_level} '{target_name}' (from folder '{folder_name}')")
 
         row = hierarchy_row.iloc[0]
 
+        # If the image is only identified to Genus, prevent it from inheriting a random Species from the CSV
+        species_val = str(row["species"]) if target_level == 'species' else "nan"
+
         return Hierarchy(
-            kingdom=str(row["kingdom"]),
-            phylum=str(row["phylum"]),
-            class_=str(row["class"]),
-            order=str(row["order"]),
-            family=str(row["family"]),
-            genus=str(row["genus"]),
-            species=str(row["species"])
+            kingdom=str(row["kingdom"]).strip(),
+            phylum=str(row["phylum"]).strip(),
+            class_=str(row["class"]).strip(),
+            order=str(row["order"]).strip(),
+            family=str(row["family"]).strip(),
+            genus=str(row["genus"]).strip(),
+            species=species_val.strip()
         )
+
+    def get_label_mappings(self):
+        hierarchy = self.hierarchy_df
+
+        mappings = {}
+
+        for level in self.levels:
+            labels = sorted(hierarchy[level].dropna().unique())
+
+            level_mapping = {
+                label: idx
+                for idx, label in enumerate(labels)
+            }
+            
+            level_mapping['<UNK>'] = len(labels)
+            mappings[level] = level_mapping
+
+        return mappings
+    
+    def get_class_counts(self):
+        mappings = self.get_label_mappings()
+        counts = {}
+
+        for level in self.levels:
+            counts[level] = len(mappings[level])
+        
+        return counts
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""
@@ -194,6 +283,11 @@ class IP102PreparationStrategy(PreparationStrategy):
         self.df = pd.DataFrame(columns=["image_path", "label_id"])
         self.image_dir_path = image_dir_path
         self.hierarchy_path = hierarchy_path
+        self.levels = ["order", "family", "genus", "species"]
+        self.hierarchy_df = pd.read_csv(
+                    self.hierarchy_path,
+                    dtype={"label_id": int}
+                ).set_index("label_id")
     
     def prepare(self,  ext: str, ) -> None:
         # List of labels that we have disregarded 
@@ -204,7 +298,8 @@ class IP102PreparationStrategy(PreparationStrategy):
         # get list of folders
         folder_list = [f for f in os.listdir(self.image_dir_path) if 
                        os.path.isdir(os.path.join(self.image_dir_path, f))]   
-        
+
+        rows = []
         for folder in folder_list:
             if folder in labels_to_disregard:
                 print(f"Disregarding label {folder}")
@@ -219,7 +314,10 @@ class IP102PreparationStrategy(PreparationStrategy):
                         image_files.append(entry.path)
 
             for image_path in image_files:
-                self.df.loc[len(self.df)] = [image_path, label_id]
+                rows.append({"image_path": image_path, "label_id": label_id})
+        
+        # Create DataFrame once at the end
+        self.df = pd.DataFrame(rows)       
         self.df.to_csv(PREPARED_DATA_NAME_IP102, index=False)
 
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
@@ -229,26 +327,56 @@ class IP102PreparationStrategy(PreparationStrategy):
         image = Image.open(image_path).convert('RGB')
         return image, self.get_hierarchy(label_id), None, image_path
 
-    def get_hierarchy(self, label_id: str) -> Hierarchy:
-        # read csv in hierarchy_path
-        hierarchy_df = pd.read_csv(self.hierarchy_path)
+    def get_hierarchy(self, label_id) -> Hierarchy:
+        hierarchy_df = self.hierarchy_df
+        search_id = int(label_id)
 
-        hierarchy_row = hierarchy_df[hierarchy_df['label_id'] == label_id]
+        try:
+            # Since label_id is the index, use .loc directly
+            row = hierarchy_df.loc[search_id]
+        except KeyError:
+            raise ValueError(f"No hierarchy found for label_id {search_id}")
 
-        if hierarchy_row.empty:
-            raise ValueError(f"No hierarchy found for label_id {label_id}")
-
-        row = hierarchy_row.iloc[0]
+        # If there are duplicate index entries, take the first one
+        if isinstance(row, pd.DataFrame):
+            row = row.iloc[0]
 
         return Hierarchy(
-            kingdom=str(row["kingdom"]),
-            phylum=str(row["phylum"]),
-            class_=str(row["class"]),
-            order=str(row["order"]),
-            family=str(row["family"]),
-            genus=str(row["genus"]),
-            species=str(row["species"])
+            kingdom=str(row["kingdom"]).strip(),
+            phylum=str(row["phylum"]).strip(),
+            class_=str(row["class"]).strip(),
+            order=str(row["order"]).strip(),
+            family=str(row["family"]).strip(),
+            genus=str(row["genus"]).strip(),
+            species=str(row["species"]).strip()
         )
+
+    def get_label_mappings(self):
+        hierarchy = self.hierarchy_df
+
+        mappings = {}
+
+        for level in self.levels:
+            labels = sorted(hierarchy[level].dropna().unique())
+
+            level_mapping = {
+                label: idx
+                for idx, label in enumerate(labels)
+            }
+
+            level_mapping['<UNK>'] = len(labels)
+            mappings[level] = level_mapping
+
+        return mappings
+    
+    def get_class_counts(self):
+        mappings = self.get_label_mappings()
+        counts = {}
+
+        for level in self.levels:
+            counts[level] = len(mappings[level])
+        
+        return counts
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""
@@ -442,10 +570,13 @@ class GBIFPreparationStrategy(PreparationStrategy):
         for level in self.levels:
             labels = sorted(hierarchy[level].dropna().unique())
 
-            mappings[level] = {
+            level_mapping = {
                 label: idx
                 for idx, label in enumerate(labels)
             }
+            
+            level_mapping['<UNK>'] = len(labels)
+            mappings[level] = level_mapping
 
         return mappings
 
