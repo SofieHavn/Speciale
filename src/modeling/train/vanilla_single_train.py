@@ -13,6 +13,7 @@ import torchvision.transforms.functional as transformsF
 import torch.optim.lr_scheduler as lr_scheduler
 from torch.utils.data import DataLoader
 from modeling.metrics.metrics import HierarchicalMetricSuite
+from modeling.metrics.model_analyzer import ModelAnalyzer
 
 class AbstractTrainer(ABC):
     @abstractmethod
@@ -57,6 +58,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         #self.prediction_tree = prediction_tree
         prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
         self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
+        self.analyzer = ModelAnalyzer()
         
 
     def fit(self, trainloader, valloader, resume_epoch=None):
@@ -107,12 +109,13 @@ class VanillaSingleTrainer(AbstractTrainer):
     def train_epoch(self, trainloader):
         self.model.train()
         self.metrics.reset()
+    
 
         running_loss = 0.0
         correct = {level: 0 for level in self.levels}
         total = {level: 0 for level in self.levels}
         
-        for inputs, targets in trainloader:
+        for inputs, targets, image_paths in trainloader:
             inputs = inputs.to(self.device)
             targets = {
                 level: target.to(self.device)
@@ -143,19 +146,24 @@ class VanillaSingleTrainer(AbstractTrainer):
                 ).sum().item()        
 
             self.metrics.update(preds, targets, loss)
+         
+        metrics = self.metrics.compute()
 
-        return self.metrics.compute()
+        return metrics
 
     @torch.no_grad()
-    def evaluate_epoch(self, valloader):
+    def evaluate_epoch(self, valloader, analyze=False):
         self.model.eval()
         self.metrics.reset()
+
+        if analyze:
+            self.analyzer.reset()
 
         running_loss = 0
         correct = {level: 0 for level in self.levels}
         total = {level: 0 for level in self.levels}
 
-        for inputs, targets in valloader:
+        for inputs, targets, image_paths in valloader:
             inputs = inputs.to(self.device)
             targets = {
                 level: target.to(self.device)
@@ -174,7 +182,15 @@ class VanillaSingleTrainer(AbstractTrainer):
 
             self.metrics.update(preds, targets, loss)
 
-        return self.metrics.compute()
+            if analyze:
+                self.analyzer.update(preds, targets, image_paths)
+
+        metrics = self.metrics.compute()
+
+        if analyze:
+            return metrics, self.analyzer.compute()
+
+        return metrics
 
 
     def _save_checkpoint(self, epoch, val_loss, is_best=False):
@@ -203,16 +219,16 @@ class VanillaSingleTrainer(AbstractTrainer):
         if is_best:
             print(f"Best checkpoint saved at epoch {epoch + 1}")
         else:
-            print(f"Checkpoint saved at epoch {epoch + 1}")
+            print(f"Checkpoint saved at epoch {epoch + 1 }")
 
     def _check_checkpoint(self, epoch):
         checkpoint_path = (
-            self.checkpoint_dir / f"checkpoint_epoch_{epoch}.pt"
+            self.checkpoint_dir / f"checkpoint_epoch_{epoch + 1}.pt"
         )
 
         if not checkpoint_path.exists():
             checkpoint_path = (
-                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch}.pt"
+                self.checkpoint_dir / f"best_checkpoint_epoch_{epoch + 1}.pt"
             )
             
         if not checkpoint_path.exists():
@@ -236,13 +252,13 @@ class VanillaSingleTrainer(AbstractTrainer):
             checkpoint["scheduler_state_dict"]
         )
 
-        self.start_epoch = checkpoint["epoch"] + 1
+        self.start_epoch = checkpoint["epoch"] 
         self.best_val_loss = checkpoint["best_val_loss"]
         self.history = checkpoint["history"]
 
         print(
             f"Checkpoint loaded from epoch {epoch + 1}. "
-            f"Resuming at epoch {self.start_epoch + 1}."
+            f"Resuming at epoch {self.start_epoch + 1 }."
         )
 
         return True
@@ -270,19 +286,6 @@ class VanillaSingleTrainer(AbstractTrainer):
                     f"Val: {val_value:.4f}"
                 )
 
-        # print(f"\nEpoch {epoch + 1}/{self.num_epoc = metrics['order_acc']hs}")
-        # print(
-        #     f"  Loss:    "
-        #     f"train={train['loss']:.4f}  "
-        #     f"val={val['loss']:.4f}"
-        # )
-
-        # for level in self.levels:
-        #     print(
-        #         f"  {level:7s}: "
-        #         f"train={train['accuracies'][level]:6.2f}%  "
-        #         f"val={val['accuracies'][level]:6.2f}%"
-        #     )
 
     def evaluate(self, valloader, epoch):
         self.model.eval()
@@ -296,5 +299,16 @@ class VanillaSingleTrainer(AbstractTrainer):
 
         self._print_epoch_metrics(metrics, eval_only=True)
         return metrics
+
+    def analyze(self, dataloader):
+        metrics, analysis = self.evaluate_epoch(
+            dataloader,
+            analyze=True
+        )
+
+        return {
+            "metrics": metrics,
+            "analysis": analysis
+        }
     
 
