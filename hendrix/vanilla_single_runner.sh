@@ -14,6 +14,6 @@ source .venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
+    --domain plants\
     --evaluate_only \
-    --evaluate_at_epoch 25 \ 
-    --domain plants
+    --evaluate_at_epoch 25 
