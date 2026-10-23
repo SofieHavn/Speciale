@@ -9,11 +9,13 @@ class ModelAnalyzer:
         self.reset()
 
     def reset(self):
+        self.image_paths = []
         self.predictions = {level: [] for level in self.levels}
         self.targets = {level: [] for level in self.levels}
 
     @torch.no_grad()
-    def update(self, preds, targets):
+    def update(self, preds, targets, image_paths):
+        self.image_paths.extend(image_paths)
         for level in self.levels:
             predicted = preds[level].argmax(dim=1)
 
@@ -62,6 +64,16 @@ class ModelAnalyzer:
             index=class_ids,
             columns=class_ids
         )
+    def analyze_misclassifications(self, level="species"):
+        y_true = torch.cat(self.targets[level]).numpy()
+        y_pred = torch.cat(self.predictions[level]).numpy()
+
+        return pd.DataFrame({
+            "dataset_index": range(len(y_true)),
+            "image_path": self.image_paths,
+            "true_class_id": y_true,
+            "predicted_class_id": y_pred
+        }).query("true_class_id != predicted_class_id")
 
     def compute(self):
         return {
@@ -72,5 +84,7 @@ class ModelAnalyzer:
             "confusion": {
                 level: self.analyze_confusion(level)
                 for level in self.levels
-            }
+            },
+            "misclassifications": self.analyze_misclassifications("species")
+
         }

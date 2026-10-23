@@ -115,7 +115,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         correct = {level: 0 for level in self.levels}
         total = {level: 0 for level in self.levels}
         
-        for inputs, targets in trainloader:
+        for inputs, targets, image_paths in trainloader:
             inputs = inputs.to(self.device)
             targets = {
                 level: target.to(self.device)
@@ -163,7 +163,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         correct = {level: 0 for level in self.levels}
         total = {level: 0 for level in self.levels}
 
-        for inputs, targets in valloader:
+        for inputs, targets, image_paths in valloader:
             inputs = inputs.to(self.device)
             targets = {
                 level: target.to(self.device)
@@ -183,7 +183,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             self.metrics.update(preds, targets, loss)
 
             if analyze:
-                self.analyzer.update(preds, targets)
+                self.analyzer.update(preds, targets, image_paths)
 
         metrics = self.metrics.compute()
 

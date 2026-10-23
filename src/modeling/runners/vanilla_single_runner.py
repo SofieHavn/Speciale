@@ -380,6 +380,20 @@ if args.analyze:
     cm_top20.to_csv(
         output_dir / "species_confusion_top20.csv"
     )
+    # Save misclassified species with image paths
+    mistakes = results["analysis"]["misclassifications"].copy()
+
+    id_to_name = {
+        idx: name for name, idx in mappings["species"].items()
+    }
+
+    mistakes["true_species"] = mistakes["true_class_id"].map(id_to_name)
+    mistakes["predicted_species"] = mistakes["predicted_class_id"].map(id_to_name)
+
+    mistakes.to_csv(
+        output_dir / "species_misclassifications.csv",
+        index=False
+    )
     
     print(f"\nAnalysis saved to: {output_dir}")
 else:
