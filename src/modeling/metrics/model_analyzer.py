@@ -1,6 +1,6 @@
 import torch
 import pandas as pd
-from sklearn.metrics import precision_recall_fscore_support
+from sklearn.metrics import precision_recall_fscore_support, confusion_matrix
 
 
 class ModelAnalyzer:
@@ -45,6 +45,23 @@ class ModelAnalyzer:
             "f1": f1,
             "support": support
         })
+    def analyze_confusion(self, level):
+        y_true = torch.cat(self.targets[level]).numpy()
+        y_pred = torch.cat(self.predictions[level]).numpy()
+
+        class_ids = sorted(set(y_true) | set(y_pred))
+
+        cm = confusion_matrix(
+            y_true,
+            y_pred,
+            labels=class_ids
+        )
+
+        return pd.DataFrame(
+            cm,
+            index=class_ids,
+            columns=class_ids
+        )
 
     def compute(self):
         return {

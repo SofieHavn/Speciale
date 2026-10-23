@@ -16,4 +16,5 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
     --domain plants\
     --evaluate_only \
-    --evaluate_at_epoch 25 
+    --analyze \
+    --evaluate_at_epoch 25\ 

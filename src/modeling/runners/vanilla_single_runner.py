@@ -271,6 +271,9 @@ trainer = VanillaSingleTrainer(
     prediction_tree=prediction_tree
 )
 
+
+
+
 if not args.evaluate_only:
     history = trainer.fit(trainloader, valloader, args.resume_epoch)
 else:
@@ -305,26 +308,31 @@ else:
 
         print(f"Loading checkpoint from epoch {evaluate_at}")
 
-        trainer._check_checkpoint(evaluate_at)
+        loaded = trainer._check_checkpoint(args.evaluate_at_epoch - 1)
+
+        if not loaded:
+            raise FileNotFoundError(
+                f"No checkpoint found for epoch {args.evaluate_at_epoch}"
+    )
 
 # Determine the epoch number for printing
 if not args.evaluate_only:
     evaluate_at = args.epochs
 # Run the final evaluation on val
-val_history = trainer.evaluate(valloader, evaluate_at)
 
 # Run evaluation on test sets
 #test_history = trainer.evaluate(testloader_bjerge, evaluate_at)
 
 if args.analyze:
     print("\nRunning model analysis...")
-
     results = trainer.analyze(valloader)
+    val_history = results["metrics"]
 
     output_dir = DATA_DIR / "analysis_results"
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    for level, df in results["analysis"].items():
+    for level, df in results["analysis"]["classes"].items():
+
         #TODO er ikke helt sikker på det her er rigtigt
         id_to_name = {idx: name for name, idx in mappings[level].items()}
         df["class_name"] = df["class_id"].map(id_to_name)
@@ -347,4 +355,35 @@ if args.analyze:
         print(f"\n{level.upper()} - Hardest classes")
         print(hard_classes.to_string(index=False))
 
+    # Confusion matrix for the 20 hardest species
+    species_df = results["analysis"]["classes"]["species"]
+
+    hardest_species = (
+        species_df[species_df["support"] > 0]
+        .sort_values("f1")
+        .head(20)["class_id"]
+        .tolist()
+    )
+
+    cm = results["analysis"]["confusion"]["species"]
+
+    cm_top20 = cm.loc[hardest_species]
+    id_to_name = {
+        idx: name for name, idx in mappings["species"].items()
+    }
+
+    cm_top20 = cm_top20.rename(
+        index=id_to_name,
+        columns=id_to_name
+    )
+
+    cm_top20.to_csv(
+        output_dir / "species_confusion_top20.csv"
+    )
+    
     print(f"\nAnalysis saved to: {output_dir}")
+else:
+    val_history = trainer.evaluate(valloader, evaluate_at)
+
+
+   
