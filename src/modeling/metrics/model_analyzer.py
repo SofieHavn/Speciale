@@ -65,6 +65,12 @@ class ModelAnalyzer:
 
     def compute(self):
         return {
-            level: self.analyze_classes(level)
-            for level in self.levels
+            "classes": {
+                level: self.analyze_classes(level)
+                for level in self.levels
+            },
+            "confusion": {
+                level: self.analyze_confusion(level)
+                for level in self.levels
+            }
         }
