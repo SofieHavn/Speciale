@@ -5,6 +5,13 @@ from tqdm import tqdm
 # filter ood and not fully labelled
 def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
     levels = ("order", "family", "genus", "species")
+    normalized_mappings = {
+        level: {
+            label.strip() if isinstance(label, str) else label
+            for label in mappings[level]
+        }
+        for level in levels
+    }
 
     if isinstance(base_dataset, pd.DataFrame):
         missing = set(levels) - set(base_dataset.columns)
@@ -16,7 +23,8 @@ def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
 
         valid = pd.Series(True, index=base_dataset.index)
         for level in levels:
-            valid &= base_dataset[level].isin(mappings[level])
+            labels = base_dataset[level].astype("string").str.strip()
+            valid &= labels.isin(normalized_mappings[level])
         valid_indices = [
             index for index, is_valid in enumerate(valid.to_numpy()) if is_valid
         ]
@@ -34,7 +42,8 @@ def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
         _, hierarchy, _, _ = base_dataset[i]
         
         if any(
-            getattr(hierarchy, level) not in mappings[level]
+            getattr(hierarchy, level).strip()
+            not in normalized_mappings[level]
             for level in levels
         ):
             continue

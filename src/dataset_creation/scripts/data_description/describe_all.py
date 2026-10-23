@@ -22,8 +22,9 @@ mappings = {}
 for level in ("order", "family", "genus", "species"):
 	labels = sorted(gbif_hierarchy[level].dropna().unique())
 	mappings[level] = {label: index for index, label in enumerate(labels)}
-	mappings[level]["<UNK>"] = len(labels)
+	#mappings[level]["<UNK>"] = len(labels)
 
+print("\n=== Bjerge: in-distribution complete paths ===")
 valid_indices = filter_ood_samples(
 	enriched_manifest,
 	mappings,
@@ -33,4 +34,21 @@ filtered_manifest = enriched_manifest.iloc[valid_indices].reset_index(drop=True)
 
 filtered_dataset = PreparedDataset(filtered_manifest, hierarchy)
 DatasetDescriber(filtered_dataset).describe()
+
+gbif_manifest = pd.read_csv(gbif_data_dir / "prepared_data.csv")
+gbif_hierarchy_df = gbif_hierarchy.set_index("gbifID")
+gbif_dataset = PreparedDataset(gbif_manifest, gbif_hierarchy_df)
+gbif_describer = DatasetDescriber(gbif_dataset)
+gbif_enriched_manifest = gbif_describer.enriched_manifest()
+gbif_valid_indices = filter_ood_samples(
+	gbif_enriched_manifest,
+	mappings,
+	dataset_name="GBIF",
+)
+gbif_filtered_manifest = gbif_enriched_manifest.iloc[gbif_valid_indices].reset_index(drop=True)
+
+print("\n=== GBIF: complete mapped paths ===")
+DatasetDescriber(
+	PreparedDataset(gbif_filtered_manifest, gbif_hierarchy_df)
+).describe()
 
