@@ -136,7 +136,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                 for idx, label in enumerate(labels)
             }
             
-            level_mapping['<UNK>'] = len(labels)
+            ###level_mapping['<UNK>'] = len(labels)
             mappings[level] = level_mapping
 
         return mappings
@@ -257,7 +257,7 @@ class BjergePreparationStrategy(PreparationStrategy):
                 for idx, label in enumerate(labels)
             }
             
-            level_mapping['<UNK>'] = len(labels)
+            ###level_mapping['<UNK>'] = len(labels)
             mappings[level] = level_mapping
 
         return mappings
@@ -364,7 +364,7 @@ class IP102PreparationStrategy(PreparationStrategy):
                 for idx, label in enumerate(labels)
             }
 
-            level_mapping['<UNK>'] = len(labels)
+            ####level_mapping['<UNK>'] = len(labels)
             mappings[level] = level_mapping
 
         return mappings
@@ -575,7 +575,7 @@ class GBIFPreparationStrategy(PreparationStrategy):
                 for idx, label in enumerate(labels)
             }
             
-            level_mapping['<UNK>'] = len(labels)
+            ###level_mapping['<UNK>'] = len(labels)
             mappings[level] = level_mapping
 
         return mappings

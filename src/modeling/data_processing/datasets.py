@@ -3,17 +3,10 @@ from torch.utils.data import Dataset
 from modeling.data_processing.preparation import PreparationStrategy
 from abc import ABC
 from PIL.Image import Image as PILImage
-import pandas as pd
 
 from modeling.entities.bbox import Bbox
 from modeling.entities.hierarchy import Hierarchy
-
-class PreparedDataset:
-    """Container for an already-prepared image manifest and its taxonomy."""
-
-    def __init__(self, df: pd.DataFrame, hierarchy_df: pd.DataFrame):
-        self.df = df
-        self.hierarchy_df = hierarchy_df
+from modeling.data_processing.prepared_dataset import PreparedDataset
 
 
 class AbstractDataset(Dataset, ABC):

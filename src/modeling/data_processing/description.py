@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
@@ -208,6 +210,10 @@ class DatasetDescriber:
                 )
 
         return df
+
+    def enriched_manifest(self) -> pd.DataFrame:
+        """Return the manifest enriched with its resolved taxonomy labels."""
+        return self._get_enriched_df()
 
     def dataset_summary(self) -> dict:
         """Summarize image counts, label IDs, and file integrity."""
