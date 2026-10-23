@@ -40,7 +40,8 @@ HIERARCHY_PATH_IP102 = PROJECT_ROOT / "data" / "IP102_hierarchy_all_matches.csv"
 #PREPARED_DATA_NAME_IP102 = "IP102_prepared_" + split + ".csv"
 
 # Linnea ekstern drev
-EXTERNAL_DIR = "/Volumes/Ekstern/Speciale/data/"
+#EXTERNAL_DIR = "/Volumes/Ekstern/Speciale/data/"
+EXTERNAL_DIR = "/home/wzp568/"
 EXTERNAL_GBIF = "/Users/linneaandersen/Dev/speciale/Speciale/data/gbif"
 PREPARED_DATA_NAME_BJERGE = EXTERNAL_DIR + "bjerge/prepared_data_bjerge_ni_test.csv"
 PREPARED_DATA_NAME_IP102 = EXTERNAL_DIR + "ip102/" + "IP102_prepared_" + split + ".csv"
