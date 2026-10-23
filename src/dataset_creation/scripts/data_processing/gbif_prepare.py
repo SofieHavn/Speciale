@@ -128,12 +128,7 @@ def main():
         f"\nPreparation completed: {prepared_data_path}"
     )
 
-    full_df = pd.read_csv(prepared_data_path)
-
-    full_describer = DatasetDescriber(
-        df=full_df,
-        hierarchy_df=strategy.hierarchy_df,
-    )
+    full_describer = DatasetDescriber(dataset)
 
     print("FULL DATASET")
     full_describer.describe()

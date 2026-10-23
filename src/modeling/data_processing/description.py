@@ -7,12 +7,14 @@ import pandas as pd
 
 @dataclass
 class DatasetDescriber:
-    """Describe image datasets using their manifest and taxonomy table."""
+    """Describe a prepared dataset using its manifest and taxonomy table."""
 
-    df: pd.DataFrame
-    hierarchy_df: pd.DataFrame
+    dataset: object
+    hierarchy_df: pd.DataFrame | None = None
     splits: dict[str, pd.DataFrame] = field(default_factory=dict)
     group_id_col: str | None = None
+    manifest_df: pd.DataFrame | None = None
+    df: pd.DataFrame = field(init=False)
 
     TAXONOMIC_LEVELS = (
         "kingdom",
@@ -31,11 +33,43 @@ class DatasetDescriber:
         "species",
     )
 
-    JOIN_KEYS = ("gbifID", "label_id", "hierarchy_id", "scientific_label_id")
+    JOIN_KEYS = (
+        ("gbifID", "gbifID"),
+        ("label_id", "label_id"),
+        ("hierarchy_id", "hierarchy_id"),
+        ("hierarchy_id", "scientific_label_id"),
+        ("scientific_label_id", "scientific_label_id"),
+    )
 
     def __post_init__(self):
+        source = getattr(self.dataset, "strategy", self.dataset)
+
+        if isinstance(self.dataset, pd.DataFrame):
+            if self.hierarchy_df is None:
+                raise ValueError(
+                    "hierarchy_df is required when describing a DataFrame directly"
+                )
+            dataset_df = self.dataset
+        else:
+            dataset_df = getattr(source, "df", None)
+            if dataset_df is None:
+                raise TypeError(
+                    "dataset must expose a prepared manifest as dataset.strategy.df"
+                )
+            if self.hierarchy_df is None:
+                self.hierarchy_df = getattr(source, "hierarchy_df", None)
+            if self.hierarchy_df is None:
+                raise TypeError(
+                    "dataset strategy must expose its hierarchy_df"
+                )
+
+        self.df = self.manifest_df if self.manifest_df is not None else dataset_df
+
         if "image_path" not in self.df:
             raise ValueError("Dataset manifest is missing required column: image_path")
+
+        if self.hierarchy_df is None:
+            raise ValueError("A hierarchy table is required to describe this dataset")
 
         missing_taxonomy = set(self.TAXONOMIC_LEVELS) - set(self.hierarchy_df.columns)
         if missing_taxonomy:
@@ -53,22 +87,80 @@ class DatasetDescriber:
                     f"Split '{split_name}' is missing required column: image_path"
                 )
 
-    def _resolve_join(self, df: pd.DataFrame):
-        for key in self.JOIN_KEYS:
-            if key in df and (key in self.hierarchy_df or self.hierarchy_df.index.name == key):
-                if key in self.hierarchy_df:
-                    lookup = self.hierarchy_df.set_index(key)
-                else:
-                    lookup = self.hierarchy_df
-                return key, lookup
+    @property
+    def _hierarchy(self) -> pd.DataFrame:
+        if self.hierarchy_df is None:
+            raise ValueError("A hierarchy table is required to describe this dataset")
+        return self.hierarchy_df
 
-        if "species_name" in df and "species" in self.hierarchy_df:
-            return "species_name", self.hierarchy_df.set_index("species")
+    def _resolve_join(self, df: pd.DataFrame):
+        for manifest_key, taxonomy_key in self.JOIN_KEYS:
+            if manifest_key in df and (
+                taxonomy_key in self._hierarchy
+                or self._hierarchy.index.name == taxonomy_key
+            ):
+                if taxonomy_key in self._hierarchy:
+                    lookup = self._hierarchy.set_index(taxonomy_key)
+                else:
+                    lookup = self._hierarchy
+                return manifest_key, taxonomy_key, lookup
+
+        if "species_name" in df and "species" in self._hierarchy:
+            return "species_name", "species", self._hierarchy.set_index("species")
 
         raise ValueError(
             "Cannot match manifest rows to taxonomy. Expected a shared key "
-            f"({', '.join(self.JOIN_KEYS)}) or a species_name column."
+            "(gbifID, label_id, hierarchy_id, scientific_label_id) "
+            "or a species_name column."
         )
+
+    def _enrich_bjerge_df(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Resolve Bjerge folder labels at their actual taxonomic rank."""
+        taxonomy_by_folder = {}
+        for folder in df["species_name"].dropna().unique():
+            folder = str(folder)
+            exact_species = self._hierarchy[
+                self._hierarchy["species"].astype(str) == folder
+            ]
+            if not exact_species.empty:
+                target_level = "species"
+                target_name = folder
+                matches = exact_species
+            else:
+                parts = folder.split(" ")
+                if len(parts) >= 4:
+                    target_level = "species"
+                    target_name = " ".join(parts[2:])
+                elif len(parts) == 3:
+                    target_level = "genus"
+                    target_name = parts[2]
+                elif len(parts) == 2:
+                    target_level = "family"
+                    target_name = parts[1]
+                else:
+                    target_level = "order"
+                    target_name = parts[0]
+
+                matches = self._hierarchy[
+                    self._hierarchy[target_level].astype(str) == target_name
+                ]
+
+            if matches.empty:
+                taxonomy_by_folder[folder] = {}
+                continue
+
+            row = matches.iloc[0]
+            taxonomy_by_folder[folder] = {
+                level: row[level] for level in self.TAXONOMIC_LEVELS
+            }
+            if target_level != "species":
+                taxonomy_by_folder[folder]["species"] = pd.NA
+
+        for level in self.TAXONOMIC_LEVELS:
+            df[level] = df["species_name"].map(
+                lambda folder: taxonomy_by_folder.get(folder, {}).get(level, pd.NA)
+            )
+        return df
 
     def _get_enriched_df(self, source_df: pd.DataFrame | None = None) -> pd.DataFrame:
         """Return manifest rows enriched with taxonomy via the dataset's key."""
@@ -77,28 +169,32 @@ class DatasetDescriber:
         if set(self.TAXONOMIC_LEVELS).issubset(df.columns):
             return df
 
-        join_key, lookup = self._resolve_join(df)
-        taxonomy = lookup.loc[:, self.TAXONOMIC_LEVELS].copy()
-        taxonomy = taxonomy.reset_index()
-        taxonomy_key = taxonomy.columns[0]
+        if "species_name" in df:
+            return self._enrich_bjerge_df(df)
 
-        # Duplicate IDs are safe only if they resolve to the same taxonomy.
-        taxonomy = taxonomy.drop_duplicates(subset=[taxonomy_key, *self.TAXONOMIC_LEVELS])
-        ambiguous = taxonomy[taxonomy.duplicated(taxonomy_key, keep=False)]
-        if not ambiguous.empty:
-            raise ValueError(
-                f"Hierarchy key '{join_key}' maps to conflicting taxonomy rows"
-            )
+        join_key, taxonomy_key, lookup = self._resolve_join(df)
+        taxonomy = lookup.reset_index()
+        if taxonomy_key not in taxonomy:
+            taxonomy_key = taxonomy.columns[0]
+        required_columns = list(dict.fromkeys([taxonomy_key, *self.TAXONOMIC_LEVELS]))
+        taxonomy = taxonomy.loc[:, required_columns].copy()
 
-        taxonomy = taxonomy.drop_duplicates(taxonomy_key).set_index(taxonomy_key)
+        # Preparation strategies resolve duplicate identifiers by taking the first row.
+        taxonomy = taxonomy.drop_duplicates(taxonomy_key).set_index(
+            taxonomy_key,
+            drop=False,
+        )
         source_keys = df[join_key]
 
         # CSV manifests may encode numeric IDs as strings while hierarchy tables
         # load them as integers. Normalize both sides when they are numeric.
         numeric_source = pd.to_numeric(source_keys, errors="coerce")
-        numeric_lookup = pd.to_numeric(pd.Index(taxonomy.index), errors="coerce")
-        if numeric_source.notna().all() and pd.notna(numeric_lookup).all():
-            taxonomy.index = numeric_lookup
+        numeric_lookup = pd.to_numeric(
+            pd.Series(taxonomy.index.to_list()),
+            errors="coerce",
+        )
+        if numeric_source.notna().all() and pd.notna(numeric_lookup     ).all():
+            taxonomy.index = numeric_lookup.to_numpy()
             source_keys = numeric_source
 
         for level in self.TAXONOMIC_LEVELS:
@@ -106,6 +202,10 @@ class DatasetDescriber:
                 df[level] = source_keys.map(taxonomy[level])
             else:
                 df[level] = df[level].where(df[level].notna(), source_keys.map(taxonomy[level]))
+            if pd.api.types.is_object_dtype(df[level].dtype):
+                df[level] = df[level].replace(
+                    {"": pd.NA, "nan": pd.NA, "NaN": pd.NA, "None": pd.NA}
+                )
 
         return df
 
@@ -115,7 +215,7 @@ class DatasetDescriber:
         paths = df["image_path"]
         existing_files = paths.map(lambda path: Path(str(path)).is_file())
 
-        summary = {
+        summary: dict[str, int | float] = {
             "total_images": len(df),
             "unique_image_paths": paths.nunique(),
             "duplicate_image_path_rows": int(paths.duplicated().sum()),
@@ -131,7 +231,7 @@ class DatasetDescriber:
                 f"missing_{self.group_id_col}_rows": int((~valid_ids).sum()),
                 f"unique_{self.group_id_col}": int(group_ids[valid_ids].nunique()),
                 "images_per_group": (
-                    len(df) / group_ids[valid_ids].nunique()
+                    int(valid_ids.sum()) / group_ids[valid_ids].nunique()
                     if group_ids[valid_ids].nunique() else 0.0
                 ),
             })
@@ -216,7 +316,10 @@ class DatasetDescriber:
                         "split": split_name,
                         "num_images": int(counts.get(class_name, 0)),
                     })
-        return pd.DataFrame(rows)
+        return pd.DataFrame(
+            rows,
+            columns=["level", "class_name", "split", "num_images"],
+        )
 
     def split_class_coverage(self) -> pd.DataFrame:
         """Report how many classes from the union are absent in each split."""

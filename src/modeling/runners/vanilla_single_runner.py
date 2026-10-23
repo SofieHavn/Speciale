@@ -83,7 +83,7 @@ else:
     DATA_DIR = Path(
         "/home/wzp568/insects"
     )
-    EXTERNAL_DIR = DATA_DIR
+    EXTERNAL_DIR = Path("/home/wzp568/")
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
@@ -92,10 +92,10 @@ val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"
-bjerge_path_images = EXTERNAL_DIR / "bjerge/hierarchicalTest/testNI/"
-bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/hierarchicalTest/bjerge2023_hierarchy_label.csv"
-ip102_path_images = EXTERNAL_DIR / "ip102/IP102/classification/test"
-ip102_path_hierarchy = EXTERNAL_DIR / "ip102/IP102/IP102_hierarchy_all_matches.csv"
+bjerge_path_images = EXTERNAL_DIR / "bjerge/testNI/"
+bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/bjerge2023_hierarchy_label.csv"
+ip102_path_images = EXTERNAL_DIR / "ip102/test"
+ip102_path_hierarchy = EXTERNAL_DIR / "ip102/IP102_hierarchy_all_matches.csv"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
