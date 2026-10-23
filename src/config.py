@@ -6,7 +6,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 #EXTERNAL_GBIF = "Speciale/data/gbif/"
 #EXTERNAL_GBIF = "/Users/sofiehavn/Desktop/Speciale/data/gbif/"
 
-
+HENDRIX_USERS = {
+    "plants": "gdx888",
+    "insects": "wzp568",
+}
 
 
 

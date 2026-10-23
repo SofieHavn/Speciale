@@ -62,4 +62,4 @@ class HierarchicalTrainingDataset(Dataset):
             "species": self.mappings["species"].get(hierarchy.species, -1),
         }
 
-        return image, targets
+        return image, targets, image_path
