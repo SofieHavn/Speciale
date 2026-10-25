@@ -22,12 +22,12 @@ import torchvision.models as models
 from torch.utils.data import DataLoader
 print("TORCHVISION IMPORTED", flush=True)
 import argparse
-import matplotlib.pyplot as plt
 
 from config import EXTERNAL_GBIF, HENDRIX_USERS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
+from modeling.plotting.plotting import ModelPlotter
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 from modeling.utils import filter_ood_samples
 
@@ -54,6 +54,12 @@ parser.add_argument(
     "--epochs",
     type=int,
     default=100,
+)
+parser.add_argument(
+    "--num_workers",
+    type=int,
+    default=4,
+    help="Number of worker processes used by each data loader.",
 )
 
 parser.add_argument(
@@ -102,6 +108,7 @@ val_data_path = DATA_DIR / "val_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"  
 output_dir = DATA_DIR / "analysis_results"
 output_dir.mkdir(parents=True, exist_ok=True)
+plotter = ModelPlotter(output_dir)
 
 
 if args.domain == "insects":
@@ -223,7 +230,7 @@ trainloader = DataLoader(
     h_train_dataset,
     batch_size=BATCH_SIZE,
     shuffle=True,
-    num_workers=0,
+    num_workers=args.num_workers,
     drop_last=True
 )
 
@@ -231,7 +238,7 @@ valloader = DataLoader(
     h_val_dataset,
     batch_size=BATCH_SIZE,
     shuffle=False,
-    num_workers=0,
+    num_workers=args.num_workers,
     drop_last=False
 )
 
@@ -246,7 +253,7 @@ testloader_bjerge = DataLoader(
     h_test_dataset_bjerge,
     batch_size=BATCH_SIZE,
     shuffle=False,
-    num_workers=0,
+    num_workers=args.num_workers,
     drop_last=False
 )
 
@@ -260,7 +267,7 @@ testloader_ip102 = DataLoader(
     h_test_dataset_ip102,
     batch_size=BATCH_SIZE,
     shuffle=False,
-    num_workers=0,
+    num_workers=args.num_workers,
     drop_last=False
 )
 
@@ -431,6 +438,7 @@ if args.analyze:
         index=id_to_name,
         columns=id_to_name
     )
+    plotter.plot_confusion_matrix(cm_top20)
 
     cm_top20.to_csv(
         output_dir / "species_confusion_top20.csv"
@@ -444,9 +452,20 @@ if args.analyze:
 
     mistakes["true_species"] = mistakes["true_class_id"].map(id_to_name)
     mistakes["predicted_species"] = mistakes["predicted_class_id"].map(id_to_name)
+    correct_examples = results["analysis"]["correct_examples"].copy()
+    correct_examples["true_species"] = correct_examples["true_class_id"].map(id_to_name)
+    plotter.plot_species_misclassification_examples(
+        mistakes,
+        correct_examples,
+        id_to_name,
+    )
 
     mistakes.to_csv(
         output_dir / "species_misclassifications.csv",
+        index=False
+    )
+    correct_examples.to_csv(
+        output_dir / "species_correct_examples.csv",
         index=False
     )
     
@@ -481,41 +500,19 @@ if training_history:
         }
         for entry in training_history
     ]
-    loss_history_rows = [
-        {
-            "epoch": to_number(entry["epoch"]) + 1,
-            "train_loss": to_number(entry["train"]["loss"]),
-            "val_loss": to_number(entry["val"]["loss"]),
-        }
-        for entry in training_history
-    ]
 else:
     val_metrics = val_history.get("val", val_history)
     val_history_rows = [{
         "epoch": evaluate_at,
         **{name: to_number(value) for name, value in val_metrics.items()},
     }]
-    loss_history_rows = []
 
 pd.DataFrame(val_history_rows).to_csv(
     output_dir / "val_history.csv",
     index=False
 )
 
-if loss_history_rows:
-    loss_history_df = pd.DataFrame(loss_history_rows)
-    loss_history_df.to_csv(output_dir / "loss_history.csv", index=False)
-
-    fig, ax = plt.subplots()
-    ax.plot(loss_history_df["epoch"], loss_history_df["train_loss"], label="Train")
-    ax.plot(loss_history_df["epoch"], loss_history_df["val_loss"], label="Validation")
-    ax.set(xlabel="Epoch", ylabel="Loss", title="Training and validation loss")
-    ax.legend()
-    ax.grid(True, alpha=0.3)
-    fig.tight_layout()
-    fig.savefig(output_dir / "loss_curve.png", dpi=200)
-    plt.close(fig)
-else:
+if not plotter.plot_training_history(training_history):
     print("No epoch training history found in the checkpoint; skipping loss plot.")
 
 if args.domain == "insects":

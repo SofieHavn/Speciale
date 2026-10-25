@@ -1,0 +1,145 @@
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
+import torch
+from PIL import Image
+
+
+class ModelPlotter:
+    def __init__(self, output_dir):
+        self.output_dir = Path(output_dir)
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def _to_number(value):
+        if isinstance(value, torch.Tensor):
+            return value.detach().cpu().item()
+        if hasattr(value, "item"):
+            return value.item()
+        return value
+
+    def plot_training_history(self, history, filename="loss_curve.png"):
+        if not history:
+            return None
+
+        rows = [
+            {
+                "epoch": self._to_number(entry["epoch"]) + 1,
+                "train_loss": self._to_number(entry["train"]["loss"]),
+                "val_loss": self._to_number(entry["val"]["loss"]),
+            }
+            for entry in history
+        ]
+        history_df = pd.DataFrame(rows)
+        history_df.to_csv(self.output_dir / "loss_history.csv", index=False)
+        return self.plot_loss_history(history_df, filename)
+
+    def plot_loss_history(self, history_df, filename="loss_curve.png"):
+        required_columns = {"epoch", "train_loss", "val_loss"}
+        missing_columns = required_columns - set(history_df.columns)
+        if missing_columns:
+            raise ValueError(f"Loss history is missing columns: {sorted(missing_columns)}")
+        if history_df.empty:
+            return None
+
+        fig, ax = plt.subplots()
+        ax.plot(history_df["epoch"], history_df["train_loss"], label="Train")
+        ax.plot(history_df["epoch"], history_df["val_loss"], label="Validation")
+        ax.set(xlabel="Epoch", ylabel="Loss", title="Training and validation loss")
+        ax.legend()
+        ax.grid(True, alpha=0.3)
+        fig.tight_layout()
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200)
+        plt.close(fig)
+        return output_path
+
+    def plot_confusion_matrix(
+        self,
+        confusion,
+        filename="species_confusion_matrix.png",
+        title="Species confusion matrix",
+    ):
+        if confusion.empty:
+            return None
+
+        figure_size = max(8, min(18, len(confusion) * 0.65))
+        fig, ax = plt.subplots(figsize=(figure_size, figure_size))
+        image = ax.imshow(confusion.to_numpy(), interpolation="nearest", cmap="Blues")
+        fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
+
+        labels = [str(label) for label in confusion.columns]
+        ax.set(
+            xticks=range(len(labels)),
+            yticks=range(len(labels)),
+            xticklabels=labels,
+            yticklabels=[str(label) for label in confusion.index],
+            xlabel="Predicted class",
+            ylabel="True class",
+            title=title,
+        )
+        plt.setp(ax.get_xticklabels(), rotation=90, ha="center")
+        fig.tight_layout()
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
+    def plot_species_misclassification_examples(
+        self,
+        misclassifications,
+        correct_examples,
+        id_to_name,
+        filename="species_misclassification_examples.png",
+        max_examples=5,
+    ):
+        if misclassifications.empty or correct_examples.empty:
+            return None
+
+        correct_by_class = (
+            correct_examples.drop_duplicates("true_class_id")
+            .set_index("true_class_id")["image_path"]
+            .to_dict()
+        )
+        paired_mistakes = misclassifications[
+            misclassifications["true_class_id"].isin(correct_by_class)
+        ].head(max_examples)
+        if paired_mistakes.empty:
+            return None
+
+        fig, axes = plt.subplots(max_examples, 2, figsize=(12, 4 * max_examples))
+        axes = axes.reshape(max_examples, 2)
+
+        for row_index, (_, mistake) in enumerate(paired_mistakes.iterrows()):
+            true_class_id = int(mistake["true_class_id"])
+            predicted_class_id = int(mistake["predicted_class_id"])
+            true_name = id_to_name.get(true_class_id, str(true_class_id))
+            predicted_name = id_to_name.get(predicted_class_id, str(predicted_class_id))
+            image_pairs = [
+                (mistake["image_path"], f"Misclassified as {predicted_name}"),
+                (correct_by_class[true_class_id], f"Correct example: {true_name}"),
+            ]
+
+            for column_index, (image_path, title) in enumerate(image_pairs):
+                axis = axes[row_index, column_index]
+                try:
+                    with Image.open(image_path) as image:
+                        axis.imshow(image.convert("RGB"))
+                    axis.set_title(title)
+                except (OSError, TypeError, ValueError) as error:
+                    axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
+                axis.axis("off")
+
+        for row_index in range(len(paired_mistakes), max_examples):
+            axes[row_index, 0].axis("off")
+            axes[row_index, 1].axis("off")
+
+        fig.suptitle("Species misclassifications and true-class examples")
+        fig.tight_layout()
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=180, bbox_inches="tight")
+        plt.close(fig)
+        return output_path

@@ -15,6 +15,7 @@ source /home/wzp568/.venv/bin/activate
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
     --domain insects\
+    --num_workers 4 \
     --evaluate_only \
     --analyze \
     --evaluate_at_epoch 25\ 
