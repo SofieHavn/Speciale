@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-    echo "Usage: $0 <hendrix-ssh-host>" >&2
-    echo "Example: $0 wzp568@hendrixgate03fl" >&2
+if [[ $# -gt 1 ]]; then
+    echo "Usage: $0 [hendrix-ssh-host]" >&2
     exit 2
 fi
 
-remote_host="$1"
+remote_host="${1:-wzp568@hendrixgate03fl}"
 remote_dir="/home/wzp568/insects/analysis_results"
-local_dir="$(cd "$(dirname "$0")/.." && pwd)/plots/insects"
+repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
+local_dir="$repo_root/plots/insects"
 
 mkdir -p "$local_dir"
 

@@ -129,7 +129,7 @@ class ModelPlotter:
             .to_dict()
         )
         paired_mistakes = misclassifications[
-            misclassifications["true_class_id"].isin(correct_by_class)
+            misclassifications["predicted_class_id"].isin(correct_by_class)
         ].head(max_examples)
         if paired_mistakes.empty:
             return None
@@ -143,8 +143,14 @@ class ModelPlotter:
             true_name = id_to_name.get(true_class_id, str(true_class_id))
             predicted_name = id_to_name.get(predicted_class_id, str(predicted_class_id))
             image_pairs = [
-                (mistake["image_path"], f"Misclassified as {predicted_name}"),
-                (correct_by_class[true_class_id], f"Correct example: {true_name}"),
+                (
+                    mistake["image_path"],
+                    f"Misclassified: {true_name} predicted as {predicted_name}",
+                ),
+                (
+                    correct_by_class[predicted_class_id],
+                    f"Correct example: {predicted_name}",
+                ),
             ]
 
             for column_index, (image_path, title) in enumerate(image_pairs):
@@ -161,7 +167,7 @@ class ModelPlotter:
             axes[row_index, 0].axis("off")
             axes[row_index, 1].axis("off")
 
-        fig.suptitle("Species misclassifications and true-class examples")
+        fig.suptitle("Species misclassifications and predicted-class examples")
         fig.tight_layout()
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
