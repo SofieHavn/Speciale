@@ -98,7 +98,10 @@ train_image_dir_path = DATA_DIR / "split_images" / "train"
 val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
-tree_file_path = DATA_DIR / "prediction_tree.json"
+tree_file_path = DATA_DIR / "prediction_tree.json"  
+output_dir = DATA_DIR / "analysis_results"
+output_dir.mkdir(parents=True, exist_ok=True)
+
 
 if args.domain == "insects":
   bjerge_path_images = EXTERNAL_DIR / "bjerge/testNI"
@@ -363,9 +366,6 @@ if args.analyze:
     results = trainer.analyze(valloader)
     val_history = results["metrics"]
 
-    output_dir = DATA_DIR / "analysis_results"
-    output_dir.mkdir(parents=True, exist_ok=True)
-
     for level, df in results["analysis"]["classes"].items():
 
         #TODO er ikke helt sikker på det her er rigtigt
@@ -443,3 +443,29 @@ if args.domain == "insects":
 
   print("Evaluating on IP102 test set")
   test_history_ip102 = trainer.evaluate(testloader_ip102, evaluate_at)
+
+
+if trainer.history:
+    val_history_rows = [
+        {"epoch": entry["epoch"], **entry["val"]}
+        for entry in trainer.history
+    ]
+else:
+    val_history_rows = [pd.json_normalize(val_history).iloc[0].to_dict()]
+
+pd.DataFrame(val_history_rows).to_csv(
+    output_dir / "val_history.csv",
+    index=False
+)
+
+if args.domain == "insects":
+    pd.json_normalize(test_history_bjerge).to_csv(
+        output_dir / "test_history_bjerge.csv",
+        index=False
+    )
+    pd.json_normalize(test_history_ip102).to_csv(
+        output_dir / "test_history_ip102.csv",
+        index=False
+    )
+
+print(f"Evaluation histories saved to: {output_dir}")
