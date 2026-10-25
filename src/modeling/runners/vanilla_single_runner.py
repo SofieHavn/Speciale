@@ -429,7 +429,7 @@ if args.analyze:
 
     cm = results["analysis"]["confusion"]["species"]
 
-    cm_top20 = cm.loc[hardest_species]
+    cm_top20 = cm.loc[hardest_species, hardest_species]
     id_to_name = {
         idx: name for name, idx in mappings["species"].items()
     }

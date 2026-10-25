@@ -70,16 +70,15 @@ class ModelPlotter:
         image = ax.imshow(confusion.to_numpy(), interpolation="nearest", cmap="Blues")
         fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
 
-        labels = [str(label) for label in confusion.columns]
+        x_labels = [str(label) for label in confusion.columns]
+        y_labels = [str(label) for label in confusion.index]
         ax.set(
-            xticks=range(len(labels)),
-            yticks=range(len(labels)),
-            xticklabels=labels,
-            yticklabels=[str(label) for label in confusion.index],
             xlabel="Predicted class",
             ylabel="True class",
             title=title,
         )
+        ax.set_xticks(range(len(x_labels)), labels=x_labels)
+        ax.set_yticks(range(len(y_labels)), labels=y_labels)
         plt.setp(ax.get_xticklabels(), rotation=90, ha="center")
         fig.tight_layout()
 
