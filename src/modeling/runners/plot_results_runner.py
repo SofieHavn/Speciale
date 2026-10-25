@@ -10,32 +10,36 @@ from modeling.plotting.plotting import ModelPlotter
 from modeling.plotting.tables import generate_latex_tables
 
 
-def build_hardest_species_confusion(hardest_species, mistakes):
-    class_ids = [int(class_id) for class_id in hardest_species["class_id"]]
-    class_names = hardest_species["class_name"].tolist()
-    rows = []
+def build_single_species_confusion(hardest_species, mistakes, species_name):
+    selected = hardest_species.loc[hardest_species["class_name"] == species_name]
+    if selected.empty:
+        raise ValueError(f"Species is not present in hardest-class data: {species_name}")
 
-    for class_id, class_name, support in zip(
-        class_ids,
-        class_names,
-        hardest_species["support"],
-    ):
-        class_mistakes = mistakes[mistakes["true_class_id"] == class_id]
-        row = {}
-        for predicted_id, predicted_name in zip(class_ids, class_names):
-            if predicted_id == class_id:
-                row[predicted_name] = int(support) - len(class_mistakes)
-            else:
-                row[predicted_name] = int(
-                    (class_mistakes["predicted_class_id"] == predicted_id).sum()
-                )
+    class_id = int(selected.iloc[0]["class_id"])
+    support = int(selected.iloc[0]["support"])
+    class_mistakes = mistakes[mistakes["true_class_id"] == class_id]
+    incorrect_predictions = class_mistakes["predicted_class_id"].value_counts()
 
-        row["Other predicted species"] = int(
-            (~class_mistakes["predicted_class_id"].isin(class_ids)).sum()
+    if incorrect_predictions.empty:
+        predicted_label = "No incorrect predictions"
+        predicted_count = 0
+    else:
+        predicted_id = int(incorrect_predictions.index[0])
+        predicted_count = int(incorrect_predictions.iloc[0])
+        predicted_rows = mistakes.loc[
+            mistakes["predicted_class_id"] == predicted_id,
+            "predicted_species",
+        ].dropna()
+        predicted_label = (
+            predicted_rows.iloc[0] if not predicted_rows.empty else str(predicted_id)
         )
-        rows.append(row)
 
-    return pd.DataFrame(rows, index=class_names)
+    correct_count = support - len(class_mistakes)
+    return pd.DataFrame(
+        [[correct_count, predicted_count]],
+        index=[species_name],
+        columns=[f"Correct: {species_name}", f"Predicted as: {predicted_label}"],
+    )
 
 
 def main():
@@ -59,6 +63,11 @@ def main():
         choices=["plants", "insects"],
         default="insects",
         help="Select the matching configured plot palette.",
+    )
+    parser.add_argument(
+        "--confusion_species",
+        default="Xylocopa iris",
+        help="True species to focus on in the confusion plot.",
     )
     args = parser.parse_args()
 
@@ -85,12 +94,19 @@ def main():
     mistakes = pd.read_csv(results_dir / "species_misclassifications.csv")
     correct_examples = pd.read_csv(results_dir / "species_correct_examples.csv")
     hardest_species = pd.read_csv(results_dir / "species_hard_classes.csv")
-    confusion = build_hardest_species_confusion(hardest_species, mistakes)
-    confusion.to_csv(output_dir / "species_confusion_top20.csv")
+    confusion = build_single_species_confusion(
+        hardest_species,
+        mistakes,
+        args.confusion_species,
+    )
+    confusion.to_csv(output_dir / "species_confusion_single.csv")
 
     plots = [
         plotter.plot_loss_history(loss_history),
-        plotter.plot_confusion_matrix(confusion),
+        plotter.plot_single_species_confusion(
+            confusion,
+            args.confusion_species,
+        ),
     ]
 
     id_to_name = {}

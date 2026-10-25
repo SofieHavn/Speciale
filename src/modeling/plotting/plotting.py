@@ -19,7 +19,7 @@ class ModelPlotter:
         self.colors = COLOR_PALETTE[domain]
         self.confusion_cmap = LinearSegmentedColormap.from_list(
             f"{domain}_confusion",
-            [self.colors["light"], self.colors["mid"], self.colors["dark"]],
+            ["#FFFFFF", self.colors["dark"]],
         )
 
     @staticmethod
@@ -107,6 +107,51 @@ class ModelPlotter:
         plt.setp(ax.get_xticklabels(), rotation=90, ha="center")
         fig.tight_layout()
 
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
+    def plot_single_species_confusion(
+        self,
+        confusion,
+        true_species,
+        filename="species_confusion_xylocopa_iris.png",
+    ):
+        if confusion.empty or len(confusion) != 1:
+            return None
+
+        values = confusion.to_numpy()
+        fig, ax = plt.subplots(figsize=(9, 2.8))
+        image = ax.imshow(
+            values,
+            interpolation="nearest",
+            aspect="auto",
+            cmap=self.confusion_cmap,
+        )
+        fig.colorbar(image, ax=ax, fraction=0.035, pad=0.04)
+
+        column_labels = [str(label) for label in confusion.columns]
+        ax.set_xticks(range(len(column_labels)), labels=column_labels)
+        ax.set_yticks([0], labels=[true_species])
+        ax.set_xlabel("Prediction outcome")
+        ax.set_ylabel("True species")
+        ax.set_title(f"Predictions for {true_species}")
+        plt.setp(ax.get_xticklabels(), rotation=15, ha="right")
+
+        threshold = values.max() / 2 if values.size else 0
+        for column_index, value in enumerate(values[0]):
+            ax.text(
+                column_index,
+                0,
+                str(int(value)),
+                ha="center",
+                va="center",
+                color="white" if value > threshold else "black",
+                fontweight="bold",
+            )
+
+        fig.tight_layout()
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=200, bbox_inches="tight")
         plt.close(fig)

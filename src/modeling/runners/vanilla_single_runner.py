@@ -484,20 +484,17 @@ def to_number(value):
     return value
 
 
-if training_history:
-    val_history_rows = [
-        {
-            "epoch": to_number(entry["epoch"]) + 1,
-            **{name: to_number(value) for name, value in entry["val"].items()},
-        }
-        for entry in training_history
-    ]
+if "val" in val_history:
+    val_metrics = val_history["val"]
+    validation_epoch = to_number(val_history.get("epoch", evaluate_at - 1)) + 1
 else:
-    val_metrics = val_history.get("val", val_history)
-    val_history_rows = [{
-        "epoch": evaluate_at,
-        **{name: to_number(value) for name, value in val_metrics.items()},
-    }]
+    val_metrics = val_history
+    validation_epoch = evaluate_at
+
+val_history_rows = [{
+    "epoch": validation_epoch,
+    **{name: to_number(value) for name, value in val_metrics.items()},
+}]
 
 loss_history_rows = [
     {
