@@ -11,7 +11,6 @@ EVALUATION_FILES = (
 	("IP102 test", "test_history_ip102.csv"),
 )
 METRIC_COLUMNS = (
-	"loss",
 	"order_acc",
 	"family_acc",
 	"genus_acc",
@@ -39,10 +38,12 @@ def _write_latex_table(dataframe, output_path, caption, label, float_format):
 		}
 		return "".join(replacements.get(character, character) for character in text)
 
-	def format_cell(value):
+	def format_cell(value, column):
 		if pd.isna(value):
 			return "--"
 		if isinstance(value, (int, float)) and not isinstance(value, bool):
+			if column in {"Support", "Epoch"}:
+				return str(int(value))
 			return float_format(value)
 		return escape_latex(value)
 
@@ -61,7 +62,10 @@ def _write_latex_table(dataframe, output_path, caption, label, float_format):
 		f"\\textbf{{{escape_latex(column)}}}" for column in dataframe.columns
 	)
 	rows = [
-		" & ".join(format_cell(value) for value in row) + r" \\"
+		" & ".join(
+			format_cell(value, column)
+			for column, value in zip(dataframe.columns, row)
+		) + r" \\"
 		for row in dataframe.itertuples(index=False, name=None)
 	]
 	body = "\n".join(rows)
@@ -135,9 +139,11 @@ def create_evaluation_table(results_dir, output_dir):
 		if dataframe.empty:
 			continue
 		latest = dataframe.iloc[-1]
-		row = {"Dataset": dataset_name}
-		if "epoch" in dataframe.columns and dataset_name == "Validation":
-			row["Epoch"] = latest["epoch"]
+		if dataset_name == "Validation" and "epoch" in dataframe.columns:
+			dataset_label = f"Validation (epoch {int(latest['epoch'])})"
+		else:
+			dataset_label = dataset_name
+		row = {"Dataset": dataset_label}
 		for metric in METRIC_COLUMNS:
 			if metric in dataframe.columns:
 				row[metric] = latest[metric]

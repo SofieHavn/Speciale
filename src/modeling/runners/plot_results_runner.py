@@ -10,6 +10,34 @@ from modeling.plotting.plotting import ModelPlotter
 from modeling.plotting.tables import generate_latex_tables
 
 
+def build_hardest_species_confusion(hardest_species, mistakes):
+    class_ids = [int(class_id) for class_id in hardest_species["class_id"]]
+    class_names = hardest_species["class_name"].tolist()
+    rows = []
+
+    for class_id, class_name, support in zip(
+        class_ids,
+        class_names,
+        hardest_species["support"],
+    ):
+        class_mistakes = mistakes[mistakes["true_class_id"] == class_id]
+        row = {}
+        for predicted_id, predicted_name in zip(class_ids, class_names):
+            if predicted_id == class_id:
+                row[predicted_name] = int(support) - len(class_mistakes)
+            else:
+                row[predicted_name] = int(
+                    (class_mistakes["predicted_class_id"] == predicted_id).sum()
+                )
+
+        row["Other predicted species"] = int(
+            (~class_mistakes["predicted_class_id"].isin(class_ids)).sum()
+        )
+        rows.append(row)
+
+    return pd.DataFrame(rows, index=class_names)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Create model plots from saved analysis CSV files."
@@ -38,7 +66,6 @@ def main():
     output_dir = args.output_dir or results_dir
     required_files = [
         "loss_history.csv",
-        "species_confusion_top20.csv",
         "species_hard_classes.csv",
         "species_misclassifications.csv",
         "species_correct_examples.csv",
@@ -55,13 +82,11 @@ def main():
     plotter = ModelPlotter(output_dir, domain=args.domain)
 
     loss_history = pd.read_csv(results_dir / "loss_history.csv")
-    confusion = pd.read_csv(
-        results_dir / "species_confusion_top20.csv",
-        index_col=0,
-    )
     mistakes = pd.read_csv(results_dir / "species_misclassifications.csv")
     correct_examples = pd.read_csv(results_dir / "species_correct_examples.csv")
     hardest_species = pd.read_csv(results_dir / "species_hard_classes.csv")
+    confusion = build_hardest_species_confusion(hardest_species, mistakes)
+    confusion.to_csv(output_dir / "species_confusion_top20.csv")
 
     plots = [
         plotter.plot_loss_history(loss_history),
