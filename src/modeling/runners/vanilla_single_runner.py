@@ -22,6 +22,7 @@ import torchvision.models as models
 from torch.utils.data import DataLoader
 print("TORCHVISION IMPORTED", flush=True)
 import argparse
+import matplotlib.pyplot as plt
 
 from config import EXTERNAL_GBIF, HENDRIX_USERS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
@@ -312,8 +313,11 @@ trainer = VanillaSingleTrainer(
 
 
 
+training_history = []
+
 if not args.evaluate_only:
     history = trainer.fit(trainloader, valloader, args.resume_epoch)
+    training_history = history
 else:
     print("Skipping training")
 
@@ -339,6 +343,21 @@ else:
 
         model.load_state_dict(checkpoint["model_state_dict"])
 
+        history_checkpoints = list(checkpoint_dir.glob("checkpoint_epoch_*.pt"))
+        history_checkpoints.extend(checkpoint_dir.glob("best_checkpoint_epoch_*.pt"))
+        latest_history_checkpoint = max(
+            history_checkpoints,
+            key=lambda path: int(path.stem.split("_")[-1])
+        )
+        if latest_history_checkpoint == best_checkpoint:
+            history_checkpoint = checkpoint
+        else:
+            history_checkpoint = torch.load(
+                latest_history_checkpoint,
+                map_location=device,
+                weights_only=True
+            )
+        training_history = history_checkpoint.get("history", [])
         print(f"Loaded best checkpoint from epoch {evaluate_at}")
 
     else:
@@ -352,6 +371,7 @@ else:
             raise FileNotFoundError(
                 f"No checkpoint found for epoch {args.evaluate_at_epoch}"
     )
+        training_history = trainer.history
 
 # Determine the epoch number for printing
 if not args.evaluate_only:
@@ -445,27 +465,72 @@ if args.domain == "insects":
   test_history_ip102 = trainer.evaluate(testloader_ip102, evaluate_at)
 
 
-if trainer.history:
+def to_number(value):
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu().item()
+    if hasattr(value, "item"):
+        return value.item()
+    return value
+
+
+if training_history:
     val_history_rows = [
-        {"epoch": entry["epoch"], **entry["val"]}
-        for entry in trainer.history
+        {
+            "epoch": to_number(entry["epoch"]) + 1,
+            **{name: to_number(value) for name, value in entry["val"].items()},
+        }
+        for entry in training_history
+    ]
+    loss_history_rows = [
+        {
+            "epoch": to_number(entry["epoch"]) + 1,
+            "train_loss": to_number(entry["train"]["loss"]),
+            "val_loss": to_number(entry["val"]["loss"]),
+        }
+        for entry in training_history
     ]
 else:
-    val_history_rows = [pd.json_normalize(val_history).iloc[0].to_dict()]
+    val_metrics = val_history.get("val", val_history)
+    val_history_rows = [{
+        "epoch": evaluate_at,
+        **{name: to_number(value) for name, value in val_metrics.items()},
+    }]
+    loss_history_rows = []
 
 pd.DataFrame(val_history_rows).to_csv(
     output_dir / "val_history.csv",
     index=False
 )
 
+if loss_history_rows:
+    loss_history_df = pd.DataFrame(loss_history_rows)
+    loss_history_df.to_csv(output_dir / "loss_history.csv", index=False)
+
+    fig, ax = plt.subplots()
+    ax.plot(loss_history_df["epoch"], loss_history_df["train_loss"], label="Train")
+    ax.plot(loss_history_df["epoch"], loss_history_df["val_loss"], label="Validation")
+    ax.set(xlabel="Epoch", ylabel="Loss", title="Training and validation loss")
+    ax.legend()
+    ax.grid(True, alpha=0.3)
+    fig.tight_layout()
+    fig.savefig(output_dir / "loss_curve.png", dpi=200)
+    plt.close(fig)
+else:
+    print("No epoch training history found in the checkpoint; skipping loss plot.")
+
 if args.domain == "insects":
-    pd.json_normalize(test_history_bjerge).to_csv(
-        output_dir / "test_history_bjerge.csv",
-        index=False
-    )
-    pd.json_normalize(test_history_ip102).to_csv(
-        output_dir / "test_history_ip102.csv",
-        index=False
-    )
+    for history_row, file_name in [
+        (test_history_bjerge, "test_history_bjerge.csv"),
+        (test_history_ip102, "test_history_ip102.csv"),
+    ]:
+        test_metrics = history_row.get("val", history_row)
+        test_row = {
+            "epoch": to_number(history_row.get("epoch", evaluate_at - 1)) + 1,
+            **{name: to_number(value) for name, value in test_metrics.items()},
+        }
+        pd.DataFrame([test_row]).to_csv(
+            output_dir / file_name,
+            index=False
+        )
 
 print(f"Evaluation histories saved to: {output_dir}")
