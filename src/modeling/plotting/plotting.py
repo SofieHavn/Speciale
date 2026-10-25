@@ -175,11 +175,22 @@ class ModelPlotter:
         labels = prediction_counts["predicted_species"].astype(str).tolist()
         counts = prediction_counts["count"].astype(int).tolist()
         total = sum(counts)
-        color_positions = [
-            0.45 + 0.5 * index / max(1, len(counts) - 1)
-            for index in range(len(counts))
+        error_indices = [
+            index
+            for index, label in enumerate(labels)
+            if not label.startswith("Correct:") and label != "Other errors"
         ]
-        colors = [self.confusion_cmap(position) for position in color_positions]
+        colors: list[str | tuple[float, float, float, float]] = [
+            self.colors["light"]
+        ] * len(labels)
+        for rank, index in enumerate(error_indices):
+            color_position = 1.0 - 0.65 * rank / max(1, len(error_indices) - 1)
+            colors[index] = self.confusion_cmap(color_position)
+        if labels and labels[0].startswith("Correct:"):
+            colors[0] = "#FFFFFF"
+        for index, label in enumerate(labels):
+            if label == "Other errors":
+                colors[index] = self.colors["light"]
 
         fig, ax = plt.subplots(figsize=(10, 7))
         wedges, _ = ax.pie(

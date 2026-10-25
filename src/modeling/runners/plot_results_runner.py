@@ -99,23 +99,32 @@ def main():
     mistakes = pd.read_csv(results_dir / "species_misclassifications.csv")
     correct_examples = pd.read_csv(results_dir / "species_correct_examples.csv")
     hardest_species = pd.read_csv(results_dir / "species_hard_classes.csv")
-    prediction_counts = build_single_species_prediction_counts(
-        hardest_species,
-        mistakes,
-        args.confusion_species,
+    hardest_names = hardest_species["class_name"].tolist()
+    species_to_plot = [args.confusion_species]
+    species_to_plot.extend(
+        name for name in hardest_names if name != args.confusion_species
     )
-    prediction_counts.to_csv(
-        output_dir / "species_prediction_counts_xylocopa_iris.csv",
-        index=False,
-    )
+    species_to_plot = species_to_plot[:5]
 
-    plots = [
-        plotter.plot_loss_history(loss_history),
-        plotter.plot_species_prediction_donut(
-            prediction_counts,
-            args.confusion_species,
-        ),
-    ]
+    plots = [plotter.plot_loss_history(loss_history)]
+    for species_name in species_to_plot:
+        prediction_counts = build_single_species_prediction_counts(
+            hardest_species,
+            mistakes,
+            species_name,
+        )
+        file_slug = species_name.lower().replace(" ", "_")
+        prediction_counts.to_csv(
+            output_dir / f"species_prediction_counts_{file_slug}.csv",
+            index=False,
+        )
+        plots.append(
+            plotter.plot_species_prediction_donut(
+                prediction_counts,
+                species_name,
+                filename=f"species_prediction_distribution_{file_slug}.png",
+            )
+        )
 
     id_to_name = {}
     if {"true_class_id", "true_species"}.issubset(correct_examples.columns):
