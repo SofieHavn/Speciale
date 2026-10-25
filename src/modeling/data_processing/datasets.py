@@ -6,6 +6,8 @@ from PIL.Image import Image as PILImage
 
 from modeling.entities.bbox import Bbox
 from modeling.entities.hierarchy import Hierarchy
+from modeling.data_processing.prepared_dataset import PreparedDataset
+
 
 class AbstractDataset(Dataset, ABC):
     """
@@ -49,13 +51,15 @@ class HierarchicalTrainingDataset(Dataset):
         image, hierarchy, bbox, image_path = self.dataset[idx]
 
         if self.transform is not None:
+
             image = self.transform(image)
 
+        # fallback -1 if class is unknown
         targets = {
-            "order": self.mappings["order"][hierarchy.order],
-            "family": self.mappings["family"][hierarchy.family],
-            "genus": self.mappings["genus"][hierarchy.genus],
-            "species": self.mappings["species"][hierarchy.species],
+            "order": self.mappings["order"].get(hierarchy.order, -1),
+            "family": self.mappings["family"].get(hierarchy.family, -1),
+            "genus": self.mappings["genus"].get(hierarchy.genus, -1),
+            "species": self.mappings["species"].get(hierarchy.species, -1),
         }
 
         return image, targets, image_path

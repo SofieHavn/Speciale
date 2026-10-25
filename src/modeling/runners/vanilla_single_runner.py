@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 from torch.utils.data import DataLoader
 import pandas as pd
+from torch.utils.data import Subset
 
 
 from tqdm import tqdm
@@ -22,11 +23,12 @@ from torch.utils.data import DataLoader
 print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
-from config import EXTERNAL_GBIF, HENDRIX_USERS
+from config import EXTERNAL_GBIF, HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
+from modeling.utils import filter_ood_samples
 
 #os.environ["CUDA_VISIBLE_DEVICES"] = "5"
 # BATCH_SIZE = 64
@@ -51,6 +53,12 @@ parser.add_argument(
     "--epochs",
     type=int,
     default=100,
+)
+parser.add_argument(
+    "--num_workers",
+    type=int,
+    default=4,
+    help="Number of worker processes used by each data loader.",
 )
 
 parser.add_argument(
@@ -83,11 +91,12 @@ NUM_EPOCHS = args.epochs
 
 if args.environment == "local":
     DATA_DIR = Path(
-        "/Users/sofiehavn/Desktop/hendrix/plants"
+        LOCAL_USER_PATHS[args.domain]
     )
+    EXTERNAL_DIR = Path("/Volumes/Ekstern/Speciale/data/")
 else:
     DATA_DIR = Path("/home") / HENDRIX_USERS[args.domain] / args.domain
-
+    EXTERNAL_DIR =  Path("/home") / HENDRIX_USERS[args.domain]
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
@@ -95,9 +104,16 @@ train_image_dir_path = DATA_DIR / "split_images" / "train"
 val_image_dir_path = DATA_DIR / "split_images" / "val"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
-tree_file_path = DATA_DIR / "prediction_tree.json"
-#bjerge_path_images = EXTERNAL_DIR / "bjerge/hierarchicalTest/testNI/"
-#bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/hierarchicalTest/bjerge2023_hierarchy_label.csv"
+tree_file_path = DATA_DIR / "prediction_tree.json"  
+output_dir = DATA_DIR / "analysis_results"
+output_dir.mkdir(parents=True, exist_ok=True)
+
+# TODO: flyt filer i ekstern drev
+if args.domain == "insects":
+  bjerge_path_images = EXTERNAL_DIR / "bjerge/testNI"
+  bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/bjerge2023_hierarchy_label.csv"
+  ip102_path_images = EXTERNAL_DIR / "ip102/test"
+  ip102_path_hierarchy = EXTERNAL_DIR / "ip102/IP102_hierarchy_all_matches.csv"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -175,12 +191,24 @@ dataset_val = GBIF(strategy=strategy_val)
 mappings = dataset_train.strategy.get_label_mappings()
 class_counts_dict = dataset_train.strategy.get_class_counts()
 
-# TODO: Test on IP102 - implement 'get_class_counts', 'get_label_mappings'
-#strategy_ip102 = IP102PreparationStrategy()
+if args.domain == "insects":
+    strategy_ip102 = IP102PreparationStrategy(str(ip102_path_images), str(ip102_path_hierarchy))
+    dataset_ip102 = IP102(strategy_ip102)
 
-# TODO: Test on Bjerge - implement 'get_class_counts', 'get_label_mappings'
-# strategy_bjerge = BjergePreparationStrategy(bjerge_path_images, bjerge_path_hierarchy)
-# dataset_bjerge = Bjerge(strategy_bjerge)
+    # Filter IP102
+    ip102_valid_idx = filter_ood_samples(dataset_ip102, mappings, "IP102")
+    dataset_ip102_filtered = Subset(dataset_ip102, ip102_valid_idx)
+    print(f"No OODs: Using {len(dataset_ip102_filtered)} samples out of {len(dataset_ip102)}")
+
+    strategy_bjerge = BjergePreparationStrategy(str(bjerge_path_images), str(bjerge_path_hierarchy))
+    dataset_bjerge = Bjerge(strategy_bjerge)
+
+    # Filter Bjerge
+    bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
+    dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
+    print(f"No OODs: Using {len(dataset_bjerge_filtered)} samples out of {len(dataset_bjerge)}")
+
+
 
 h_train_dataset = HierarchicalTrainingDataset(
     dataset_train,
@@ -198,7 +226,7 @@ trainloader = DataLoader(
     h_train_dataset,
     batch_size=BATCH_SIZE,
     shuffle=True,
-    num_workers=0,
+    num_workers=args.num_workers,
     drop_last=True
 )
 
@@ -206,28 +234,46 @@ valloader = DataLoader(
     h_val_dataset,
     batch_size=BATCH_SIZE,
     shuffle=False,
-    num_workers=0,
+    num_workers=args.num_workers,
     drop_last=False
 )
 
 #TODO: Test
-# h_test_dataset_bjerge = HierarchicalTrainingDataset(
-#     dataset_bjerge,
-#     mappings, # will these work?
-#     transform=transform_val
-# )
+if args.domain == "insects":
+    h_test_dataset_bjerge = HierarchicalTrainingDataset(
+        dataset_bjerge_filtered,
+        mappings, 
+        transform=transform_val
+    )
 
-# testloader_bjerge = DataLoader(
-#     h_test_dataset_bjerge,
-#     batch_size=BATCH_SIZE,
-#     shuffle=False,
-#     num_workers=0,
-#     drop_last=False
-# )
+    testloader_bjerge = DataLoader(
+        h_test_dataset_bjerge,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=args.num_workers,
+        drop_last=False
+    )
+
+    h_test_dataset_ip102 = HierarchicalTrainingDataset(
+        dataset_ip102_filtered,
+        mappings, # will these work?
+        transform=transform_val
+    )
+
+    testloader_ip102 = DataLoader(
+        h_test_dataset_ip102,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=args.num_workers,
+        drop_last=False
+    )
 
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
-#print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
+if args.domain == "insects":
+    print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
+    print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
+    
 
 print('==> Building model..')
 
@@ -274,8 +320,11 @@ trainer = VanillaSingleTrainer(
 
 
 
+training_history = []
+
 if not args.evaluate_only:
     history = trainer.fit(trainloader, valloader, args.resume_epoch)
+    training_history = history
 else:
     print("Skipping training")
 
@@ -301,6 +350,21 @@ else:
 
         model.load_state_dict(checkpoint["model_state_dict"])
 
+        history_checkpoints = list(checkpoint_dir.glob("checkpoint_epoch_*.pt"))
+        history_checkpoints.extend(checkpoint_dir.glob("best_checkpoint_epoch_*.pt"))
+        latest_history_checkpoint = max(
+            history_checkpoints,
+            key=lambda path: int(path.stem.split("_")[-1])
+        )
+        if latest_history_checkpoint == best_checkpoint:
+            history_checkpoint = checkpoint
+        else:
+            history_checkpoint = torch.load(
+                latest_history_checkpoint,
+                map_location=device,
+                weights_only=True
+            )
+        training_history = history_checkpoint.get("history", [])
         print(f"Loaded best checkpoint from epoch {evaluate_at}")
 
     else:
@@ -314,6 +378,7 @@ else:
             raise FileNotFoundError(
                 f"No checkpoint found for epoch {args.evaluate_at_epoch}"
     )
+        training_history = trainer.history
 
 # Determine the epoch number for printing
 if not args.evaluate_only:
@@ -327,9 +392,6 @@ if args.analyze:
     print("\nRunning model analysis...")
     results = trainer.analyze(valloader)
     val_history = results["metrics"]
-
-    output_dir = DATA_DIR / "analysis_results"
-    output_dir.mkdir(parents=True, exist_ok=True)
 
     for level, df in results["analysis"]["classes"].items():
 
@@ -367,7 +429,7 @@ if args.analyze:
 
     cm = results["analysis"]["confusion"]["species"]
 
-    cm_top20 = cm.loc[hardest_species]
+    cm_top20 = cm.loc[hardest_species, hardest_species]
     id_to_name = {
         idx: name for name, idx in mappings["species"].items()
     }
@@ -376,7 +438,6 @@ if args.analyze:
         index=id_to_name,
         columns=id_to_name
     )
-
     cm_top20.to_csv(
         output_dir / "species_confusion_top20.csv"
     )
@@ -389,15 +450,84 @@ if args.analyze:
 
     mistakes["true_species"] = mistakes["true_class_id"].map(id_to_name)
     mistakes["predicted_species"] = mistakes["predicted_class_id"].map(id_to_name)
-
+    correct_examples = results["analysis"]["correct_examples"].copy()
+    correct_examples["true_species"] = correct_examples["true_class_id"].map(id_to_name)
     mistakes.to_csv(
         output_dir / "species_misclassifications.csv",
+        index=False
+    )
+    correct_examples.to_csv(
+        output_dir / "species_correct_examples.csv",
         index=False
     )
     
     print(f"\nAnalysis saved to: {output_dir}")
 else:
+    print("Evaluating on validation set")
     val_history = trainer.evaluate(valloader, evaluate_at)
+    
+
+if args.domain == "insects":
+  # Run evaluation on test sets
+  print("Evaluating on Bjerge test set")
+  test_history_bjerge = trainer.evaluate(testloader_bjerge, evaluate_at)
+
+  print("Evaluating on IP102 test set")
+  test_history_ip102 = trainer.evaluate(testloader_ip102, evaluate_at)
 
 
-   
+def to_number(value):
+    if isinstance(value, torch.Tensor):
+        return value.detach().cpu().item()
+    if hasattr(value, "item"):
+        return value.item()
+    return value
+
+
+if "val" in val_history:
+    val_metrics = val_history["val"]
+    validation_epoch = to_number(val_history.get("epoch", evaluate_at - 1)) + 1
+else:
+    val_metrics = val_history
+    validation_epoch = evaluate_at
+
+val_history_rows = [{
+    "epoch": validation_epoch,
+    **{name: to_number(value) for name, value in val_metrics.items()},
+}]
+
+loss_history_rows = [
+    {
+        "epoch": to_number(entry["epoch"]) + 1,
+        "train_loss": to_number(entry["train"]["loss"]),
+        "val_loss": to_number(entry["val"]["loss"]),
+    }
+    for entry in training_history
+]
+
+pd.DataFrame(val_history_rows).to_csv(
+    output_dir / "val_history.csv",
+    index=False
+)
+
+pd.DataFrame(
+    loss_history_rows,
+    columns=["epoch", "train_loss", "val_loss"],
+).to_csv(output_dir / "loss_history.csv", index=False)
+
+if args.domain == "insects":
+    for history_row, file_name in [
+        (test_history_bjerge, "test_history_bjerge.csv"),
+        (test_history_ip102, "test_history_ip102.csv"),
+    ]:
+        test_metrics = history_row.get("val", history_row)
+        test_row = {
+            "epoch": to_number(history_row.get("epoch", evaluate_at - 1)) + 1,
+            **{name: to_number(value) for name, value in test_metrics.items()},
+        }
+        pd.DataFrame([test_row]).to_csv(
+            output_dir / file_name,
+            index=False
+        )
+
+print(f"Evaluation histories saved to: {output_dir}")
