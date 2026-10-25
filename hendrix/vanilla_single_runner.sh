@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=vanilla_single
-#SBATCH --output=vanilla_single_%j.out
-#SBATCH --error=vanilla_single_%j.err
+#SBATCH --output=/home/wzp568/logs/vanilla_single_%j.out
+#SBATCH --error=/home/wzp568/logs/vanilla_single_%j.err
 #SBATCH --time=48:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
@@ -18,3 +18,4 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --evaluate_only \
     --analyze \
     --evaluate_at_epoch 25\ 
+
