@@ -158,7 +158,7 @@ class ModelPlotter:
                 try:
                     with Image.open(image_path) as image:
                         axis.imshow(image.convert("RGB"))
-                    axis.set_title(title, color=self.colors["dark"])
+                    axis.set_title(title, color=self.colors["dark"], fontsize=10)
                 except (OSError, TypeError, ValueError) as error:
                     axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
                 axis.axis("off")
@@ -170,8 +170,10 @@ class ModelPlotter:
         fig.suptitle(
             "Species misclassifications and predicted-class examples",
             y=0.995,
+            fontsize=18,
+            fontweight="bold",
         )
-        fig.tight_layout(rect=(0, 0, 1, 0.985))
+        fig.tight_layout(rect=(0, 0, 1, 0.99))
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
