@@ -119,6 +119,7 @@ class ModelPlotter:
         id_to_name,
         filename="species_misclassification_examples.png",
         max_examples=5,
+        hardest_class_ids=None,
     ):
         if misclassifications.empty or correct_examples.empty:
             return None
@@ -128,9 +129,29 @@ class ModelPlotter:
             .set_index("true_class_id")["image_path"]
             .to_dict()
         )
-        paired_mistakes = misclassifications[
+        candidate_mistakes = misclassifications[
             misclassifications["predicted_class_id"].isin(correct_by_class)
-        ].head(max_examples)
+        ]
+        if hardest_class_ids is not None:
+            candidate_mistakes = candidate_mistakes[
+                candidate_mistakes["true_class_id"].isin(hardest_class_ids)
+            ]
+        if candidate_mistakes.empty:
+            return None
+
+        most_misclassified_ids = (
+            candidate_mistakes.groupby("true_class_id")
+            .size()
+            .sort_values(ascending=False)
+            .head(max_examples)
+            .index
+        )
+        paired_mistakes = (
+            candidate_mistakes.drop_duplicates("true_class_id")
+            .set_index("true_class_id")
+            .loc[most_misclassified_ids]
+            .reset_index()
+        )
         if paired_mistakes.empty:
             return None
 
@@ -170,10 +191,9 @@ class ModelPlotter:
         fig.suptitle(
             "Species misclassifications and predicted-class examples",
             y=0.995,
-            fontsize=18,
-            fontweight="bold",
+            fontsize=18
         )
-        fig.tight_layout(rect=(0, 0, 1, 0.99))
+        fig.tight_layout(rect=(0, 0, 1, 0.994))
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)

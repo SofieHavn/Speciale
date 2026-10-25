@@ -39,6 +39,7 @@ def main():
     required_files = [
         "loss_history.csv",
         "species_confusion_top20.csv",
+        "species_hard_classes.csv",
         "species_misclassifications.csv",
         "species_correct_examples.csv",
     ]
@@ -60,6 +61,7 @@ def main():
     )
     mistakes = pd.read_csv(results_dir / "species_misclassifications.csv")
     correct_examples = pd.read_csv(results_dir / "species_correct_examples.csv")
+    hardest_species = pd.read_csv(results_dir / "species_hard_classes.csv")
 
     plots = [
         plotter.plot_loss_history(loss_history),
@@ -85,6 +87,7 @@ def main():
             mistakes,
             correct_examples,
             id_to_name,
+            hardest_class_ids=hardest_species["class_id"].tolist(),
         )
     )
 

@@ -460,6 +460,7 @@ if args.analyze:
         mistakes,
         correct_examples,
         id_to_name,
+        hardest_class_ids=hardest_species,
     )
 
     mistakes.to_csv(
