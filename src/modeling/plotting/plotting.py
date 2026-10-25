@@ -157,6 +157,70 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    def plot_species_prediction_donut(
+        self,
+        prediction_counts,
+        true_species,
+        filename="species_prediction_distribution.png",
+    ):
+        required_columns = {"predicted_species", "count"}
+        missing_columns = required_columns - set(prediction_counts.columns)
+        if missing_columns:
+            raise ValueError(f"Prediction counts are missing columns: {sorted(missing_columns)}")
+
+        prediction_counts = prediction_counts.loc[prediction_counts["count"] > 0].copy()
+        if prediction_counts.empty:
+            return None
+
+        labels = prediction_counts["predicted_species"].astype(str).tolist()
+        counts = prediction_counts["count"].astype(int).tolist()
+        total = sum(counts)
+        color_positions = [
+            0.45 + 0.5 * index / max(1, len(counts) - 1)
+            for index in range(len(counts))
+        ]
+        colors = [self.confusion_cmap(position) for position in color_positions]
+
+        fig, ax = plt.subplots(figsize=(10, 7))
+        wedges, _ = ax.pie(
+            counts,
+            startangle=90,
+            counterclock=False,
+            colors=colors,
+            wedgeprops={"width": 0.42, "edgecolor": "white", "linewidth": 1.5},
+        )
+        ax.text(
+            0,
+            0,
+            f"{total}\nimages",
+            ha="center",
+            va="center",
+            fontsize=15,
+            fontweight="bold",
+            color=self.colors["dark"],
+        )
+        ax.set_title(f"Predictions for {true_species}", fontsize=17, fontweight="bold")
+
+        legend_labels = [
+            f"{label}: {count} ({count / total:.1%})"
+            for label, count in zip(labels, counts)
+        ]
+        ax.legend(
+            wedges,
+            legend_labels,
+            title="Predicted class",
+            loc="center left",
+            bbox_to_anchor=(1.0, 0.5),
+            frameon=False,
+        )
+        ax.set_aspect("equal")
+        fig.tight_layout()
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
     def plot_species_misclassification_examples(
         self,
         misclassifications,
