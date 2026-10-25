@@ -171,7 +171,7 @@ class ModelPlotter:
             "Species misclassifications and predicted-class examples",
             y=0.995,
         )
-        fig.tight_layout(rect=(0, 0, 1, 0.96))
+        fig.tight_layout(rect=(0, 0, 1, 0.985))
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
