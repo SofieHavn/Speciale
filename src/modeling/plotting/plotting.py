@@ -161,8 +161,15 @@ class ModelPlotter:
         for row_index, (_, mistake) in enumerate(paired_mistakes.iterrows()):
             true_class_id = int(mistake["true_class_id"])
             predicted_class_id = int(mistake["predicted_class_id"])
-            true_name = id_to_name.get(true_class_id, str(true_class_id))
-            predicted_name = id_to_name.get(predicted_class_id, str(predicted_class_id))
+            true_name = mistake.get("true_species")
+            if true_name is None or pd.isna(true_name):
+                true_name = id_to_name.get(true_class_id, str(true_class_id))
+            predicted_name = mistake.get("predicted_species")
+            if predicted_name is None or pd.isna(predicted_name):
+                predicted_name = id_to_name.get(
+                    predicted_class_id,
+                    str(predicted_class_id),
+                )
             image_pairs = [
                 (
                     mistake["image_path"],

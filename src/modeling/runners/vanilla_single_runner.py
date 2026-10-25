@@ -27,7 +27,6 @@ from config import EXTERNAL_GBIF, HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
-from modeling.plotting.plotting import ModelPlotter
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 from modeling.utils import filter_ood_samples
 
@@ -108,7 +107,6 @@ val_data_path = DATA_DIR / "val_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"  
 output_dir = DATA_DIR / "analysis_results"
 output_dir.mkdir(parents=True, exist_ok=True)
-plotter = ModelPlotter(output_dir, domain=args.domain)
 
 # TODO: flyt filer i ekstern drev
 if args.domain == "insects":
@@ -440,8 +438,6 @@ if args.analyze:
         index=id_to_name,
         columns=id_to_name
     )
-    plotter.plot_confusion_matrix(cm_top20)
-
     cm_top20.to_csv(
         output_dir / "species_confusion_top20.csv"
     )
@@ -456,13 +452,6 @@ if args.analyze:
     mistakes["predicted_species"] = mistakes["predicted_class_id"].map(id_to_name)
     correct_examples = results["analysis"]["correct_examples"].copy()
     correct_examples["true_species"] = correct_examples["true_class_id"].map(id_to_name)
-    plotter.plot_species_misclassification_examples(
-        mistakes,
-        correct_examples,
-        id_to_name,
-        hardest_class_ids=hardest_species,
-    )
-
     mistakes.to_csv(
         output_dir / "species_misclassifications.csv",
         index=False
@@ -510,13 +499,24 @@ else:
         **{name: to_number(value) for name, value in val_metrics.items()},
     }]
 
+loss_history_rows = [
+    {
+        "epoch": to_number(entry["epoch"]) + 1,
+        "train_loss": to_number(entry["train"]["loss"]),
+        "val_loss": to_number(entry["val"]["loss"]),
+    }
+    for entry in training_history
+]
+
 pd.DataFrame(val_history_rows).to_csv(
     output_dir / "val_history.csv",
     index=False
 )
 
-if not plotter.plot_training_history(training_history):
-    print("No epoch training history found in the checkpoint; skipping loss plot.")
+pd.DataFrame(
+    loss_history_rows,
+    columns=["epoch", "train_loss", "val_loss"],
+).to_csv(output_dir / "loss_history.csv", index=False)
 
 if args.domain == "insects":
     for history_row, file_name in [
