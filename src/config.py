@@ -11,6 +11,10 @@ HENDRIX_USERS = {
     "insects": "wzp568",
 }
 
+LOCAL_USER_PATHS = {
+    "plants": "/Users/sofiehavn/Desktop/hendrix/plants",
+    "insects": "/Users/linneaandersen/Dev/Speciale/speciale/data/gbif/insects"
+} 
 
 
 # Linnea ekstern drev

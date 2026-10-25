@@ -23,7 +23,7 @@ from torch.utils.data import DataLoader
 print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
-from config import EXTERNAL_GBIF, HENDRIX_USERS
+from config import EXTERNAL_GBIF, HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
@@ -92,11 +92,11 @@ NUM_EPOCHS = args.epochs
 
 if args.environment == "local":
     DATA_DIR = Path(
-        "/Users/sofiehavn/Desktop/hendrix/plants"
+        LOCAL_USER_PATHS[args.domain]
     )
+    EXTERNAL_DIR = Path("/Volumes/Ekstern/Speciale/data/")
 else:
     DATA_DIR = Path("/home") / HENDRIX_USERS[args.domain] / args.domain
-
     EXTERNAL_DIR =  Path("/home") / HENDRIX_USERS[args.domain]
 
 checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
@@ -110,7 +110,7 @@ output_dir = DATA_DIR / "analysis_results"
 output_dir.mkdir(parents=True, exist_ok=True)
 plotter = ModelPlotter(output_dir, domain=args.domain)
 
-
+# TODO: flyt filer i ekstern drev
 if args.domain == "insects":
   bjerge_path_images = EXTERNAL_DIR / "bjerge/testNI"
   bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/bjerge2023_hierarchy_label.csv"
@@ -193,24 +193,22 @@ dataset_val = GBIF(strategy=strategy_val)
 mappings = dataset_train.strategy.get_label_mappings()
 class_counts_dict = dataset_train.strategy.get_class_counts()
 
-# TODO: Test on IP102 - implement 'get_class_counts', 'get_label_mappings'
-strategy_ip102 = IP102PreparationStrategy(str(ip102_path_images), str(ip102_path_hierarchy))
-dataset_ip102 = IP102(strategy_ip102)
+if args.domain == "insects":
+    strategy_ip102 = IP102PreparationStrategy(str(ip102_path_images), str(ip102_path_hierarchy))
+    dataset_ip102 = IP102(strategy_ip102)
 
-# Filter IP102
-ip102_valid_idx = filter_ood_samples(dataset_ip102, mappings, "IP102")
-dataset_ip102_filtered = Subset(dataset_ip102, ip102_valid_idx)
-print(f"No OODs: Using {len(dataset_ip102_filtered)} samples out of {len(dataset_ip102)}")
+    # Filter IP102
+    ip102_valid_idx = filter_ood_samples(dataset_ip102, mappings, "IP102")
+    dataset_ip102_filtered = Subset(dataset_ip102, ip102_valid_idx)
+    print(f"No OODs: Using {len(dataset_ip102_filtered)} samples out of {len(dataset_ip102)}")
 
+    strategy_bjerge = BjergePreparationStrategy(str(bjerge_path_images), str(bjerge_path_hierarchy))
+    dataset_bjerge = Bjerge(strategy_bjerge)
 
-# TODO: Test on Bjerge - implement 'get_class_counts', 'get_label_mappings'
-strategy_bjerge = BjergePreparationStrategy(str(bjerge_path_images), str(bjerge_path_hierarchy))
-dataset_bjerge = Bjerge(strategy_bjerge)
-
-# Filter Bjerge
-bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
-dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
-print(f"No OODs: Using {len(dataset_bjerge_filtered)} samples out of {len(dataset_bjerge)}")
+    # Filter Bjerge
+    bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
+    dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
+    print(f"No OODs: Using {len(dataset_bjerge_filtered)} samples out of {len(dataset_bjerge)}")
 
 
 
@@ -243,37 +241,41 @@ valloader = DataLoader(
 )
 
 #TODO: Test
-h_test_dataset_bjerge = HierarchicalTrainingDataset(
-    dataset_bjerge_filtered,
-    mappings, # will these work?
-    transform=transform_val
-)
+if args.domain == "insects":
+    h_test_dataset_bjerge = HierarchicalTrainingDataset(
+        dataset_bjerge_filtered,
+        mappings, 
+        transform=transform_val
+    )
 
-testloader_bjerge = DataLoader(
-    h_test_dataset_bjerge,
-    batch_size=BATCH_SIZE,
-    shuffle=False,
-    num_workers=args.num_workers,
-    drop_last=False
-)
+    testloader_bjerge = DataLoader(
+        h_test_dataset_bjerge,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=args.num_workers,
+        drop_last=False
+    )
 
-h_test_dataset_ip102 = HierarchicalTrainingDataset(
-    dataset_ip102_filtered,
-    mappings, # will these work?
-    transform=transform_val
-)
+    h_test_dataset_ip102 = HierarchicalTrainingDataset(
+        dataset_ip102_filtered,
+        mappings, # will these work?
+        transform=transform_val
+    )
 
-testloader_ip102 = DataLoader(
-    h_test_dataset_ip102,
-    batch_size=BATCH_SIZE,
-    shuffle=False,
-    num_workers=args.num_workers,
-    drop_last=False
-)
+    testloader_ip102 = DataLoader(
+        h_test_dataset_ip102,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=args.num_workers,
+        drop_last=False
+    )
 
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
-#print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
+if args.domain == "insects":
+    print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
+    print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
+    
 
 print('==> Building model..')
 
