@@ -16,4 +16,5 @@ source /home/wzp568/.venv/bin/activate
 export MPLBACKEND=Agg
 
 python -u src/modeling/runners/plot_results_runner.py \
-  --results_dir /home/wzp568/insects/analysis_results
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects

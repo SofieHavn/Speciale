@@ -108,7 +108,7 @@ val_data_path = DATA_DIR / "val_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"  
 output_dir = DATA_DIR / "analysis_results"
 output_dir.mkdir(parents=True, exist_ok=True)
-plotter = ModelPlotter(output_dir)
+plotter = ModelPlotter(output_dir, domain=args.domain)
 
 
 if args.domain == "insects":

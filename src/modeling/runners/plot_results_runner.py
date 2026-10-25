@@ -26,6 +26,12 @@ def main():
         default=None,
         help="Directory for plots. Defaults to results_dir.",
     )
+    parser.add_argument(
+        "--domain",
+        choices=["plants", "insects"],
+        default="insects",
+        help="Select the matching configured plot palette.",
+    )
     args = parser.parse_args()
 
     results_dir = args.results_dir
@@ -45,7 +51,7 @@ def main():
         )
 
     output_dir.mkdir(parents=True, exist_ok=True)
-    plotter = ModelPlotter(output_dir)
+    plotter = ModelPlotter(output_dir, domain=args.domain)
 
     loss_history = pd.read_csv(results_dir / "loss_history.csv")
     confusion = pd.read_csv(

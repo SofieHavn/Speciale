@@ -1,15 +1,26 @@
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.colors import LinearSegmentedColormap
 import pandas as pd
 import torch
 from PIL import Image
 
+from config import COLOR_PALETTE
+
 
 class ModelPlotter:
-    def __init__(self, output_dir):
+    def __init__(self, output_dir, domain="insects"):
+        if domain not in {"plants", "insects"}:
+            raise ValueError("domain must be either 'plants' or 'insects'")
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.domain = domain
+        self.colors = COLOR_PALETTE[domain]
+        self.confusion_cmap = LinearSegmentedColormap.from_list(
+            f"{domain}_confusion",
+            [self.colors["light"], self.colors["mid"], self.colors["dark"]],
+        )
 
     @staticmethod
     def _to_number(value):
@@ -44,8 +55,18 @@ class ModelPlotter:
             return None
 
         fig, ax = plt.subplots()
-        ax.plot(history_df["epoch"], history_df["train_loss"], label="Train")
-        ax.plot(history_df["epoch"], history_df["val_loss"], label="Validation")
+        ax.plot(
+            history_df["epoch"],
+            history_df["train_loss"],
+            color=self.colors["dark"],
+            label="Train",
+        )
+        ax.plot(
+            history_df["epoch"],
+            history_df["val_loss"],
+            color=self.colors["mid"],
+            label="Validation",
+        )
         ax.set(xlabel="Epoch", ylabel="Loss", title="Training and validation loss")
         ax.legend()
         ax.grid(True, alpha=0.3)
@@ -67,7 +88,11 @@ class ModelPlotter:
 
         figure_size = max(8, min(18, len(confusion) * 0.65))
         fig, ax = plt.subplots(figsize=(figure_size, figure_size))
-        image = ax.imshow(confusion.to_numpy(), interpolation="nearest", cmap="Blues")
+        image = ax.imshow(
+            confusion.to_numpy(),
+            interpolation="nearest",
+            cmap=self.confusion_cmap,
+        )
         fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
 
         x_labels = [str(label) for label in confusion.columns]
@@ -127,7 +152,7 @@ class ModelPlotter:
                 try:
                     with Image.open(image_path) as image:
                         axis.imshow(image.convert("RGB"))
-                    axis.set_title(title)
+                    axis.set_title(title, color=self.colors["dark"])
                 except (OSError, TypeError, ValueError) as error:
                     axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
                 axis.axis("off")
