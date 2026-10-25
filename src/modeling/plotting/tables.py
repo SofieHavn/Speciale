@@ -139,8 +139,8 @@ def create_evaluation_table(results_dir, output_dir):
 		if dataframe.empty:
 			continue
 		latest = dataframe.iloc[-1]
-		if dataset_name == "Validation" and "epoch" in dataframe.columns:
-			dataset_label = f"Validation (epoch {int(latest['epoch'])})"
+		if dataset_name == "Validation" in dataframe.columns:
+			dataset_label = f"Validation"
 		else:
 			dataset_label = dataset_name
 		row = {"Dataset": dataset_label}

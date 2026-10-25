@@ -210,7 +210,7 @@ class ModelPlotter:
             fontweight="bold",
             color=self.colors["dark"],
         )
-        ax.set_title(f"Predictions for {true_species}", fontsize=17, fontweight="bold")
+        ax.set_title(f"Predictions for {true_species}", fontsize=18)
 
         legend_labels = [
             f"{label}: {count} ({count / total:.1%})"
@@ -294,7 +294,7 @@ class ModelPlotter:
                 left_axis.set_title(
                     f"Misclassified: {true_name} predicted as {predicted_name}",
                     color=self.colors["dark"],
-                    fontsize=10,
+                    fontsize=12,
                 )
             except (OSError, TypeError, ValueError) as error:
                 left_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
@@ -316,7 +316,7 @@ class ModelPlotter:
                     right_axis.set_title(
                         f"Example of {predicted_name}",
                         color=self.colors["dark"],
-                        fontsize=10,
+                        fontsize=12,
                     )
                 except (OSError, TypeError, ValueError) as error:
                     right_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
