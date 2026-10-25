@@ -121,7 +121,7 @@ class ModelPlotter:
         max_examples=5,
         hardest_class_ids=None,
     ):
-        if misclassifications.empty or correct_examples.empty:
+        if misclassifications.empty:
             return None
 
         correct_by_class = (
@@ -129,69 +129,80 @@ class ModelPlotter:
             .set_index("true_class_id")["image_path"]
             .to_dict()
         )
-        candidate_mistakes = misclassifications[
-            misclassifications["predicted_class_id"].isin(correct_by_class)
-        ]
         if hardest_class_ids is not None:
-            candidate_mistakes = candidate_mistakes[
-                candidate_mistakes["true_class_id"].isin(hardest_class_ids)
-            ]
-        if candidate_mistakes.empty:
-            return None
-
-        most_misclassified_ids = (
-            candidate_mistakes.groupby("true_class_id")
-            .size()
-            .sort_values(ascending=False)
-            .head(max_examples)
-            .index
-        )
-        paired_mistakes = (
-            candidate_mistakes.drop_duplicates("true_class_id")
-            .set_index("true_class_id")
-            .loc[most_misclassified_ids]
-            .reset_index()
-        )
-        if paired_mistakes.empty:
+            selected_class_ids = list(hardest_class_ids)[:max_examples]
+        else:
+            selected_class_ids = (
+                misclassifications.groupby("true_class_id")
+                .size()
+                .sort_values(ascending=False)
+                .head(max_examples)
+                .index.tolist()
+            )
+        if not selected_class_ids:
             return None
 
         fig, axes = plt.subplots(max_examples, 2, figsize=(12, 4 * max_examples))
         axes = axes.reshape(max_examples, 2)
 
-        for row_index, (_, mistake) in enumerate(paired_mistakes.iterrows()):
-            true_class_id = int(mistake["true_class_id"])
+        for row_index, class_id in enumerate(selected_class_ids):
+            true_class_id = int(class_id)
+            class_mistakes = misclassifications[
+                misclassifications["true_class_id"] == class_id
+            ]
+            left_axis, right_axis = axes[row_index]
+
+            if class_mistakes.empty:
+                left_axis.text(0.5, 0.5, "No misclassified image found", ha="center", va="center")
+                right_axis.text(0.5, 0.5, "No predicted species available", ha="center", va="center")
+                left_axis.axis("off")
+                right_axis.axis("off")
+                continue
+
+            mistake = class_mistakes.iloc[0]
             predicted_class_id = int(mistake["predicted_class_id"])
             true_name = mistake.get("true_species")
             if true_name is None or pd.isna(true_name):
                 true_name = id_to_name.get(true_class_id, str(true_class_id))
             predicted_name = mistake.get("predicted_species")
             if predicted_name is None or pd.isna(predicted_name):
-                predicted_name = id_to_name.get(
-                    predicted_class_id,
-                    str(predicted_class_id),
-                )
-            image_pairs = [
-                (
-                    mistake["image_path"],
+                predicted_name = id_to_name.get(predicted_class_id, str(predicted_class_id))
+
+            try:
+                with Image.open(mistake["image_path"]) as image:
+                    left_axis.imshow(image.convert("RGB"))
+                left_axis.set_title(
                     f"Misclassified: {true_name} predicted as {predicted_name}",
-                ),
-                (
-                    correct_by_class[predicted_class_id],
-                    f"Example of {predicted_name}",
-                ),
-            ]
+                    color=self.colors["dark"],
+                    fontsize=10,
+                )
+            except (OSError, TypeError, ValueError) as error:
+                left_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
+            left_axis.axis("off")
 
-            for column_index, (image_path, title) in enumerate(image_pairs):
-                axis = axes[row_index, column_index]
+            correct_image_path = correct_by_class.get(predicted_class_id)
+            if correct_image_path is None:
+                right_axis.text(
+                    0.5,
+                    0.5,
+                    f"No correct example available\nfor {predicted_name}",
+                    ha="center",
+                    va="center",
+                )
+            else:
                 try:
-                    with Image.open(image_path) as image:
-                        axis.imshow(image.convert("RGB"))
-                    axis.set_title(title, color=self.colors["dark"], fontsize=10)
+                    with Image.open(correct_image_path) as image:
+                        right_axis.imshow(image.convert("RGB"))
+                    right_axis.set_title(
+                        f"Example of {predicted_name}",
+                        color=self.colors["dark"],
+                        fontsize=10,
+                    )
                 except (OSError, TypeError, ValueError) as error:
-                    axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
-                axis.axis("off")
+                    right_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
+            right_axis.axis("off")
 
-        for row_index in range(len(paired_mistakes), max_examples):
+        for row_index in range(len(selected_class_ids), max_examples):
             axes[row_index, 0].axis("off")
             axes[row_index, 1].axis("off")
 
