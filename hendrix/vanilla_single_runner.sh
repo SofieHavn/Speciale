@@ -7,10 +7,10 @@
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
 
-cd /home/gdx888/Speciale
+cd /home/wzp568/Speciale
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/wzp568/.venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
