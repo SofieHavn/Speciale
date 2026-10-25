@@ -149,7 +149,7 @@ class ModelPlotter:
                 ),
                 (
                     correct_by_class[predicted_class_id],
-                    f"Correct example: {predicted_name}",
+                    f"Example of {predicted_name}",
                 ),
             ]
 
@@ -167,8 +167,11 @@ class ModelPlotter:
             axes[row_index, 0].axis("off")
             axes[row_index, 1].axis("off")
 
-        fig.suptitle("Species misclassifications and predicted-class examples")
-        fig.tight_layout()
+        fig.suptitle(
+            "Species misclassifications and predicted-class examples",
+            y=0.995,
+        )
+        fig.tight_layout(rect=(0, 0, 1, 0.96))
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
