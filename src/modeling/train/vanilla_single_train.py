@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from typing import cast
 sys.path.append(str(Path(__file__).resolve().parents[3]))
 import torch
 import torch.nn as nn
@@ -74,7 +75,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         for epoch in range(self.start_epoch, self.num_epochs):
 
             train_metrics = self.train_epoch(trainloader)
-            val_metrics = self.evaluate_epoch(valloader)
+            val_metrics = cast(dict[str, float], self.evaluate_epoch(valloader))
             epoch_metrics = {
                 "epoch": epoch,
                 "train": train_metrics,

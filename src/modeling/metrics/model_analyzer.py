@@ -75,6 +75,16 @@ class ModelAnalyzer:
             "predicted_class_id": y_pred
         }).query("true_class_id != predicted_class_id")
 
+    def analyze_correct_examples(self, level="species"):
+        y_true = torch.cat(self.targets[level]).numpy()
+        y_pred = torch.cat(self.predictions[level]).numpy()
+
+        return pd.DataFrame({
+            "dataset_index": range(len(y_true)),
+            "image_path": self.image_paths,
+            "true_class_id": y_true,
+        }).loc[y_true == y_pred]
+
     def compute(self):
         return {
             "classes": {
@@ -85,6 +95,7 @@ class ModelAnalyzer:
                 level: self.analyze_confusion(level)
                 for level in self.levels
             },
-            "misclassifications": self.analyze_misclassifications("species")
+            "misclassifications": self.analyze_misclassifications("species"),
+            "correct_examples": self.analyze_correct_examples("species"),
 
         }

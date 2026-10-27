@@ -132,19 +132,22 @@ def main():
         f"\nPreparation completed: {prepared_data_path}"
     )
 
-    full_df = pd.read_csv(prepared_data_path)
-
-    full_describer = DatasetDescriber(
-        df=full_df,
-        hierarchy_df=strategy.hierarchy_df,
-    )
+    full_describer = DatasetDescriber(dataset)
 
     print("FULL DATASET")
     full_describer.describe()
 
     sampled_df = pd.read_csv(sampled_prepared_data_path)
+    split_dfs = {
+        name: pd.read_csv(sampled_prepared_data_path.parent / f"{name}.csv")
+        for name in ["train", "val", "test"]
+    }
 
-    sampled_describer = DatasetDescriber(df=sampled_df, hierarchy_df=strategy.hierarchy_df)
+    sampled_describer = DatasetDescriber(
+        dataset,
+        splits=split_dfs,
+        manifest_df=sampled_df,
+    )
     print("\nSAMPLED DATASET")
     sampled_describer.describe()
 
@@ -152,7 +155,7 @@ def main():
         ext = Path(name + ".csv")
         subset_df = pd.read_csv(sampled_prepared_data_path.parent / ext )
 
-        subset_describer = DatasetDescriber(df=subset_df, hierarchy_df=strategy.hierarchy_df)
+        subset_describer = DatasetDescriber(dataset, manifest_df=subset_df)
         print(f"\nSUBSET DATASET: {name}")
         subset_describer.describe()
 

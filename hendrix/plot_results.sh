@@ -1,0 +1,20 @@
+#!/bin/bash
+#SBATCH --job-name=plot_results
+#SBATCH --output=/home/wzp568/logs/plot_results_%j.out
+#SBATCH --error=/home/wzp568/logs/plot_results_%j.err
+#SBATCH --time=00:20:00
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
+
+set -euo pipefail
+
+cd /home/wzp568/Speciale
+
+module load python/3.10.18
+source /home/wzp568/.venv/bin/activate
+
+export MPLBACKEND=Agg
+
+python -u src/modeling/runners/plot_results_runner.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects
