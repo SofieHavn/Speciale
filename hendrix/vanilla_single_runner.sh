@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=vanilla_single
-#SBATCH --output=/home/gdx888/logs/vanilla_single_%j.out
-#SBATCH --error=/home/gdx888/logs/vanilla_single_%j.err
+#SBATCH --output=vanilla_single_%j.out
+#SBATCH --error=vanilla_single_%j.err
 #SBATCH --time=48:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
