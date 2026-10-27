@@ -114,9 +114,9 @@ if args.domain == "insects":
 
 # todo: skriv de rigitge file paths 
 if args.domain == "plants":
-    crop_and_weed_bbox_path = EXTERNAL_DIR / ""
-    crop_and_weed_path_images =  EXTERNAL_DIR / ""
-    crop_and_weed_path_hiarchy = EXTERNAL_DIR / "Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv"
+    crop_and_weed_bbox_path = Path("/home/gdx888/cnw/bboxes") 
+    crop_and_weed_path_images =  Path("/home/gdx888/cnw2") 
+    crop_and_weed_path_hiarchy =  Path("/home/gdx888/Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv")
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -280,12 +280,31 @@ if args.domain == "insects":
         num_workers=args.num_workers,
         drop_last=False
     )
+if args.domain == "plants":
+    h_test_dataset_cnw = HierarchicalTrainingDataset(
+            dataset_cnw_filtered,
+            mappings, 
+            transform=transform_val
+        )
+    
+    testloader_cnw = DataLoader(
+            h_test_dataset_cnw,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False
+        )
+
 
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
 if args.domain == "insects":
     print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
     print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
+if args.domain == "plants":
+    print("Size of test dataset (CNW): ", len(h_test_dataset_cnw))
+
+    
     
 
 print('==> Building model..')
@@ -488,6 +507,12 @@ if args.domain == "insects":
   print("Evaluating on IP102 test set")
   test_history_ip102 = trainer.evaluate(testloader_ip102, evaluate_at)
 
+if args.domain == "plants":
+  print("Evaluating on CNW scientific dataset")
+  test_history_cnw = trainer.evaluate(testloader_cnw, evaluate_at)
+
+    
+
 
 def to_number(value):
     if isinstance(value, torch.Tensor):
@@ -542,5 +567,20 @@ if args.domain == "insects":
             output_dir / file_name,
             index=False
         )
+if args.domain == "plants":
+    for history_row, file_name in [
+        (test_history_cnw, "test_history_cnw.csv"),
+    ]:
+        test_metrics = history_row.get("val", history_row)
+        test_row = {
+            "epoch": to_number(history_row.get("epoch", evaluate_at - 1)) + 1,
+            **{name: to_number(value) for name, value in test_metrics.items()},
+        }
+        pd.DataFrame([test_row]).to_csv(
+            output_dir / file_name,
+            index=False
+        )
+    
+
 
 print(f"Evaluation histories saved to: {output_dir}")
