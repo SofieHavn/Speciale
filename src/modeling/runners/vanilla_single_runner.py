@@ -1,12 +1,9 @@
 # https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/air/Airs_ours_resnet.py
-
 import sys
 from pathlib import Path
 from torch.utils.data import DataLoader
 import pandas as pd
 from torch.utils.data import Subset
-
-
 from tqdm import tqdm
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 print("START RUNNER", flush=True)
@@ -24,8 +21,8 @@ print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
 from config import EXTERNAL_GBIF, HENDRIX_USERS, LOCAL_USER_PATHS
-from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
-from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
+from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset, CropAndWeed
+from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy, CropAndWeedPreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 from modeling.utils import filter_ood_samples
@@ -114,6 +111,12 @@ if args.domain == "insects":
   bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/bjerge2023_hierarchy_label.csv"
   ip102_path_images = EXTERNAL_DIR / "ip102/test"
   ip102_path_hierarchy = EXTERNAL_DIR / "ip102/IP102_hierarchy_all_matches.csv"
+
+# todo: skriv de rigitge file paths 
+if args.domain == "plants":
+    crop_and_weed_bbox_path = EXTERNAL_DIR / ""
+    crop_and_weed_path_images =  EXTERNAL_DIR / ""
+    crop_and_weed_path_hiarchy = EXTERNAL_DIR / "Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv"
 
 print("\n=== DATA PATH CHECK ===", flush=True)
 
@@ -207,6 +210,16 @@ if args.domain == "insects":
     bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
     dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
     print(f"No OODs: Using {len(dataset_bjerge_filtered)} samples out of {len(dataset_bjerge)}")
+
+if args.domain == "plants":
+    srategy_cnw = CropAndWeedPreparationStrategy(str(crop_and_weed_bbox_path),str(crop_and_weed_path_images), str(crop_and_weed_path_hiarchy))
+    dataset_cnw = CropAndWeed(strategy=srategy_cnw)
+
+    # Filter Crop and Weed 
+    cnw_valid_idx = filter_ood_samples(dataset_cnw, mappings, "CNW")
+    dataset_cnw_filtered =  Subset(dataset_cnw, cnw_valid_idx)
+    print(f"No OODs: Using {len(dataset_cnw_filtered)} samples out of {len(dataset_cnw)}")
+
 
 
 

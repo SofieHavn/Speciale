@@ -3,6 +3,7 @@ from torch.utils.data import Subset
 from tqdm import tqdm
 
 # filter ood and not fully labelled
+# filter species that the model has not seen 
 def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
     levels = ("order", "family", "genus", "species")
     normalized_mappings = {
