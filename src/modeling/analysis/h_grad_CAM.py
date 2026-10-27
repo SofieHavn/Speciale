@@ -2,6 +2,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from typing import cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -48,8 +49,10 @@ class HierarchicalGradCAM:
         score = output[0, class_idx]
         score.backward()
 
-        gradients = self.gradients[0]  # (C, H, W)
-        activations = self.activations[0]  # (C, H, W)
+        if self.gradients is None or self.activations is None:
+            raise RuntimeError("Grad-CAM hooks did not capture activations and gradients")
+        gradients = self.gradients[0]
+        activations = self.activations[0]
         weights = gradients.mean(dim=(1, 2))  # (C,)
         cam = (weights[:, None, None] * activations).sum(dim=0)
         cam = F.relu(cam)
@@ -64,7 +67,8 @@ class HierarchicalGradCAM:
 def overlay_cam_on_image(image_path, cam, alpha=0.5):
     with Image.open(image_path) as image_file:
         image = image_file.convert("RGB")
-        cam_image = Image.fromarray(np.uint8(255 * cam)).resize(
+        cam_pixels: np.ndarray = np.asarray(255 * cam, dtype=np.uint8)
+        cam_image = Image.fromarray(cam_pixels).resize(
             image.size,
             Image.Resampling.BILINEAR,
         )
@@ -126,7 +130,8 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     ])
     with Image.open(image_path) as image_file:
         image = image_file.convert("RGB")
-        input_tensor = transform(image).unsqueeze(0).to(device)
+        transformed_image = cast(torch.Tensor, transform(image))
+        input_tensor = transformed_image.unsqueeze(0).to(device)
 
     grad_cam = HierarchicalGradCAM(model, model.features[-1])
     try:
