@@ -11,7 +11,8 @@ set -euo pipefail
 cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/gdx888/.venv/bin/activate
+source source .venv/bin/activate
+
 
 export MPLBACKEND=Agg
 
