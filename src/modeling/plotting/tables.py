@@ -5,11 +5,13 @@ import pandas as pd
 
 
 CLASS_LEVELS = ("order", "family", "genus", "species")
-EVALUATION_FILES = (
-	("Validation", "val_history.csv"),
-	("Bjerge test", "test_history_bjerge.csv"),
-	("IP102 test", "test_history_ip102.csv"),
-)
+TEST_DATASET_LABELS = {
+	"bjerge": "Bjerge test",
+	"ip102": "IP102 test",
+}
+VALIDATION_SUBSET_LABELS = {
+	"bjerge_species": "Validation subset: Bjerge species",
+}
 METRIC_COLUMNS = (
 	"order_acc",
 	"family_acc",
@@ -86,10 +88,10 @@ def _write_latex_table(dataframe, output_path, caption, label, float_format):
 	output_path.write_text(latex, encoding="utf-8")
 
 
-def create_hardest_class_tables(results_dir, output_dir, top_n=20):
+def create_hardest_class_tables(results_dir, output_dir, top_n=20, dataset_key="val"):
 	created = []
 	for level in CLASS_LEVELS:
-		csv_path = results_dir / f"{level}_hard_classes.csv"
+		csv_path = results_dir / f"{dataset_key}_{level}_hard_classes.csv"
 		if not csv_path.is_file():
 			continue
 
@@ -103,23 +105,40 @@ def create_hardest_class_tables(results_dir, output_dir, top_n=20):
 
 		dataframe = dataframe.sort_values("f1", ascending=True).head(top_n)
 		columns = ["class_name", "precision", "recall", "f1"]
+		accuracy_columns = [
+			f"{accuracy_level}_accuracy"
+			for accuracy_level in CLASS_LEVELS
+			if f"{accuracy_level}_accuracy" in dataframe.columns
+		]
+		columns.extend(accuracy_columns)
+		if "fpa" in dataframe.columns:
+			columns.append("fpa")
+		if "tice" in dataframe.columns:
+			columns.append("tice")
 		if "support" in dataframe.columns:
 			columns.append("support")
 
+		column_labels = {
+			"class_name": "Class",
+			"precision": "Precision",
+			"recall": "Recall",
+			"f1": "F1 score",
+			"fpa": "FPA",
+			"tice": "TICE",
+			"support": "Support",
+		}
+		column_labels.update({
+			f"{accuracy_level}_accuracy": f"{accuracy_level.title()} Acc."
+			for accuracy_level in CLASS_LEVELS
+		})
 		table = dataframe[columns].rename(
-			columns={
-				"class_name": "Class",
-				"precision": "Precision",
-				"recall": "Recall",
-				"f1": "F1-score",
-				"support": "Support",
-			}
+			columns=column_labels
 		)
-		output_path = output_dir / f"{level}_hardest_classes.tex"
+		output_path = output_dir / f"{dataset_key}_{level}_hardest_classes.tex"
 		_write_latex_table(
 			table,
 			output_path,
-			caption=f"{top_n} hardest {level} classes by F1-score",
+			caption=f"{top_n} hardest {level} classes by F1 score",
 			label=f"tab:{level}-hardest-classes",
 			float_format="%.3f".__mod__,
 		)
@@ -130,8 +149,24 @@ def create_hardest_class_tables(results_dir, output_dir, top_n=20):
 
 def create_evaluation_table(results_dir, output_dir):
 	rows = []
-	for dataset_name, filename in EVALUATION_FILES:
-		csv_path = results_dir / filename
+	history_files = [("Validation", results_dir / "val_history.csv")]
+	for csv_path in sorted(results_dir.glob("val_subset_history_*.csv")):
+		subset_key = csv_path.stem.removeprefix("val_subset_history_")
+		dataset_label = VALIDATION_SUBSET_LABELS.get(
+			subset_key,
+			f"Validation subset: {subset_key.replace('_', ' ').title()}",
+		)
+		history_files.append((dataset_label, csv_path))
+
+	for csv_path in sorted(results_dir.glob("test_history_*.csv")):
+		dataset_key = csv_path.stem.removeprefix("test_history_")
+		dataset_label = TEST_DATASET_LABELS.get(
+			dataset_key,
+			f"{dataset_key.replace('_', ' ').title()} test",
+		)
+		history_files.append((dataset_label, csv_path))
+
+	for dataset_name, csv_path in history_files:
 		if not csv_path.is_file():
 			continue
 
@@ -139,11 +174,7 @@ def create_evaluation_table(results_dir, output_dir):
 		if dataframe.empty:
 			continue
 		latest = dataframe.iloc[-1]
-		if dataset_name == "Validation" in dataframe.columns:
-			dataset_label = f"Validation"
-		else:
-			dataset_label = dataset_name
-		row = {"Dataset": dataset_label}
+		row = {"Dataset": dataset_name}
 		for metric in METRIC_COLUMNS:
 			if metric in dataframe.columns:
 				row[metric] = latest[metric]
@@ -175,7 +206,7 @@ def create_evaluation_table(results_dir, output_dir):
 	return output_path
 
 
-def generate_latex_tables(results_dir, output_dir=None, top_n=20):
+def generate_latex_tables(results_dir, output_dir=None, top_n=20, dataset_key="val"):
 	results_dir = Path(results_dir)
 	output_dir = Path(output_dir) if output_dir else results_dir
 	if top_n <= 0:
@@ -184,7 +215,12 @@ def generate_latex_tables(results_dir, output_dir=None, top_n=20):
 		raise FileNotFoundError(f"Results directory does not exist: {results_dir}")
 
 	output_dir.mkdir(parents=True, exist_ok=True)
-	created = create_hardest_class_tables(results_dir, output_dir, top_n)
+	created = create_hardest_class_tables(
+		results_dir,
+		output_dir,
+		top_n,
+		dataset_key,
+	)
 	evaluation_table = create_evaluation_table(results_dir, output_dir)
 	if evaluation_table is not None:
 		created.append(evaluation_table)

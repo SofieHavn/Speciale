@@ -1,0 +1,218 @@
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import cast
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn.functional as F
+import torchvision.models as models
+from PIL import Image
+from torchvision import transforms
+
+PROJECT_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from modeling.models.vanilla_single import VanillaSingle
+
+class HierarchicalGradCAM:
+    def __init__(self, model, target_layer):
+        self.model = model
+        self.target_layer = target_layer
+        self.gradients = None
+        self.activations = None
+
+        self.forward_handle = self.target_layer.register_forward_hook(
+            self.save_activation
+        )
+
+    def save_activation(self, module, input, output):
+        self.activations = output.detach()
+        output.register_hook(self.save_gradient)
+
+    def save_gradient(self, gradient):
+        self.gradients = gradient.detach()
+
+    def generate(self, input_tensor, level="species", class_idx=None):
+        self.model.eval()
+        
+        preds = self.model(input_tensor)
+        output = preds[level]
+        
+        if class_idx is None:
+            class_idx = output.argmax(dim=1).item()
+            
+        self.model.zero_grad()
+        score = output[0, class_idx]
+        score.backward()
+
+        if self.gradients is None or self.activations is None:
+            raise RuntimeError("Grad-CAM hooks did not capture activations and gradients")
+        gradients = self.gradients[0]
+        activations = self.activations[0]
+        weights = gradients.mean(dim=(1, 2))  # (C,)
+        cam = (weights[:, None, None] * activations).sum(dim=0)
+        cam = F.relu(cam)
+        if cam.max() > 0:
+            cam = cam / cam.max()
+
+        return cam.cpu().numpy(), class_idx
+
+    def close(self):
+        self.forward_handle.remove()
+
+def overlay_cam_on_image(image_path, cam, alpha=0.5):
+    with Image.open(image_path) as image_file:
+        image = image_file.convert("RGB")
+        cam_pixels: np.ndarray = np.asarray(255 * cam, dtype=np.uint8)
+        cam_image = Image.fromarray(cam_pixels).resize(
+            image.size,
+            Image.Resampling.BILINEAR,
+        )
+        cam_resized = np.asarray(cam_image, dtype=np.float32) / 255.0
+        heatmap = plt.get_cmap("jet")(cam_resized)[..., :3]
+        image_array = np.asarray(image, dtype=np.float32) / 255.0
+        return np.uint8(
+            255 * np.clip(alpha * heatmap + (1 - alpha) * image_array, 0, 1)
+        )
+
+
+def load_label_mappings(hierarchy_path):
+    hierarchy = pd.read_csv(hierarchy_path)
+    levels = ("order", "family", "genus", "species")
+    return {
+        level: {
+            name: index
+            for index, name in enumerate(sorted(hierarchy[level].dropna().unique()))
+        }
+        for level in levels
+    }
+
+
+def load_model(checkpoint_path, class_counts, device):
+    backbone = models.resnet50(weights=None)
+    checkpoint = torch.load(
+        checkpoint_path,
+        map_location=device,
+        weights_only=True,
+    )
+    state_dict = checkpoint["model_state_dict"]
+    checkpoint_class_counts = {
+        level: state_dict[f"{level}_classifier.weight"].shape[0]
+        for level in class_counts
+    }
+    for level, class_count in class_counts.items():
+        if checkpoint_class_counts[level] < class_count:
+            raise ValueError(
+                f"Checkpoint {checkpoint_path} has {checkpoint_class_counts[level]} "
+                f"{level} outputs but hierarchy requires {class_count}"
+            )
+
+    model = VanillaSingle(backbone, checkpoint_class_counts).to(device)
+    model.load_state_dict(state_dict)
+    model.eval()
+    return model
+
+
+def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
+                 target_species="Xylocopa iris"):
+    for path in (image_path, checkpoint_path, hierarchy_path):
+        if not path.is_file():
+            raise FileNotFoundError(f"Required file does not exist: {path}")
+
+    mappings = load_label_mappings(hierarchy_path)
+    if target_species not in mappings["species"]:
+        raise ValueError(
+            f"Species {target_species!r} is not in the hierarchy at {hierarchy_path}"
+        )
+    class_counts = {level: len(mapping) for level, mapping in mappings.items()}
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    model = load_model(checkpoint_path, class_counts, device)
+
+    transform = transforms.Compose([
+        transforms.Resize((224, 224)),
+        transforms.ToTensor(),
+        transforms.Normalize(
+            (0.485, 0.456, 0.406),
+            (0.229, 0.224, 0.225),
+        ),
+    ])
+    with Image.open(image_path) as image_file:
+        image = image_file.convert("RGB")
+        transformed_image = cast(torch.Tensor, transform(image))
+        input_tensor = transformed_image.unsqueeze(0).to(device)
+
+    grad_cam = HierarchicalGradCAM(model, model.features[-1])
+    try:
+        cam, target_class_idx = grad_cam.generate(
+            input_tensor,
+            level="species",
+            class_idx=mappings["species"][target_species],
+        )
+    finally:
+        grad_cam.close()
+
+    with torch.no_grad():
+        predictions = model(input_tensor)
+    index_to_name = {
+        level: {index: name for name, index in mapping.items()}
+        for level, mapping in mappings.items()
+    }
+    print(f"Device: {device}")
+    print(f"Grad-CAM target: {target_species} (class {target_class_idx})")
+    for level, logits in predictions.items():
+        predicted_idx = int(logits.argmax(dim=1).item())
+        predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
+        print(f"Predicted {level}: {predicted_name}")
+
+    overlay = overlay_cam_on_image(str(image_path), cam)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig, axes = plt.subplots(1, 2, figsize=(12, 6))
+    with Image.open(image_path) as image_file:
+        axes[0].imshow(image_file.convert("RGB"))
+    axes[0].set_title("Input image")
+    axes[1].imshow(overlay)
+    axes[1].set_title(f"Grad-CAM: {target_species}")
+    for axis in axes:
+        axis.axis("off")
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print(f"Saved Grad-CAM visualization: {output_path}")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Generate a species Grad-CAM visualization for one insect image."
+    )
+    parser.add_argument("--image", type=Path, required=True)
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=PROJECT_ROOT / "data/gbif/insects/checkpoints/vanilla_single/best_checkpoint_epoch_1.pt",
+    )
+    parser.add_argument(
+        "--hierarchy",
+        type=Path,
+        default=PROJECT_ROOT / "data/gbif/insects/occurrences.csv",
+    )
+    parser.add_argument("--target-species", default="Xylocopa iris")
+    parser.add_argument("--output", type=Path, default=None)
+    args = parser.parse_args()
+
+    output_path = args.output or args.image.with_name(
+        f"{args.image.stem}_gradcam.png"
+    )
+    run_grad_cam(
+        args.image,
+        args.checkpoint,
+        args.hierarchy,
+        output_path,
+        args.target_species,
+    )
+
+if __name__ == "__main__":
+    main()

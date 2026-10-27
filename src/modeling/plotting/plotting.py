@@ -1,10 +1,16 @@
+import argparse
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 import pandas as pd
 import torch
 from PIL import Image
+
+PROJECT_SRC = Path(__file__).resolve().parents[2]
+if str(PROJECT_SRC) not in sys.path:
+    sys.path.insert(0, str(PROJECT_SRC))
 
 from config import COLOR_PALETTE
 
@@ -77,83 +83,85 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
-    def plot_confusion_matrix(
+    def plot_hierarchical_performance_heatmap(
         self,
-        confusion,
-        filename="species_confusion_matrix.png",
-        title="Species confusion matrix",
+        performance_df,
+        top_n=30,
+        filename="species_hierarchical_performance_heatmap.png",
     ):
-        if confusion.empty:
+        required_columns = {"class_name", "support", "species_accuracy"}
+        missing_columns = required_columns - set(performance_df.columns)
+        if missing_columns:
+            raise ValueError(
+                "Species performance data is missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+        if top_n <= 0:
+            raise ValueError("top_n must be greater than zero")
+
+        metric_columns = [
+            "order_accuracy",
+            "family_accuracy",
+            "genus_accuracy",
+            "species_accuracy",
+            "fpa",
+            "tice",
+        ]
+        available_columns = [
+            column for column in metric_columns if column in performance_df.columns
+        ]
+        selected = (
+            performance_df.loc[performance_df["support"] > 0]
+            .sort_values("species_accuracy", ascending=True)
+            .head(top_n)
+        )
+        if selected.empty:
             return None
 
-        figure_size = max(8, min(18, len(confusion) * 0.65))
-        fig, ax = plt.subplots(figsize=(figure_size, figure_size))
-        image = ax.imshow(
-            confusion.to_numpy(),
-            interpolation="nearest",
-            cmap=self.confusion_cmap,
+        heatmap_data = selected.set_index("class_name")[available_columns]
+        values = heatmap_data.to_numpy(dtype=float)
+        fig, ax = plt.subplots(
+            figsize=(10, max(6, len(heatmap_data) * 0.3))
         )
-        fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
-
-        x_labels = [str(label) for label in confusion.columns]
-        y_labels = [str(label) for label in confusion.index]
-        ax.set(
-            xlabel="Predicted class",
-            ylabel="True class",
-            title=title,
-        )
-        ax.set_xticks(range(len(x_labels)), labels=x_labels)
-        ax.set_yticks(range(len(y_labels)), labels=y_labels)
-        plt.setp(ax.get_xticklabels(), rotation=90, ha="center")
-        fig.tight_layout()
-
-        output_path = self.output_dir / filename
-        fig.savefig(output_path, dpi=200, bbox_inches="tight")
-        plt.close(fig)
-        return output_path
-
-    def plot_single_species_confusion(
-        self,
-        confusion,
-        true_species,
-        filename="species_confusion_xylocopa_iris.png",
-    ):
-        if confusion.empty or len(confusion) != 1:
-            return None
-
-        values = confusion.to_numpy()
-        fig, ax = plt.subplots(figsize=(9, 2.8))
         image = ax.imshow(
             values,
-            interpolation="nearest",
             aspect="auto",
-            cmap=self.confusion_cmap,
+            cmap="coolwarm",
+            vmin=0.0,
+            vmax=1.0,
         )
-        fig.colorbar(image, ax=ax, fraction=0.035, pad=0.04)
+        ax.set_xticks(range(len(available_columns)))
+        ax.set_xticklabels(
+            [column.removesuffix("_accuracy").replace("_", " ").title()
+             for column in available_columns]
+        )
+        ax.set_yticks(range(len(heatmap_data)))
+        ax.set_yticklabels(heatmap_data.index.astype(str))
+        ax.set_title(f"Hierarchical Performance: {len(heatmap_data)} Hardest Species")
+        ax.set_xlabel("Taxonomic Level / Metric")
+        ax.set_ylabel("Species")
+        ax.tick_params(axis="x", labelrotation=45)
+        for label in ax.get_xticklabels():
+            label.set_horizontalalignment("right")
 
-        column_labels = [str(label) for label in confusion.columns]
-        ax.set_xticks(range(len(column_labels)), labels=column_labels)
-        ax.set_yticks([0], labels=[true_species])
-        ax.set_xlabel("Prediction outcome")
-        ax.set_ylabel("True species")
-        ax.set_title(f"Predictions for {true_species}")
-        plt.setp(ax.get_xticklabels(), rotation=15, ha="right")
+        for row_index in range(values.shape[0]):
+            for column_index in range(values.shape[1]):
+                value = values[row_index, column_index]
+                if pd.notna(value):
+                    ax.text(
+                        column_index,
+                        row_index,
+                        f"{value:.2f}",
+                        ha="center",
+                        va="center",
+                    )
 
-        threshold = values.max() / 2 if values.size else 0
-        for column_index, value in enumerate(values[0]):
-            ax.text(
-                column_index,
-                0,
-                str(int(value)),
-                ha="center",
-                va="center",
-                color="white" if value > threshold else "black",
-                fontweight="bold",
-            )
-
+        colorbar = fig.colorbar(image, ax=ax)
+        colorbar.set_label("Score")
         fig.tight_layout()
+
         output_path = self.output_dir / filename
-        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        fig.savefig(output_path, dpi=300, bbox_inches="tight")
         plt.close(fig)
         return output_path
 
@@ -336,3 +344,171 @@ class ModelPlotter:
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
         return output_path
+
+    def plot_cross_dataset_species_examples(
+        self,
+        misclassifications,
+        gbif_reference,
+        filename="species_cross_dataset_examples.png",
+        max_examples=5,
+    ):
+        required_mistake_columns = {
+            "image_path",
+            "true_species",
+            "predicted_species",
+        }
+        missing_mistake_columns = required_mistake_columns - set(
+            misclassifications.columns
+        )
+        if missing_mistake_columns:
+            raise ValueError(
+                "Misclassification data is missing columns: "
+                f"{sorted(missing_mistake_columns)}"
+            )
+        required_reference_columns = {"image_path", "species"}
+        missing_reference_columns = required_reference_columns - set(
+            gbif_reference.columns
+        )
+        if missing_reference_columns:
+            raise ValueError(
+                "GBIF reference data is missing columns: "
+                f"{sorted(missing_reference_columns)}"
+            )
+        if max_examples <= 0:
+            raise ValueError("max_examples must be greater than zero")
+        if misclassifications.empty:
+            return None
+
+        selected = misclassifications.copy()
+        selected["true_species"] = selected["true_species"].astype("string")
+        selected["predicted_species"] = selected["predicted_species"].astype("string")
+        selected = selected.drop_duplicates("true_species").head(max_examples)
+
+        references = gbif_reference.dropna(subset=["species", "image_path"])
+        reference_paths = {}
+        for species, rows in references.groupby("species", sort=False):
+            existing_paths = [
+                str(path)
+                for path in rows["image_path"]
+                if Path(str(path)).is_file()
+            ]
+            if existing_paths:
+                reference_paths[str(species)] = existing_paths[0]
+
+        fig, axes = plt.subplots(
+            max_examples,
+            3,
+            figsize=(15, 3.8 * max_examples),
+            squeeze=False,
+        )
+        column_titles = (
+            "Mispredicted input",
+            "GBIF reference: true species",
+            "GBIF reference: predicted species",
+        )
+        for axis, title in zip(axes[0], column_titles):
+            axis.set_title(title, fontsize=12, fontweight="bold")
+
+        for row_index, (_, mistake) in enumerate(selected.iterrows()):
+            true_species = str(mistake["true_species"])
+            predicted_species = str(mistake["predicted_species"])
+            row_axes = axes[row_index]
+            image_specs = (
+                (mistake["image_path"], f"True label: {true_species}"),
+                (
+                    reference_paths.get(true_species),
+                    f"GBIF: {true_species}",
+                ),
+                (
+                    reference_paths.get(predicted_species),
+                    f"GBIF prediction: {predicted_species}",
+                ),
+            )
+
+            for axis, (image_path, title) in zip(row_axes, image_specs):
+                axis.axis("off")
+                axis.set_xlabel(title, fontsize=9, labelpad=5)
+                if image_path is None or pd.isna(image_path):
+                    axis.text(
+                        0.5,
+                        0.5,
+                        "No GBIF reference image found",
+                        ha="center",
+                        va="center",
+                        wrap=True,
+                    )
+                    continue
+                try:
+                    with Image.open(image_path) as image:
+                        axis.imshow(image.convert("RGB"))
+                except (OSError, TypeError, ValueError) as error:
+                    axis.text(
+                        0.5,
+                        0.5,
+                        f"Could not load image\n{error}",
+                        ha="center",
+                        va="center",
+                        wrap=True,
+                    )
+
+        for row_index in range(len(selected), max_examples):
+            for axis in axes[row_index]:
+                axis.axis("off")
+
+        fig.suptitle(
+            "Cross-dataset species misclassifications",
+            fontsize=16,
+        )
+        fig.tight_layout(rect=(0, 0, 1, 0.985))
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=180, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=(
+            "Plot source-dataset misclassifications beside GBIF images for "
+            "their true and predicted species."
+        )
+    )
+    parser.add_argument(
+        "--misclassifications",
+        type=Path,
+        required=True,
+        help="Species misclassification CSV from any supported dataset.",
+    )
+    parser.add_argument(
+        "--gbif_reference_csv",
+        type=Path,
+        required=True,
+        help="GBIF manifest CSV containing image_path and species columns.",
+    )
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--domain", choices=("plants", "insects"), default="insects")
+    parser.add_argument("--max_examples", type=int, default=5)
+    args = parser.parse_args()
+
+    for path in (args.misclassifications, args.gbif_reference_csv):
+        if not path.is_file():
+            parser.error(f"Input CSV does not exist: {path}")
+
+    misclassifications = pd.read_csv(args.misclassifications)
+    gbif_reference = pd.read_csv(args.gbif_reference_csv)
+    output_path = args.output.resolve()
+    plotter = ModelPlotter(output_path.parent, domain=args.domain)
+    result = plotter.plot_cross_dataset_species_examples(
+        misclassifications,
+        gbif_reference,
+        filename=output_path.name,
+        max_examples=args.max_examples,
+    )
+    if result is None:
+        print("No misclassifications available to plot.")
+    else:
+        print(f"Saved {result}")
+
+
+if __name__ == "__main__":
+    main()
