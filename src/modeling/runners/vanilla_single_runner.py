@@ -114,7 +114,7 @@ if args.domain == "insects":
 
 # todo: skriv de rigitge file paths 
 if args.domain == "plants":
-    crop_and_weed_bbox_path = Path("/home/gdx888/cnw/bboxes") 
+    crop_and_weed_bbox_path = Path("/home/gdx888/cnw/bboxes/Scientific") 
     crop_and_weed_path_images =  Path("/home/gdx888/cnw2") 
     crop_and_weed_path_hiarchy =  Path("/home/gdx888/Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv")
 
