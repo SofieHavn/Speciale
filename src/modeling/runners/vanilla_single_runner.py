@@ -413,5 +413,3 @@ trainer.save_evaluation_histories(
     test_histories=test_histories,
     validation_subset_histories=validation_subset_histories,
 )
-
-

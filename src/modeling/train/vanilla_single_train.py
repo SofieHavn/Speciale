@@ -358,7 +358,8 @@ class VanillaSingleTrainer(AbstractTrainer):
         }
 
     def save_analysis(self, results, mappings, output_dir, dataset_key):
-        self.analyzer.save(results, mappings, output_dir, dataset_key)
+        analysis = results.get("analysis", results)
+        self.analyzer.save(analysis, mappings, output_dir, dataset_key)
 
     def _to_number(self, value):
         if isinstance(value, torch.Tensor):
