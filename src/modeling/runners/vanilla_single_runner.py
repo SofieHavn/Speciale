@@ -318,8 +318,6 @@ trainer = VanillaSingleTrainer(
 )
 
 
-
-
 training_history = []
 
 if not args.evaluate_only:
@@ -391,81 +389,12 @@ if not args.evaluate_only:
 if args.analyze:
     print("\nRunning model analysis...")
     results = trainer.analyze(valloader)
-    val_history = results["metrics"]
+    trainer.save_analysis(results, mappings, output_dir, "val")
 
-    for level, df in results["analysis"]["classes"].items():
 
-        #TODO er ikke helt sikker på det her er rigtigt
-        id_to_name = {idx: name for name, idx in mappings[level].items()}
-        df["class_name"] = df["class_id"].map(id_to_name)
-        df.to_csv(
-            output_dir / f"{level}_performance.csv",
-            index=False
-        )
+print("Evaluating on validation set")
+val_history = trainer.evaluate(valloader, evaluate_at)
 
-        hard_classes = (
-            df[df["support"] > 0]
-            .sort_values("f1")
-            .head(20)
-        )
-
-        hard_classes.to_csv(
-            output_dir / f"{level}_hard_classes.csv",
-            index=False
-        )
-
-        print(f"\n{level.upper()} - Hardest classes")
-        print(hard_classes.to_string(index=False))
-
-    # Confusion matrix for the 20 hardest species
-    species_df = results["analysis"]["classes"]["species"]
-
-    hardest_species = (
-        species_df[species_df["support"] > 0]
-        .sort_values("f1")
-        .head(20)["class_id"]
-        .tolist()
-    )
-
-    cm = results["analysis"]["confusion"]["species"]
-
-    cm_top20 = cm.loc[hardest_species, hardest_species]
-    id_to_name = {
-        idx: name for name, idx in mappings["species"].items()
-    }
-
-    cm_top20 = cm_top20.rename(
-        index=id_to_name,
-        columns=id_to_name
-    )
-    cm_top20.to_csv(
-        output_dir / "species_confusion_top20.csv"
-    )
-    # Save misclassified species with image paths
-    mistakes = results["analysis"]["misclassifications"].copy()
-
-    id_to_name = {
-        idx: name for name, idx in mappings["species"].items()
-    }
-
-    mistakes["true_species"] = mistakes["true_class_id"].map(id_to_name)
-    mistakes["predicted_species"] = mistakes["predicted_class_id"].map(id_to_name)
-    correct_examples = results["analysis"]["correct_examples"].copy()
-    correct_examples["true_species"] = correct_examples["true_class_id"].map(id_to_name)
-    mistakes.to_csv(
-        output_dir / "species_misclassifications.csv",
-        index=False
-    )
-    correct_examples.to_csv(
-        output_dir / "species_correct_examples.csv",
-        index=False
-    )
-    
-    print(f"\nAnalysis saved to: {output_dir}")
-else:
-    print("Evaluating on validation set")
-    val_history = trainer.evaluate(valloader, evaluate_at)
-    
 
 if args.domain == "insects":
   # Run evaluation on test sets

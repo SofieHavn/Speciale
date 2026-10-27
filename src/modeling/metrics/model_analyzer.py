@@ -95,7 +95,60 @@ class ModelAnalyzer:
                 level: self.analyze_confusion(level)
                 for level in self.levels
             },
-            "misclassifications": self.analyze_misclassifications("species"),
-            "correct_examples": self.analyze_correct_examples("species"),
+            "misclassifications": {
+                level: self.analyze_misclassifications(level)
+                for level in self.levels
+            },
+            "correct_examples": {
+                level: self.analyze_correct_examples(level)
+                for level in self.levels
+            },
 
         }
+
+    def save(self, results, mappings, output_dir, dataset_key):         
+        for level, df in results["analysis"]["classes"].items():
+    
+            id_to_name = {idx: name for name, idx in mappings[level].items()}
+            df["class_name"] = df["class_id"].map(id_to_name)
+            df.to_csv(
+                output_dir / f"{dataset_key}_{level}_performance.csv",
+                index=False
+            )
+    
+            hard_classes = (
+                df[df["support"] > 0]
+                .sort_values("f1")
+                .head(20)
+            )
+    
+            hard_classes.to_csv(
+                output_dir / f"{dataset_key}_{level}_hard_classes.csv",
+                index=False
+            )
+    
+            print(f"\n{level.upper()} - Hardest classes")
+            print(hard_classes.to_string(index=False))
+    
+    
+        for level in mappings:
+            id_to_name = {
+                idx: name for name, idx in mappings[level].items()
+            }
+            mistakes = results["analysis"]["misclassifications"][level].copy()
+            correct_examples = results["analysis"]["correct_examples"][level].copy()
+    
+            mistakes[f"true_{level}"] = mistakes["true_class_id"].map(id_to_name)
+            mistakes[f"predicted_{level}"] = mistakes["predicted_class_id"].map(id_to_name)
+            correct_examples[f"true_{level}"] = correct_examples["true_class_id"].map(id_to_name)
+    
+            mistakes.to_csv(
+                output_dir / f"{dataset_key}_{level}_misclassifications.csv",
+                index=False
+            )
+            correct_examples.to_csv(
+                output_dir / f"{dataset_key}_{level}_correct_examples.csv",
+                index=False
+            )
+        
+        print(f"\nAnalysis for {dataset_key} saved to: {output_dir}")

@@ -311,5 +311,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             "metrics": metrics,
             "analysis": analysis
         }
-    
+
+    def save_analysis(self, results, mappings, output_dir, dataset_key):
+        self.analyzer.save(results, mappings, output_dir, dataset_key)
 
