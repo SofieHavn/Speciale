@@ -77,6 +77,88 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    def plot_hierarchical_performance_heatmap(
+        self,
+        performance_df,
+        top_n=30,
+        filename="species_hierarchical_performance_heatmap.png",
+    ):
+        required_columns = {"class_name", "support", "species_accuracy"}
+        missing_columns = required_columns - set(performance_df.columns)
+        if missing_columns:
+            raise ValueError(
+                "Species performance data is missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+        if top_n <= 0:
+            raise ValueError("top_n must be greater than zero")
+
+        metric_columns = [
+            "order_accuracy",
+            "family_accuracy",
+            "genus_accuracy",
+            "species_accuracy",
+            "fpa",
+            "tice",
+        ]
+        available_columns = [
+            column for column in metric_columns if column in performance_df.columns
+        ]
+        selected = (
+            performance_df.loc[performance_df["support"] > 0]
+            .sort_values("species_accuracy", ascending=True)
+            .head(top_n)
+        )
+        if selected.empty:
+            return None
+
+        heatmap_data = selected.set_index("class_name")[available_columns]
+        values = heatmap_data.to_numpy(dtype=float)
+        fig, ax = plt.subplots(
+            figsize=(10, max(6, len(heatmap_data) * 0.3))
+        )
+        image = ax.imshow(
+            values,
+            aspect="auto",
+            cmap="coolwarm",
+            vmin=0.0,
+            vmax=1.0,
+        )
+        ax.set_xticks(range(len(available_columns)))
+        ax.set_xticklabels(
+            [column.removesuffix("_accuracy").replace("_", " ").title()
+             for column in available_columns]
+        )
+        ax.set_yticks(range(len(heatmap_data)))
+        ax.set_yticklabels(heatmap_data.index.astype(str))
+        ax.set_title(f"Hierarchical Performance: {len(heatmap_data)} Hardest Species")
+        ax.set_xlabel("Taxonomic Level / Metric")
+        ax.set_ylabel("Species")
+        ax.tick_params(axis="x", labelrotation=45)
+        for label in ax.get_xticklabels():
+            label.set_horizontalalignment("right")
+
+        for row_index in range(values.shape[0]):
+            for column_index in range(values.shape[1]):
+                value = values[row_index, column_index]
+                if pd.notna(value):
+                    ax.text(
+                        column_index,
+                        row_index,
+                        f"{value:.2f}",
+                        ha="center",
+                        va="center",
+                    )
+
+        colorbar = fig.colorbar(image, ax=ax)
+        colorbar.set_label("Score")
+        fig.tight_layout()
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=300, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
     def plot_species_prediction_donut(
         self,
         prediction_counts,

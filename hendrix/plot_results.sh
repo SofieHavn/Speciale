@@ -17,4 +17,15 @@ export MPLBACKEND=Agg
 
 python -u src/modeling/runners/plot_results_runner.py \
   --results_dir /home/wzp568/insects/analysis_results \
-  --domain insects
+  --domain insects \
+  --dataset_key val
+
+python -u src/modeling/runners/plot_results_runner.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects \
+  --dataset_key ip102_test
+
+python -u src/modeling/runners/plot_results_runner.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects \
+  --dataset_key bjerge_test

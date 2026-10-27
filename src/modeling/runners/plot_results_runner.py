@@ -74,15 +74,23 @@ def main():
         default="Xylocopa iris",
         help="True species to focus on in the confusion plot.",
     )
+
+    parser.add_argument(
+        "--dataset_key",
+        default="val",
+        help="Dataset key used in analysis filenames, such as val or test.",
+    )
+
     args = parser.parse_args()
 
     results_dir = args.results_dir
     output_dir = args.output_dir or results_dir
     required_files = [
         "loss_history.csv",
-        "species_hard_classes.csv",
-        "species_misclassifications.csv",
-        "species_correct_examples.csv",
+        f"{args.dataset_key}_species_hard_classes.csv",
+        f"{args.dataset_key}_species_performance.csv",
+        f"{args.dataset_key}_species_misclassifications.csv",
+        f"{args.dataset_key}_species_correct_examples.csv",
     ]
     missing_files = [name for name in required_files if not (results_dir / name).is_file()]
     if missing_files:
@@ -96,17 +104,41 @@ def main():
     plotter = ModelPlotter(output_dir, domain=args.domain)
 
     loss_history = pd.read_csv(results_dir / "loss_history.csv")
-    mistakes = pd.read_csv(results_dir / "species_misclassifications.csv")
-    correct_examples = pd.read_csv(results_dir / "species_correct_examples.csv")
-    hardest_species = pd.read_csv(results_dir / "species_hard_classes.csv")
+    mistakes = pd.read_csv(
+        results_dir / f"{args.dataset_key}_species_misclassifications.csv"
+    )
+    correct_examples = pd.read_csv(
+        results_dir / f"{args.dataset_key}_species_correct_examples.csv"
+    )
+    hardest_species = pd.read_csv(
+        results_dir / f"{args.dataset_key}_species_hard_classes.csv"
+    )
+    species_performance = pd.read_csv(
+        results_dir / f"{args.dataset_key}_species_performance.csv"
+    )
     hardest_names = hardest_species["class_name"].tolist()
-    species_to_plot = [args.confusion_species]
+    species_to_plot = (
+        [args.confusion_species]
+        if args.confusion_species in hardest_names
+        else []
+    )
     species_to_plot.extend(
-        name for name in hardest_names if name != args.confusion_species
+        name for name in hardest_names if name not in species_to_plot
     )
     species_to_plot = species_to_plot[:5]
 
-    plots = [plotter.plot_loss_history(loss_history)]
+    plots = [
+        plotter.plot_loss_history(
+            loss_history,
+            filename=f"{args.dataset_key}_loss_curve.png",
+        ),
+        plotter.plot_hierarchical_performance_heatmap(
+            species_performance,
+            filename=(
+                f"{args.dataset_key}_species_hierarchical_performance_heatmap.png"
+            ),
+        ),
+    ]
     for species_name in species_to_plot:
         prediction_counts = build_single_species_prediction_counts(
             hardest_species,
@@ -115,14 +147,18 @@ def main():
         )
         file_slug = species_name.lower().replace(" ", "_")
         prediction_counts.to_csv(
-            output_dir / f"species_prediction_counts_{file_slug}.csv",
+            output_dir
+            / f"{args.dataset_key}_species_prediction_counts_{file_slug}.csv",
             index=False,
         )
         plots.append(
             plotter.plot_species_prediction_donut(
                 prediction_counts,
                 species_name,
-                filename=f"species_prediction_distribution_{file_slug}.png",
+                filename=(
+                    f"{args.dataset_key}_species_prediction_distribution_"
+                    f"{file_slug}.png"
+                ),
             )
         )
 
@@ -146,6 +182,7 @@ def main():
             correct_examples,
             id_to_name,
             hardest_class_ids=hardest_species["class_id"].tolist(),
+            filename=f"{args.dataset_key}_species_misclassification_examples.png",
         )
     )
 
@@ -155,7 +192,11 @@ def main():
         else:
             print("Skipped a plot because its input data was empty.")
 
-    for table_path in generate_latex_tables(results_dir, output_dir):
+    for table_path in generate_latex_tables(
+        results_dir,
+        output_dir,
+        dataset_key=args.dataset_key,
+    ):
         print(f"Saved {table_path}")
 
 
