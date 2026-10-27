@@ -80,6 +80,12 @@ def main():
         default="val",
         help="Dataset key used in analysis filenames, such as val or test.",
     )
+    parser.add_argument(
+        "--gbif_reference_csv",
+        type=Path,
+        default=None,
+        help="Optional GBIF manifest CSV containing image_path and species columns.",
+    )
 
     args = parser.parse_args()
 
@@ -107,6 +113,12 @@ def main():
     mistakes = pd.read_csv(
         results_dir / f"{args.dataset_key}_species_misclassifications.csv"
     )
+    if args.gbif_reference_csv is not None:
+        if not args.gbif_reference_csv.is_file():
+            raise FileNotFoundError(
+                f"GBIF reference manifest does not exist: {args.gbif_reference_csv}"
+            )
+        gbif_reference = pd.read_csv(args.gbif_reference_csv)
     correct_examples = pd.read_csv(
         results_dir / f"{args.dataset_key}_species_correct_examples.csv"
     )
@@ -185,6 +197,14 @@ def main():
             filename=f"{args.dataset_key}_species_misclassification_examples.png",
         )
     )
+    if args.gbif_reference_csv is not None:
+        plots.append(
+            plotter.plot_cross_dataset_species_examples(
+                mistakes,
+                gbif_reference,
+                filename=f"{args.dataset_key}_species_gbif_comparison.png",
+            )
+        )
 
     for plot_path in plots:
         if plot_path is not None:
