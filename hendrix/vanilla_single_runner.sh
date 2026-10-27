@@ -19,6 +19,6 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --skip_training \
     --analyze \
     --test \
-    --evaluate_at_epoch 25 \ 
+    --evaluate_at_epoch 25
 
 

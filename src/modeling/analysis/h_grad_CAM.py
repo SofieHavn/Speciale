@@ -94,13 +94,25 @@ def load_label_mappings(hierarchy_path):
 
 def load_model(checkpoint_path, class_counts, device):
     backbone = models.resnet50(weights=None)
-    model = VanillaSingle(backbone, class_counts).to(device)
     checkpoint = torch.load(
         checkpoint_path,
         map_location=device,
         weights_only=True,
     )
-    model.load_state_dict(checkpoint["model_state_dict"])
+    state_dict = checkpoint["model_state_dict"]
+    checkpoint_class_counts = {
+        level: state_dict[f"{level}_classifier.weight"].shape[0]
+        for level in class_counts
+    }
+    for level, class_count in class_counts.items():
+        if checkpoint_class_counts[level] < class_count:
+            raise ValueError(
+                f"Checkpoint {checkpoint_path} has {checkpoint_class_counts[level]} "
+                f"{level} outputs but hierarchy requires {class_count}"
+            )
+
+    model = VanillaSingle(backbone, checkpoint_class_counts).to(device)
+    model.load_state_dict(state_dict)
     model.eval()
     return model
 
@@ -145,12 +157,16 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
 
     with torch.no_grad():
         predictions = model(input_tensor)
+    index_to_name = {
+        level: {index: name for name, index in mapping.items()}
+        for level, mapping in mappings.items()
+    }
     print(f"Device: {device}")
     print(f"Grad-CAM target: {target_species} (class {target_class_idx})")
     for level, logits in predictions.items():
         predicted_idx = int(logits.argmax(dim=1).item())
-        index_to_name = {index: name for name, index in mappings[level].items()}
-        print(f"Predicted {level}: {index_to_name[predicted_idx]}")
+        predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
+        print(f"Predicted {level}: {predicted_name}")
 
     overlay = overlay_cam_on_image(str(image_path), cam)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,7 +213,6 @@ def main():
         output_path,
         args.target_species,
     )
-
 
 if __name__ == "__main__":
     main()
