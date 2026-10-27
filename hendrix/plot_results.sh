@@ -13,6 +13,8 @@ cd /home/wzp568/Speciale
 module load python/3.10.18
 source /home/wzp568/.venv/bin/activate
 
+export XDG_CACHE_HOME=/tmp/wzp568_cache
+mkdir -p /tmp/wzp568_cache
 export MPLBACKEND=Agg
 
 python -u src/modeling/runners/plot_results_runner.py \
