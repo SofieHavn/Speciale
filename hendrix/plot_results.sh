@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=plot_results
-#SBATCH --output=/home/gdx888/logs/plot_results_%j.out
-#SBATCH --error=/home/gdx888/logs/plot_results_%j.err
+#SBATCH --output=plot_results_%j.out
+#SBATCH --error=plot_results_%j.err
 #SBATCH --time=00:20:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G

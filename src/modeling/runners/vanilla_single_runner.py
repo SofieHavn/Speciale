@@ -1,5 +1,6 @@
 # https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/air/Airs_ours_resnet.py
 import sys
+import os
 from pathlib import Path
 from torch.utils.data import DataLoader
 import pandas as pd
@@ -215,8 +216,28 @@ if args.domain == "plants":
     srategy_cnw = CropAndWeedPreparationStrategy(str(crop_and_weed_bbox_path),str(crop_and_weed_path_images), str(crop_and_weed_path_hiarchy))
     dataset_cnw = CropAndWeed(strategy=srategy_cnw)
 
+    filtered_csv_path = "cnw_valid_indices.csv"
+
+    # Check if filtered indices already exist
+    if os.path.exists(filtered_csv_path):
+        print("Loading existing filtered indices...")
+        cnw_valid_idx = pd.read_csv(filtered_csv_path)["index"].tolist()
+
     # Filter Crop and Weed 
-    cnw_valid_idx = filter_ood_samples(dataset_cnw, mappings, "CNW")
+    #cnw_valid_idx = filter_ood_samples(dataset_cnw, mappings, "CNW")
+    else:
+        print("Filtering OOD samples...")
+        cnw_valid_idx = filter_ood_samples(dataset_cnw, mappings, "CNW")
+
+        # Save filtered indices
+        pd.DataFrame({
+            "index": cnw_valid_idx
+        }).to_csv(filtered_csv_path, index=False)
+
+
+
+
+
     dataset_cnw_filtered =  Subset(dataset_cnw, cnw_valid_idx)
     print(f"No OODs: Using {len(dataset_cnw_filtered)} samples out of {len(dataset_cnw)}")
 
