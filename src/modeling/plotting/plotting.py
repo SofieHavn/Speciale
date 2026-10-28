@@ -329,7 +329,6 @@ class ModelPlotter:
                     existing_paths[0] if existing_paths else None
                 )
 
-        fallback_species = []
         for species in sorted(debug_species):
             species_rows = misclassifications.loc[
                 misclassifications["true_species"].astype("string").str.strip()
@@ -350,8 +349,6 @@ class ModelPlotter:
                 f"selected for plot={bool(selected_species_ids)}; "
                 f"GBIF fallback image={gbif_paths.get(species)}"
             )
-            if species not in dataset_species:
-                fallback_species.append(species)
             if not species_rows.empty:
                 image_path = species_rows.iloc[0].get("image_path")
                 print(
@@ -374,10 +371,10 @@ class ModelPlotter:
                     "misclassification rows and ID/name mapping"
                 )
 
-        if not selected_class_ids and not fallback_species:
+        if not selected_class_ids:
             return None
 
-        row_count = max(max_examples, len(selected_class_ids) + len(fallback_species))
+        row_count = max_examples
         fig, axes = plt.subplots(row_count, 2, figsize=(12, 4 * row_count))
         axes = axes.reshape(row_count, 2)
 
@@ -432,13 +429,42 @@ class ModelPlotter:
 
             correct_image_path = correct_by_class.get(predicted_class_id)
             if correct_image_path is None:
-                right_axis.text(
-                    0.5,
-                    0.5,
-                    f"No correct example available\nfor {predicted_name}",
-                    ha="center",
-                    va="center",
-                )
+                gbif_image_path = gbif_paths.get(predicted_name)
+                if gbif_image_path is not None:
+                    try:
+                        with Image.open(gbif_image_path) as image:
+                            right_axis.imshow(self._prepare_plot_image(image))
+                        right_axis.set_title(
+                            f"{predicted_name} (GBIF)",
+                            color=self.colors["dark"],
+                            fontsize=12,
+                            fontweight="normal",
+                        )
+                        print(
+                            f"[species-misclassifications] using GBIF fallback "
+                            f"for predicted {predicted_name} in row for "
+                            f"{true_name}: {gbif_image_path}"
+                        )
+                    except (OSError, TypeError, ValueError) as error:
+                        print(
+                            f"[species-misclassifications] failed to open GBIF "
+                            f"fallback for predicted {predicted_name}: {error}"
+                        )
+                        right_axis.text(
+                            0.5,
+                            0.5,
+                            f"Could not load GBIF image\n{error}",
+                            ha="center",
+                            va="center",
+                        )
+                else:
+                    right_axis.text(
+                        0.5,
+                        0.5,
+                        f"No correct example available\nfor {predicted_name}",
+                        ha="center",
+                        va="center",
+                    )
             else:
                 try:
                     with Image.open(correct_image_path) as image:
@@ -452,61 +478,7 @@ class ModelPlotter:
                     right_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             right_axis.axis("off")
 
-        for fallback_index, species in enumerate(fallback_species):
-            row_index = len(selected_class_ids) + fallback_index
-            left_axis, right_axis = axes[row_index]
-            gbif_image_path = gbif_paths.get(species)
-            if gbif_image_path is None:
-                print(
-                    f"[species-misclassifications] {species}: no usable image "
-                    "found in the GBIF reference set"
-                )
-                right_axis.text(
-                    0.5,
-                    0.5,
-                    "No GBIF reference image found",
-                    ha="center",
-                    va="center",
-                )
-            else:
-                try:
-                    with Image.open(gbif_image_path) as image:
-                        right_axis.imshow(self._prepare_plot_image(image))
-                    right_axis.set_title(
-                        f"{species} (GBIF)",
-                        color=self.colors["dark"],
-                        fontsize=12,
-                        fontweight="normal",
-                    )
-                    print(
-                        f"[species-misclassifications] using GBIF fallback for "
-                        f"{species}: {gbif_image_path}"
-                    )
-                except (OSError, TypeError, ValueError) as error:
-                    print(
-                        f"[species-misclassifications] failed to open GBIF "
-                        f"fallback for {species}: {error}"
-                    )
-                    right_axis.text(
-                        0.5,
-                        0.5,
-                        f"Could not load GBIF image\n{error}",
-                        ha="center",
-                        va="center",
-                    )
-            left_axis.text(
-                0.5,
-                0.5,
-                "No misclassified image in this dataset",
-                ha="center",
-                va="center",
-            )
-            left_axis.axis("off")
-            right_axis.axis("off")
-
-        for row_index in range(
-            len(selected_class_ids) + len(fallback_species), row_count
-        ):
+        for row_index in range(len(selected_class_ids), row_count):
             axes[row_index, 0].axis("off")
             axes[row_index, 1].axis("off")
 
