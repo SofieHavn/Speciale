@@ -18,4 +18,4 @@ mkdir -p "$tex_files_dir"
 scp "$remote_host:$remote_dir/*.png" "$image_files_dir/"
 scp "$remote_host:$remote_dir/*.tex" "$tex_files_dir/"
 
-printf 'Copied plot images and LaTeX tables to %s and %s\n' "$image_files_dir" "$tex_files_dir!
+printf 'Copied plot images and LaTeX tables to %s and %s\n' "$image_files_dir" "$tex_files_dir"

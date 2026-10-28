@@ -134,11 +134,16 @@ def create_hardest_class_tables(results_dir, output_dir, top_n=20, dataset_key="
 		table = dataframe[columns].rename(
 			columns=column_labels
 		)
+		caption = (
+			f"{top_n} hardest {level} classes by F1 score"
+			if len(dataframe) == top_n
+			else f"Hardest {level} classes by F1 score"
+		)
 		output_path = output_dir / f"{dataset_key}_{level}_hardest_classes.tex"
 		_write_latex_table(
 			table,
 			output_path,
-			caption=f"{top_n} hardest {level} classes by F1 score",
+			caption=caption,
 			label=f"tab:{level}-hardest-classes",
 			float_format="%.3f".__mod__,
 		)
