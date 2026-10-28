@@ -2,7 +2,7 @@
 #SBATCH --job-name=plot_results
 #SBATCH --output=/home/wzp568/logs/plot_results_%j.out
 #SBATCH --error=/home/wzp568/logs/plot_results_%j.err
-#SBATCH --time=00:20:00
+#SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 
