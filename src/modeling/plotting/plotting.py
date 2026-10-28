@@ -419,6 +419,7 @@ class ModelPlotter:
                     f"Misclassified: {true_name} predicted as {predicted_name}",
                     color=self.colors["dark"],
                     fontsize=12,
+                    fontweight="normal",
                 )
             except (OSError, TypeError, ValueError) as error:
                 if true_name in debug_species:
@@ -460,7 +461,7 @@ class ModelPlotter:
                     f"[species-misclassifications] {species}: no usable image "
                     "found in the GBIF reference set"
                 )
-                left_axis.text(
+                right_axis.text(
                     0.5,
                     0.5,
                     "No GBIF reference image found",
@@ -470,11 +471,12 @@ class ModelPlotter:
             else:
                 try:
                     with Image.open(gbif_image_path) as image:
-                        left_axis.imshow(self._prepare_plot_image(image))
-                    left_axis.set_title(
+                        right_axis.imshow(self._prepare_plot_image(image))
+                    right_axis.set_title(
                         f"{species} (GBIF)",
                         color=self.colors["dark"],
                         fontsize=12,
+                        fontweight="normal",
                     )
                     print(
                         f"[species-misclassifications] using GBIF fallback for "
@@ -485,17 +487,17 @@ class ModelPlotter:
                         f"[species-misclassifications] failed to open GBIF "
                         f"fallback for {species}: {error}"
                     )
-                    left_axis.text(
+                    right_axis.text(
                         0.5,
                         0.5,
                         f"Could not load GBIF image\n{error}",
                         ha="center",
                         va="center",
                     )
-            right_axis.text(
+            left_axis.text(
                 0.5,
                 0.5,
-                "No example in this dataset",
+                "No misclassified image in this dataset",
                 ha="center",
                 va="center",
             )
