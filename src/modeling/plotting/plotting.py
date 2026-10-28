@@ -312,11 +312,28 @@ class ModelPlotter:
                 )
 
         gbif_paths = {}
+        references = None
         if gbif_reference is not None and {"species", "image_path"}.issubset(
             gbif_reference.columns
         ):
             references = gbif_reference.dropna(subset=["species", "image_path"])
-            for species in debug_species:
+            requested_species = set()
+            for class_id in selected_class_ids:
+                class_mistakes = misclassifications.loc[
+                    misclassifications["true_class_id"] == class_id
+                ]
+                if class_mistakes.empty:
+                    continue
+                predicted_name = class_mistakes.iloc[0].get("predicted_species")
+                if predicted_name is None or pd.isna(predicted_name):
+                    predicted_name = id_to_name.get(
+                        int(class_mistakes.iloc[0]["predicted_class_id"])
+                    )
+                if predicted_name is not None and not pd.isna(predicted_name):
+                    requested_species.add(str(predicted_name).strip())
+            requested_species.update(debug_species)
+
+            for species in requested_species:
                 species_rows = references.loc[
                     references["species"].astype(str).str.strip() == species
                 ]
@@ -328,6 +345,12 @@ class ModelPlotter:
                 gbif_paths[species] = (
                     existing_paths[0] if existing_paths else None
                 )
+                if species not in debug_species:
+                    print(
+                        f"[species-misclassifications] GBIF fallback lookup "
+                        f"for {species}: {len(species_rows)} matching rows, "
+                        f"image={gbif_paths[species]}"
+                    )
 
         for species in sorted(debug_species):
             species_rows = misclassifications.loc[
@@ -429,7 +452,7 @@ class ModelPlotter:
 
             correct_image_path = correct_by_class.get(predicted_class_id)
             if correct_image_path is None:
-                gbif_image_path = gbif_paths.get(predicted_name)
+                gbif_image_path = gbif_paths.get(str(predicted_name).strip())
                 if gbif_image_path is not None:
                     try:
                         with Image.open(gbif_image_path) as image:
