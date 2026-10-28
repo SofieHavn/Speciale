@@ -149,7 +149,7 @@ class ModelPlotter:
                 "genus_accuracy": "Genus acc",
                 "species_accuracy": "Species acc",
                 "fpa": "FPA",
-                "tice": "TICE (lower is better)",
+                "tice": "TICE",
             }[column]
             for column in available_columns
         )
@@ -175,7 +175,7 @@ class ModelPlotter:
                     )
 
         colorbar = fig.colorbar(image, ax=ax)
-        colorbar.set_label("Normalized quality (higher is better)")
+        colorbar.set_label("Normalized score")
         fig.tight_layout()
 
         output_path = self.output_dir / filename
@@ -458,18 +458,22 @@ class ModelPlotter:
             figsize=(15, 3.8 * max_examples),
             squeeze=False,
         )
-        column_titles = (
-            "Mispredicted input",
-            "GBIF reference: true species",
-            "GBIF reference: predicted species",
-        )
-        for axis, title in zip(axes[0], column_titles):
-            axis.set_title(title, fontsize=12, fontweight="bold")
+        axes[0, 0].set_title("Mispredicted input", fontsize=12, fontweight="bold")
 
         for row_index, (_, mistake) in enumerate(selected.iterrows()):
             true_species = str(mistake["true_species"])
             predicted_species = str(mistake["predicted_species"])
             row_axes = axes[row_index]
+            row_axes[1].set_title(
+                f"GBIF reference: {true_species}",
+                fontsize=10,
+                fontweight="bold",
+            )
+            row_axes[2].set_title(
+                f"GBIF reference: {predicted_species}",
+                fontsize=10,
+                fontweight="bold",
+            )
             row_axes[0].set_title(
                 f"Misclassified: {true_species} predicted as {predicted_species}",
                 color=self.colors["dark"],
