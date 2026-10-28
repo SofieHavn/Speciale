@@ -119,6 +119,7 @@ def main():
     mistakes = pd.read_csv(
         results_dir / f"{args.dataset_key}_species_misclassifications.csv"
     )
+    gbif_reference = None
     if args.gbif_reference_csv is not None:
         if not args.gbif_reference_csv.is_file():
             raise FileNotFoundError(
@@ -205,6 +206,7 @@ def main():
             id_to_name,
             hardest_class_ids=hardest_species["class_id"].tolist(),
             filename=f"{args.dataset_key}_species_misclassification_examples.png",
+            gbif_reference=gbif_reference,
         )
     )
     if args.gbif_reference_csv is not None:

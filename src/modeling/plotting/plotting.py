@@ -38,7 +38,15 @@ class ModelPlotter:
 
     @staticmethod
     def _prepare_plot_image(image):
-        return image.convert("RGB").resize(
+        image = image.convert("RGB")
+        width, height = image.size
+        crop_size = min(width, height)
+        left = (width - crop_size) // 2
+        top = (height - crop_size) // 2
+        image = image.crop(
+            (left, top, left + crop_size, top + crop_size)
+        )
+        return image.resize(
             (224, 224),
             resample=Image.Resampling.BILINEAR,
         )
@@ -267,17 +275,19 @@ class ModelPlotter:
         filename="species_misclassification_examples.png",
         max_examples=5,
         hardest_class_ids=None,
+        gbif_reference=None,
     ):
-        if misclassifications.empty:
-            return None
-
-        correct_by_class = (
-            correct_examples.drop_duplicates("true_class_id")
-            .set_index("true_class_id")["image_path"]
-            .to_dict()
-        )
+        correct_by_class = {}
+        if {"true_class_id", "image_path"}.issubset(correct_examples.columns):
+            correct_by_class = (
+                correct_examples.drop_duplicates("true_class_id")
+                .set_index("true_class_id")["image_path"]
+                .to_dict()
+            )
         if hardest_class_ids is not None:
             selected_class_ids = list(hardest_class_ids)[:max_examples]
+        elif misclassifications.empty:
+            selected_class_ids = []
         else:
             selected_class_ids = (
                 misclassifications.groupby("true_class_id")
@@ -286,11 +296,90 @@ class ModelPlotter:
                 .head(max_examples)
                 .index.tolist()
             )
-        if not selected_class_ids:
+
+        debug_species = {"Bombus pascuorum", "Bombus hortorum"}
+        selected_ids = {int(class_id) for class_id in selected_class_ids}
+        dataset_species = set()
+        for examples in (misclassifications, correct_examples):
+            if "true_species" in examples.columns:
+                dataset_species.update(
+                    examples["true_species"].dropna().astype(str).str.strip()
+                )
+            elif "true_class_id" in examples.columns:
+                dataset_species.update(
+                    id_to_name.get(int(class_id))
+                    for class_id in examples["true_class_id"].dropna().unique()
+                )
+
+        gbif_paths = {}
+        if gbif_reference is not None and {"species", "image_path"}.issubset(
+            gbif_reference.columns
+        ):
+            references = gbif_reference.dropna(subset=["species", "image_path"])
+            for species in debug_species:
+                species_rows = references.loc[
+                    references["species"].astype(str).str.strip() == species
+                ]
+                existing_paths = [
+                    Path(str(path))
+                    for path in species_rows["image_path"]
+                    if Path(str(path)).is_file()
+                ]
+                gbif_paths[species] = (
+                    existing_paths[0] if existing_paths else None
+                )
+
+        fallback_species = []
+        for species in sorted(debug_species):
+            species_rows = misclassifications.loc[
+                misclassifications["true_species"].astype("string").str.strip()
+                == species
+            ] if "true_species" in misclassifications.columns else misclassifications.iloc[0:0]
+            class_ids = sorted(
+                int(class_id)
+                for class_id in species_rows["true_class_id"].dropna().unique()
+            )
+            selected_species_ids = [
+                class_id for class_id in class_ids if class_id in selected_ids
+            ]
+            print(
+                f"[species-misclassifications] {species}: "
+                f"present in dataset true labels={species in dataset_species}; "
+                f"{len(species_rows)} matching mistake rows; "
+                f"true class IDs={class_ids}; "
+                f"selected for plot={bool(selected_species_ids)}; "
+                f"GBIF fallback image={gbif_paths.get(species)}"
+            )
+            if species not in dataset_species:
+                fallback_species.append(species)
+            if not species_rows.empty:
+                image_path = species_rows.iloc[0].get("image_path")
+                print(
+                    f"[species-misclassifications] {species}: first source image="
+                    f"{image_path!s}; exists={Path(str(image_path)).is_file()}"
+                )
+            elif species in id_to_name.values():
+                mapped_ids = [
+                    class_id
+                    for class_id, name in id_to_name.items()
+                    if name == species
+                ]
+                print(
+                    f"[species-misclassifications] {species}: found in ID/name "
+                    f"mapping as {mapped_ids}, but no matching true-species rows"
+                )
+            else:
+                print(
+                    f"[species-misclassifications] {species}: absent from "
+                    "misclassification rows and ID/name mapping"
+                )
+
+        if not selected_class_ids and not fallback_species:
             return None
 
-        fig, axes = plt.subplots(max_examples, 2, figsize=(12, 4 * max_examples))
-        axes = axes.reshape(max_examples, 2)
+        row_count = max(max_examples, len(selected_class_ids) + len(fallback_species))
+        fig, axes = plt.subplots(row_count, 2, figsize=(12, 4 * row_count))
+        axes = axes.reshape(row_count, 2)
 
         for row_index, class_id in enumerate(selected_class_ids):
             true_class_id = int(class_id)
@@ -315,6 +404,14 @@ class ModelPlotter:
             if predicted_name is None or pd.isna(predicted_name):
                 predicted_name = id_to_name.get(predicted_class_id, str(predicted_class_id))
 
+            if true_name in debug_species:
+                source_image_path = Path(str(mistake["image_path"]))
+                print(
+                    f"[species-misclassifications] plotting {true_name}: "
+                    f"source image={source_image_path}; "
+                    f"exists={source_image_path.is_file()}"
+                )
+
             try:
                 with Image.open(mistake["image_path"]) as image:
                     left_axis.imshow(self._prepare_plot_image(image))
@@ -324,6 +421,11 @@ class ModelPlotter:
                     fontsize=12,
                 )
             except (OSError, TypeError, ValueError) as error:
+                if true_name in debug_species:
+                    print(
+                        f"[species-misclassifications] failed to open "
+                        f"{true_name} source image: {error}"
+                    )
                 left_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             left_axis.axis("off")
 
@@ -349,7 +451,60 @@ class ModelPlotter:
                     right_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             right_axis.axis("off")
 
-        for row_index in range(len(selected_class_ids), max_examples):
+        for fallback_index, species in enumerate(fallback_species):
+            row_index = len(selected_class_ids) + fallback_index
+            left_axis, right_axis = axes[row_index]
+            gbif_image_path = gbif_paths.get(species)
+            if gbif_image_path is None:
+                print(
+                    f"[species-misclassifications] {species}: no usable image "
+                    "found in the GBIF reference set"
+                )
+                left_axis.text(
+                    0.5,
+                    0.5,
+                    "No GBIF reference image found",
+                    ha="center",
+                    va="center",
+                )
+            else:
+                try:
+                    with Image.open(gbif_image_path) as image:
+                        left_axis.imshow(self._prepare_plot_image(image))
+                    left_axis.set_title(
+                        f"{species} (GBIF)",
+                        color=self.colors["dark"],
+                        fontsize=12,
+                    )
+                    print(
+                        f"[species-misclassifications] using GBIF fallback for "
+                        f"{species}: {gbif_image_path}"
+                    )
+                except (OSError, TypeError, ValueError) as error:
+                    print(
+                        f"[species-misclassifications] failed to open GBIF "
+                        f"fallback for {species}: {error}"
+                    )
+                    left_axis.text(
+                        0.5,
+                        0.5,
+                        f"Could not load GBIF image\n{error}",
+                        ha="center",
+                        va="center",
+                    )
+            right_axis.text(
+                0.5,
+                0.5,
+                "No example in this dataset",
+                ha="center",
+                va="center",
+            )
+            left_axis.axis("off")
+            right_axis.axis("off")
+
+        for row_index in range(
+            len(selected_class_ids) + len(fallback_species), row_count
+        ):
             axes[row_index, 0].axis("off")
             axes[row_index, 1].axis("off")
 
