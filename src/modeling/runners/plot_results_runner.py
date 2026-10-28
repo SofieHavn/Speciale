@@ -91,13 +91,15 @@ def main():
 
     results_dir = args.results_dir
     output_dir = args.output_dir or results_dir
+    is_validation_dataset = args.dataset_key.lower().startswith("val")
     required_files = [
-        "loss_history.csv",
         f"{args.dataset_key}_species_hard_classes.csv",
         f"{args.dataset_key}_species_performance.csv",
         f"{args.dataset_key}_species_misclassifications.csv",
         f"{args.dataset_key}_species_correct_examples.csv",
     ]
+    if is_validation_dataset:
+        required_files.append("loss_history.csv")
     missing_files = [name for name in required_files if not (results_dir / name).is_file()]
     if missing_files:
         missing_list = ", ".join(missing_files)
@@ -109,7 +111,11 @@ def main():
     output_dir.mkdir(parents=True, exist_ok=True)
     plotter = ModelPlotter(output_dir, domain=args.domain)
 
-    loss_history = pd.read_csv(results_dir / "loss_history.csv")
+    loss_history = (
+        pd.read_csv(results_dir / "loss_history.csv")
+        if is_validation_dataset
+        else None
+    )
     mistakes = pd.read_csv(
         results_dir / f"{args.dataset_key}_species_misclassifications.csv"
     )
@@ -139,18 +145,22 @@ def main():
     )
     species_to_plot = species_to_plot[:5]
 
-    plots = [
-        plotter.plot_loss_history(
-            loss_history,
-            filename=f"{args.dataset_key}_loss_curve.png",
-        ),
+    plots = []
+    if loss_history is not None:
+        plots.append(
+            plotter.plot_loss_history(
+                loss_history,
+                filename=f"{args.dataset_key}_loss_curve.png",
+            )
+        )
+    plots.append(
         plotter.plot_hierarchical_performance_heatmap(
             species_performance,
             filename=(
                 f"{args.dataset_key}_species_hierarchical_performance_heatmap.png"
             ),
-        ),
-    ]
+        )
+    )
     for species_name in species_to_plot:
         prediction_counts = build_single_species_prediction_counts(
             hardest_species,

@@ -36,6 +36,13 @@ class ModelPlotter:
             return value.item()
         return value
 
+    @staticmethod
+    def _prepare_plot_image(image):
+        return image.convert("RGB").resize(
+            (224, 224),
+            resample=Image.Resampling.BILINEAR,
+        )
+
     def plot_training_history(self, history, filename="loss_curve.png"):
         if not history:
             return None
@@ -120,11 +127,15 @@ class ModelPlotter:
 
         heatmap_data = selected.set_index("class_name")[available_columns]
         values = heatmap_data.to_numpy(dtype=float)
+        quality_values = values.copy()
+        if "tice" in available_columns:
+            tice_column = available_columns.index("tice")
+            quality_values[:, tice_column] = 1.0 - values[:, tice_column]
         fig, ax = plt.subplots(
             figsize=(10, max(6, len(heatmap_data) * 0.3))
         )
         image = ax.imshow(
-            values,
+            quality_values,
             aspect="auto",
             cmap="coolwarm",
             vmin=0.0,
@@ -132,13 +143,20 @@ class ModelPlotter:
         )
         ax.set_xticks(range(len(available_columns)))
         ax.set_xticklabels(
-            [column.removesuffix("_accuracy").replace("_", " ").title()
-             for column in available_columns]
+            {
+                "order_accuracy": "Order acc",
+                "family_accuracy": "Family acc",
+                "genus_accuracy": "Genus acc",
+                "species_accuracy": "Species acc",
+                "fpa": "FPA",
+                "tice": "TICE (lower is better)",
+            }[column]
+            for column in available_columns
         )
         ax.set_yticks(range(len(heatmap_data)))
         ax.set_yticklabels(heatmap_data.index.astype(str))
         ax.set_title(f"Hierarchical Performance: {len(heatmap_data)} Hardest Species")
-        ax.set_xlabel("Taxonomic Level / Metric")
+        ax.set_xlabel("Metric")
         ax.set_ylabel("Species")
         ax.tick_params(axis="x", labelrotation=45)
         for label in ax.get_xticklabels():
@@ -157,7 +175,7 @@ class ModelPlotter:
                     )
 
         colorbar = fig.colorbar(image, ax=ax)
-        colorbar.set_label("Score")
+        colorbar.set_label("Normalized quality (higher is better)")
         fig.tight_layout()
 
         output_path = self.output_dir / filename
@@ -183,22 +201,23 @@ class ModelPlotter:
         labels = prediction_counts["predicted_species"].astype(str).tolist()
         counts = prediction_counts["count"].astype(int).tolist()
         total = sum(counts)
-        error_indices = [
-            index
-            for index, label in enumerate(labels)
-            if not label.startswith("Correct:") and label != "Other errors"
+        green_palette = COLOR_PALETTE["plants"]
+        species_colors = [
+            color
+            for palette_name, palette in COLOR_PALETTE.items()
+            for color_name, color in palette.items()
+            if palette_name != "plants"
         ]
-        colors: list[str | tuple[float, float, float, float]] = [
-            self.colors["light"]
-        ] * len(labels)
-        for rank, index in enumerate(error_indices):
-            color_position = 1.0 - 0.65 * rank / max(1, len(error_indices) - 1)
-            colors[index] = self.confusion_cmap(color_position)
-        if labels and labels[0].startswith("Correct:"):
-            colors[0] = "#FFFFFF"
-        for index, label in enumerate(labels):
-            if label == "Other errors":
-                colors[index] = self.colors["light"]
+        colors = []
+        next_species_color = 0
+        for label in labels:
+            if label.startswith("Correct:"):
+                colors.append(green_palette["mid"])
+            else:
+                colors.append(
+                    species_colors[next_species_color % len(species_colors)]
+                )
+                next_species_color += 1
 
         fig, ax = plt.subplots(figsize=(10, 7))
         wedges, _ = ax.pie(
@@ -298,7 +317,7 @@ class ModelPlotter:
 
             try:
                 with Image.open(mistake["image_path"]) as image:
-                    left_axis.imshow(image.convert("RGB"))
+                    left_axis.imshow(self._prepare_plot_image(image))
                 left_axis.set_title(
                     f"Misclassified: {true_name} predicted as {predicted_name}",
                     color=self.colors["dark"],
@@ -320,7 +339,7 @@ class ModelPlotter:
             else:
                 try:
                     with Image.open(correct_image_path) as image:
-                        right_axis.imshow(image.convert("RGB"))
+                        right_axis.imshow(self._prepare_plot_image(image))
                     right_axis.set_title(
                         f"Example of {predicted_name}",
                         color=self.colors["dark"],
@@ -385,6 +404,14 @@ class ModelPlotter:
         selected = selected.drop_duplicates("true_species").head(max_examples)
 
         references = gbif_reference.dropna(subset=["species", "image_path"])
+        requested_species = set(selected["true_species"].dropna().astype(str))
+        requested_species.update(
+            selected["predicted_species"].dropna().astype(str)
+        )
+        print(
+            f"[cross-dataset] GBIF reference rows: {len(references)}; "
+            f"requested species: {sorted(requested_species)}"
+        )
         reference_paths = {}
         for species, rows in references.groupby("species", sort=False):
             existing_paths = [
@@ -394,6 +421,36 @@ class ModelPlotter:
             ]
             if existing_paths:
                 reference_paths[str(species)] = existing_paths[0]
+
+        for species in sorted(requested_species):
+            exact_rows = references.loc[
+                references["species"].astype(str) == species
+            ]
+            usable_paths = [
+                str(path)
+                for path in exact_rows["image_path"]
+                if Path(str(path)).is_file()
+            ]
+            print(
+                f"[cross-dataset] {species!r}: "
+                f"{len(exact_rows)} exact CSV rows, "
+                f"{len(usable_paths)} existing image paths"
+            )
+            if exact_rows.empty:
+                trimmed_matches = references.loc[
+                    references["species"].astype(str).str.strip() == species,
+                    "species",
+                ].drop_duplicates().tolist()
+                if trimmed_matches:
+                    print(
+                        f"[cross-dataset] near-match species values: "
+                        f"{trimmed_matches[:5]}"
+                    )
+            elif not usable_paths:
+                print(
+                    f"[cross-dataset] missing path examples: "
+                    f"{exact_rows['image_path'].astype(str).head(3).tolist()}"
+                )
 
         fig, axes = plt.subplots(
             max_examples,
@@ -413,8 +470,13 @@ class ModelPlotter:
             true_species = str(mistake["true_species"])
             predicted_species = str(mistake["predicted_species"])
             row_axes = axes[row_index]
+            row_axes[0].set_title(
+                f"Misclassified: {true_species} predicted as {predicted_species}",
+                color=self.colors["dark"],
+                fontsize=10,
+            )
             image_specs = (
-                (mistake["image_path"], f"True label: {true_species}"),
+                (mistake["image_path"], None),
                 (
                     reference_paths.get(true_species),
                     f"GBIF: {true_species}",
@@ -427,7 +489,8 @@ class ModelPlotter:
 
             for axis, (image_path, title) in zip(row_axes, image_specs):
                 axis.axis("off")
-                axis.set_xlabel(title, fontsize=9, labelpad=5)
+                if title is not None:
+                    axis.set_xlabel(title, fontsize=9, labelpad=5)
                 if image_path is None or pd.isna(image_path):
                     axis.text(
                         0.5,
@@ -440,7 +503,7 @@ class ModelPlotter:
                     continue
                 try:
                     with Image.open(image_path) as image:
-                        axis.imshow(image.convert("RGB"))
+                        axis.imshow(self._prepare_plot_image(image))
                 except (OSError, TypeError, ValueError) as error:
                     axis.text(
                         0.5,
