@@ -188,12 +188,13 @@ def filter_to_shared_classes(
                 for label_id in dataframe["label_id"].dropna().unique()
             }
             return dataframe["label_id"].map(label_labels).reset_index(drop=True)
-        if "scientific_label_id" in dataframe.columns:
+
+        if "hierarchy_id" in dataframe.columns:
             label_labels = {
                 label_id: getattr(strategy.get_hierarchy(label_id), level)
-                for label_id in dataframe["scientific_label_id"].dropna().unique()
+                for label_id in dataframe["hierarchy_id"].dropna().unique()
             }
-            return dataframe["scientific_label_id"].map(label_labels).reset_index(drop=True)
+            return dataframe["hierarchy_id"].map(label_labels).reset_index(drop=True)
         
     
         raise ValueError(
