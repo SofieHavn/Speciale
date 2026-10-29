@@ -1,12 +1,15 @@
 import torch
 import pandas as pd
 from sklearn.metrics import precision_recall_fscore_support, confusion_matrix
-
+from torchmetrics import Accuracy
+import numpy as np
 
 class ModelAnalyzer:
-    def __init__(self):
+    def __init__(self, class_counts, prediction_tree_tensor=None):
         self.levels = ["order", "family", "genus", "species"]
         self.reset()
+        self.class_counts = class_counts
+        self.prediction_tree_tensor = prediction_tree_tensor
 
     def reset(self):
         self.image_paths = []
@@ -27,8 +30,10 @@ class ModelAnalyzer:
             )
 
     def analyze_classes(self, level):
-        y_true = torch.cat(self.targets[level]).numpy()
-        y_pred = torch.cat(self.predictions[level]).numpy()
+        y_true_tensor = torch.cat(self.targets[level])
+        y_pred_tensor = torch.cat(self.predictions[level])
+        y_true = y_true_tensor.numpy()
+        y_pred = y_pred_tensor.numpy()
 
         precision, recall, f1, support = (
             precision_recall_fscore_support(
@@ -40,30 +45,83 @@ class ModelAnalyzer:
 
         class_ids = sorted(set(y_true) | set(y_pred))
 
-        return pd.DataFrame({
+        df_data = {
             "class_id": class_ids,
             "precision": precision,
             "recall": recall,
             "f1": f1,
-            "support": support
-        })
-    def analyze_confusion(self, level):
-        y_true = torch.cat(self.targets[level]).numpy()
-        y_pred = torch.cat(self.predictions[level]).numpy()
+            "support": support,
+        }
 
-        class_ids = sorted(set(y_true) | set(y_pred))
-
-        cm = confusion_matrix(
-            y_true,
-            y_pred,
-            labels=class_ids
+        accuracy_metric = Accuracy(
+            task="multiclass",
+            num_classes=self.class_counts[level],
+            average=None
         )
+        per_class_acc = accuracy_metric(y_pred_tensor, y_true_tensor).numpy()
+        df_data[f"{level}_accuracy"] = per_class_acc[class_ids]
 
-        return pd.DataFrame(
-            cm,
-            index=class_ids,
-            columns=class_ids
-        )
+        # Compute hierarchical accuracies for all levels up to the current level
+        current_idx = self.levels.index(level)
+        hierarchical_levels = self.levels[:current_idx + 1]
+
+        # Precompute correctness masks for all hierarchical levels
+        correctness = {}
+        for h_level in hierarchical_levels:
+            h_true = torch.cat(self.targets[h_level])
+            h_pred = torch.cat(self.predictions[h_level])
+            correctness[h_level] = (h_pred == h_true).numpy()
+
+        # For each class in class_ids, compute mean accuracy for each hierarchical level
+        for h_level in hierarchical_levels:
+            if h_level == level:
+                continue  # Already computed via torchmetrics above
+            
+            h_accs = []
+            corr_arr = correctness[h_level]
+            for cid in class_ids:
+                mask = (y_true == cid)
+                if mask.sum() > 0:
+                    h_accs.append(corr_arr[mask].mean())
+                else:
+                    h_accs.append(0.0)
+            df_data[f"{h_level}_accuracy"] = h_accs
+
+        # FPA
+        is_full_path_correct = np.ones(len(y_true), dtype=bool)
+        for h_level in hierarchical_levels:
+            is_full_path_correct = is_full_path_correct & correctness[h_level]
+
+        fpa_scores = []
+        for cid in class_ids:
+            mask = (y_true == cid)
+            if mask.sum() > 0:
+                fpa_scores.append(is_full_path_correct[mask].mean())
+            else:
+                fpa_scores.append(0.0)
+        df_data["fpa"] = fpa_scores
+
+
+        if self.prediction_tree_tensor is not None and level == "species":
+            pred_list = [torch.cat(self.predictions[lvl]) for lvl in self.levels]
+            pred_tensor = torch.stack(pred_list, dim=1) # (total_samples, 4)
+            
+            tree_tensor = self.prediction_tree_tensor.to(pred_tensor.device)
+            matches = pred_tensor.unsqueeze(1) == tree_tensor.unsqueeze(0)
+            is_consistent = matches.all(dim=2).any(dim=1)
+            is_inconsistent = (~is_consistent).cpu().numpy()
+
+            tice_scores = []
+            for cid in class_ids:
+                mask = (y_true == cid)
+                if mask.sum() > 0:
+                    tice_scores.append(is_inconsistent[mask].mean())
+                else:
+                    tice_scores.append(0.0)
+            df_data["tice"] = tice_scores
+
+        return pd.DataFrame(df_data)
+    
     def analyze_misclassifications(self, level="species"):
         y_true = torch.cat(self.targets[level]).numpy()
         y_pred = torch.cat(self.predictions[level]).numpy()
@@ -91,11 +149,60 @@ class ModelAnalyzer:
                 level: self.analyze_classes(level)
                 for level in self.levels
             },
-            "confusion": {
-                level: self.analyze_confusion(level)
+            "misclassifications": {
+                level: self.analyze_misclassifications(level)
                 for level in self.levels
             },
-            "misclassifications": self.analyze_misclassifications("species"),
-            "correct_examples": self.analyze_correct_examples("species"),
+            "correct_examples": {
+                level: self.analyze_correct_examples(level)
+                for level in self.levels
+            },
 
         }
+
+    def save(self, results, mappings, output_dir, dataset_key):         
+        for level, df in results["classes"].items():
+    
+            id_to_name = {idx: name for name, idx in mappings[level].items()}
+            df["class_name"] = df["class_id"].map(id_to_name)
+            df.to_csv(
+                output_dir / f"{dataset_key}_{level}_performance.csv",
+                index=False
+            )
+    
+            hard_classes = (
+                df[df["support"] > 0]
+                .sort_values("f1")
+                .head(20)
+            )
+    
+            hard_classes.to_csv(
+                output_dir / f"{dataset_key}_{level}_hard_classes.csv",
+                index=False
+            )
+    
+            print(f"\n{level.upper()} Hardest classes")
+            print(hard_classes.to_string(index=False))
+    
+        for level in mappings:
+            id_to_name = {
+                idx: name for name, idx in mappings[level].items()
+            }
+
+            mistakes = results["misclassifications"][level].copy()
+            correct_examples = results["correct_examples"][level].copy()
+    
+            mistakes[f"true_{level}"] = mistakes["true_class_id"].map(id_to_name)
+            mistakes[f"predicted_{level}"] = mistakes["predicted_class_id"].map(id_to_name)
+            correct_examples[f"true_{level}"] = correct_examples["true_class_id"].map(id_to_name)
+    
+            mistakes.to_csv(
+                output_dir / f"{dataset_key}_{level}_misclassifications.csv",
+                index=False
+            )
+            correct_examples.to_csv(
+                output_dir / f"{dataset_key}_{level}_correct_examples.csv",
+                index=False
+            )
+        
+        print(f"\nAnalysis for {dataset_key} saved to: {output_dir}")

@@ -14,8 +14,24 @@ module load python/3.10.18
 source .venv/bin/activate
 
 
+export XDG_CACHE_HOME=/tmp/wzp568_cache
+mkdir -p /tmp/wzp568_cache
 export MPLBACKEND=Agg
 
 python -u src/modeling/runners/plot_results_runner.py \
-  --results_dir /home/gdx888/plants/analysis_results \
-  --domain plants
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects \
+  --dataset_key val \
+  --gbif_reference_csv /home/wzp568/insects/train_moved.csv
+
+python -u src/modeling/runners/plot_results_runner.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects \
+  --dataset_key ip102_test \
+  --gbif_reference_csv /home/wzp568/insects/train_moved.csv
+
+python -u src/modeling/runners/plot_results_runner.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --domain insects \
+  --dataset_key bjerge_test \
+  --gbif_reference_csv /home/wzp568/insects/train_moved.csv

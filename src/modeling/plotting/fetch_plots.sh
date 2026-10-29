@@ -8,12 +8,14 @@ fi
 
 remote_host="${1:-wzp568@hendrixgate03fl}"
 remote_dir="/home/wzp568/insects/analysis_results"
-repo_root="$(cd "$(dirname "$0")/../../.." && pwd)"
-local_dir="$repo_root/plots/insects"
+repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
+image_files_dir="$repo_root/ThesisReport/plots/results/insects"
+tex_files_dir="$repo_root/ThesisReport/tables/results/insects"
 
-mkdir -p "$local_dir"
+mkdir -p "$image_files_dir"
+mkdir -p "$tex_files_dir"
 
-scp "$remote_host:$remote_dir/*.png" "$local_dir/"
-scp "$remote_host:$remote_dir/*.tex" "$local_dir/"
+scp "$remote_host:$remote_dir/*.png" "$image_files_dir/"
+scp "$remote_host:$remote_dir/*.tex" "$tex_files_dir/"
 
-printf 'Copied plot images and LaTeX tables to %s\n' "$local_dir"
+printf 'Copied plot images and LaTeX tables to %s and %s\n' "$image_files_dir" "$tex_files_dir"

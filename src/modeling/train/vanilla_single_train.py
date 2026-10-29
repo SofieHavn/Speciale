@@ -15,6 +15,7 @@ import torch.optim.lr_scheduler as lr_scheduler
 from torch.utils.data import DataLoader
 from modeling.metrics.metrics import HierarchicalMetricSuite
 from modeling.metrics.model_analyzer import ModelAnalyzer
+import pandas as pd
 
 class AbstractTrainer(ABC):
     @abstractmethod
@@ -59,7 +60,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         #self.prediction_tree = prediction_tree
         prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
         self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
-        self.analyzer = ModelAnalyzer()
+        self.analyzer = ModelAnalyzer(class_counts, prediction_tree_tensor)
         
 
     def fit(self, trainloader, valloader, resume_epoch=None):
@@ -264,6 +265,50 @@ class VanillaSingleTrainer(AbstractTrainer):
 
         return True
 
+    def load_for_evaluation(self, epoch=None):
+        if epoch is not None:
+            if not self._check_checkpoint(epoch - 1):
+                raise FileNotFoundError(f"No checkpoint found for epoch {epoch}")
+            return epoch, self.history
+
+        best_checkpoints = list(
+            self.checkpoint_dir.glob("best_checkpoint_epoch_*.pt")
+        )
+        if not best_checkpoints:
+            raise FileNotFoundError("No best checkpoint found")
+
+        best_checkpoint_path = max(
+            best_checkpoints,
+            key=lambda path: int(path.stem.rsplit("_", 1)[-1]),
+        )
+        evaluate_at = int(best_checkpoint_path.stem.rsplit("_", 1)[-1])
+        best_checkpoint = torch.load(
+            best_checkpoint_path,
+            map_location=self.device,
+            weights_only=True,
+        )
+        self.model.load_state_dict(best_checkpoint["model_state_dict"])
+
+        history_checkpoints = list(
+            self.checkpoint_dir.glob("checkpoint_epoch_*.pt")
+        ) + best_checkpoints
+        latest_history_checkpoint = max(
+            history_checkpoints,
+            key=lambda path: int(path.stem.rsplit("_", 1)[-1]),
+        )
+        if latest_history_checkpoint == best_checkpoint_path:
+            history_checkpoint = best_checkpoint
+        else:
+            history_checkpoint = torch.load(
+                latest_history_checkpoint,
+                map_location=self.device,
+                weights_only=True,
+            )
+
+        self.history = history_checkpoint.get("history", [])
+        print(f"Loaded best checkpoint from epoch {evaluate_at}")
+        return evaluate_at, self.history
+
     def _print_epoch_metrics(self, metrics, eval_only = False):
         epoch = metrics["epoch"]
 
@@ -311,5 +356,92 @@ class VanillaSingleTrainer(AbstractTrainer):
             "metrics": metrics,
             "analysis": analysis
         }
-    
 
+    def save_analysis(self, results, mappings, output_dir, dataset_key):
+        analysis = results.get("analysis", results)
+        self.analyzer.save(analysis, mappings, output_dir, dataset_key)
+
+    def _to_number(self, value):
+        if isinstance(value, torch.Tensor):
+            return value.detach().cpu().item()
+        if hasattr(value, "item"):
+            return value.item()
+        return value
+
+    def save_evaluation_histories(
+        self,
+        val_history,
+        training_history,
+        evaluate_at,
+        output_dir,
+        test_histories=None,
+        validation_subset_histories=None,
+    ):
+        output_dir = Path(output_dir)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        test_histories = test_histories or {}
+        validation_subset_histories = validation_subset_histories or {}
+
+        if "val" in val_history:
+            val_metrics = val_history["val"]
+            validation_epoch = self._to_number(
+                val_history.get("epoch", evaluate_at - 1)
+            ) + 1
+        else:
+            val_metrics = val_history
+            validation_epoch = evaluate_at
+
+        val_history_rows = [{
+            "epoch": validation_epoch,
+            **{name: self._to_number(value) for name, value in val_metrics.items()},
+        }]
+
+        loss_history_rows = [
+            {
+                "epoch": self._to_number(entry["epoch"]) + 1,
+                "train_loss": self._to_number(entry["train"]["loss"]),
+                "val_loss": self._to_number(entry["val"]["loss"]),
+            }
+            for entry in training_history
+        ]
+
+        pd.DataFrame(val_history_rows).to_csv(
+            output_dir / "val_history.csv",
+            index=False
+        )
+
+        pd.DataFrame(
+            loss_history_rows,
+            columns=["epoch", "train_loss", "val_loss"],
+        ).to_csv(output_dir / "loss_history.csv", index=False)
+
+        for subset_key, history_row in validation_subset_histories.items():
+            subset_metrics = history_row.get("val", history_row)
+            subset_row = {
+                "epoch": self._to_number(
+                    history_row.get("epoch", evaluate_at - 1)
+                ) + 1,
+                **{
+                    name: self._to_number(value)
+                    for name, value in subset_metrics.items()
+                },
+            }
+            pd.DataFrame([subset_row]).to_csv(
+                output_dir / f"val_subset_history_{subset_key}.csv",
+                index=False,
+            )
+        
+        for dataset_key, history_row in test_histories.items():
+            test_metrics = history_row.get("val", history_row)
+            test_row = {
+                "epoch": self._to_number(
+                    history_row.get("epoch", evaluate_at - 1)
+                ) + 1,
+                **{name: self._to_number(value) for name, value in test_metrics.items()},
+            }
+            pd.DataFrame([test_row]).to_csv(
+                output_dir / f"test_history_{dataset_key}.csv",
+                index=False
+            )
+
+        print(f"Evaluation histories saved to: {output_dir}")

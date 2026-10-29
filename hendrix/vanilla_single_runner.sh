@@ -16,7 +16,9 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
     --domain plants\
     --num_workers 4 \
-    --evaluate_only \
+    --skip_training \
     --analyze \
-    --evaluate_at_epoch 25\ 
+    --test \
+    --evaluate_at_epoch 25
+
 

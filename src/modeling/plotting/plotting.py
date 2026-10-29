@@ -1,10 +1,16 @@
+import argparse
 from pathlib import Path
+import sys
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 import pandas as pd
 import torch
 from PIL import Image
+
+PROJECT_SRC = Path(__file__).resolve().parents[2]
+if str(PROJECT_SRC) not in sys.path:
+    sys.path.insert(0, str(PROJECT_SRC))
 
 from config import COLOR_PALETTE
 
@@ -29,6 +35,21 @@ class ModelPlotter:
         if hasattr(value, "item"):
             return value.item()
         return value
+
+    @staticmethod
+    def _prepare_plot_image(image):
+        image = image.convert("RGB")
+        width, height = image.size
+        crop_size = min(width, height)
+        left = (width - crop_size) // 2
+        top = (height - crop_size) // 2
+        image = image.crop(
+            (left, top, left + crop_size, top + crop_size)
+        )
+        return image.resize(
+            (224, 224),
+            resample=Image.Resampling.BILINEAR,
+        )
 
     def plot_training_history(self, history, filename="loss_curve.png"):
         if not history:
@@ -77,83 +98,96 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
-    def plot_confusion_matrix(
+    def plot_hierarchical_performance_heatmap(
         self,
-        confusion,
-        filename="species_confusion_matrix.png",
-        title="Species confusion matrix",
+        performance_df,
+        top_n=30,
+        filename="species_hierarchical_performance_heatmap.png",
     ):
-        if confusion.empty:
-            return None
-
-        figure_size = max(8, min(18, len(confusion) * 0.65))
-        fig, ax = plt.subplots(figsize=(figure_size, figure_size))
-        image = ax.imshow(
-            confusion.to_numpy(),
-            interpolation="nearest",
-            cmap=self.confusion_cmap,
-        )
-        fig.colorbar(image, ax=ax, fraction=0.046, pad=0.04)
-
-        x_labels = [str(label) for label in confusion.columns]
-        y_labels = [str(label) for label in confusion.index]
-        ax.set(
-            xlabel="Predicted class",
-            ylabel="True class",
-            title=title,
-        )
-        ax.set_xticks(range(len(x_labels)), labels=x_labels)
-        ax.set_yticks(range(len(y_labels)), labels=y_labels)
-        plt.setp(ax.get_xticklabels(), rotation=90, ha="center")
-        fig.tight_layout()
-
-        output_path = self.output_dir / filename
-        fig.savefig(output_path, dpi=200, bbox_inches="tight")
-        plt.close(fig)
-        return output_path
-
-    def plot_single_species_confusion(
-        self,
-        confusion,
-        true_species,
-        filename="species_confusion_xylocopa_iris.png",
-    ):
-        if confusion.empty or len(confusion) != 1:
-            return None
-
-        values = confusion.to_numpy()
-        fig, ax = plt.subplots(figsize=(9, 2.8))
-        image = ax.imshow(
-            values,
-            interpolation="nearest",
-            aspect="auto",
-            cmap=self.confusion_cmap,
-        )
-        fig.colorbar(image, ax=ax, fraction=0.035, pad=0.04)
-
-        column_labels = [str(label) for label in confusion.columns]
-        ax.set_xticks(range(len(column_labels)), labels=column_labels)
-        ax.set_yticks([0], labels=[true_species])
-        ax.set_xlabel("Prediction outcome")
-        ax.set_ylabel("True species")
-        ax.set_title(f"Predictions for {true_species}")
-        plt.setp(ax.get_xticklabels(), rotation=15, ha="right")
-
-        threshold = values.max() / 2 if values.size else 0
-        for column_index, value in enumerate(values[0]):
-            ax.text(
-                column_index,
-                0,
-                str(int(value)),
-                ha="center",
-                va="center",
-                color="white" if value > threshold else "black",
-                fontweight="bold",
+        required_columns = {"class_name", "support", "species_accuracy"}
+        missing_columns = required_columns - set(performance_df.columns)
+        if missing_columns:
+            raise ValueError(
+                "Species performance data is missing columns: "
+                f"{sorted(missing_columns)}"
             )
+        if top_n <= 0:
+            raise ValueError("top_n must be greater than zero")
 
+        metric_columns = [
+            "order_accuracy",
+            "family_accuracy",
+            "genus_accuracy",
+            "species_accuracy",
+            "fpa",
+            "tice",
+        ]
+        available_columns = [
+            column for column in metric_columns if column in performance_df.columns
+        ]
+        selected = (
+            performance_df.loc[performance_df["support"] > 0]
+            .sort_values("species_accuracy", ascending=True)
+            .head(top_n)
+        )
+        if selected.empty:
+            return None
+
+        heatmap_data = selected.set_index("class_name")[available_columns]
+        values = heatmap_data.to_numpy(dtype=float)
+        quality_values = values.copy()
+        if "tice" in available_columns:
+            tice_column = available_columns.index("tice")
+            quality_values[:, tice_column] = 1.0 - values[:, tice_column]
+        fig, ax = plt.subplots(
+            figsize=(10, max(6, len(heatmap_data) * 0.3))
+        )
+        image = ax.imshow(
+            quality_values,
+            aspect="auto",
+            cmap="coolwarm",
+            vmin=0.0,
+            vmax=1.0,
+        )
+        ax.set_xticks(range(len(available_columns)))
+        ax.set_xticklabels(
+            {
+                "order_accuracy": "Order acc",
+                "family_accuracy": "Family acc",
+                "genus_accuracy": "Genus acc",
+                "species_accuracy": "Species acc",
+                "fpa": "FPA",
+                "tice": "TICE",
+            }[column]
+            for column in available_columns
+        )
+        ax.set_yticks(range(len(heatmap_data)))
+        ax.set_yticklabels(heatmap_data.index.astype(str))
+        ax.set_title(f"Hierarchical Performance: {len(heatmap_data)} Hardest Species")
+        ax.set_xlabel("Metric")
+        ax.set_ylabel("Species")
+        ax.tick_params(axis="x", labelrotation=45)
+        for label in ax.get_xticklabels():
+            label.set_horizontalalignment("right")
+
+        for row_index in range(values.shape[0]):
+            for column_index in range(values.shape[1]):
+                value = values[row_index, column_index]
+                if pd.notna(value):
+                    ax.text(
+                        column_index,
+                        row_index,
+                        f"{value:.2f}",
+                        ha="center",
+                        va="center",
+                    )
+
+        colorbar = fig.colorbar(image, ax=ax)
+        colorbar.set_label("Normalized score")
         fig.tight_layout()
+
         output_path = self.output_dir / filename
-        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        fig.savefig(output_path, dpi=300, bbox_inches="tight")
         plt.close(fig)
         return output_path
 
@@ -175,22 +209,23 @@ class ModelPlotter:
         labels = prediction_counts["predicted_species"].astype(str).tolist()
         counts = prediction_counts["count"].astype(int).tolist()
         total = sum(counts)
-        error_indices = [
-            index
-            for index, label in enumerate(labels)
-            if not label.startswith("Correct:") and label != "Other errors"
+        green_palette = COLOR_PALETTE["plants"]
+        species_colors = [
+            color
+            for palette_name, palette in COLOR_PALETTE.items()
+            for color_name, color in palette.items()
+            if palette_name != "plants"
         ]
-        colors: list[str | tuple[float, float, float, float]] = [
-            self.colors["light"]
-        ] * len(labels)
-        for rank, index in enumerate(error_indices):
-            color_position = 1.0 - 0.65 * rank / max(1, len(error_indices) - 1)
-            colors[index] = self.confusion_cmap(color_position)
-        if labels and labels[0].startswith("Correct:"):
-            colors[0] = "#FFFFFF"
-        for index, label in enumerate(labels):
-            if label == "Other errors":
-                colors[index] = self.colors["light"]
+        colors = []
+        next_species_color = 0
+        for label in labels:
+            if label.startswith("Correct:"):
+                colors.append(green_palette["mid"])
+            else:
+                colors.append(
+                    species_colors[next_species_color % len(species_colors)]
+                )
+                next_species_color += 1
 
         fig, ax = plt.subplots(figsize=(10, 7))
         wedges, _ = ax.pie(
@@ -240,17 +275,19 @@ class ModelPlotter:
         filename="species_misclassification_examples.png",
         max_examples=5,
         hardest_class_ids=None,
+        gbif_reference=None,
     ):
-        if misclassifications.empty:
-            return None
-
-        correct_by_class = (
-            correct_examples.drop_duplicates("true_class_id")
-            .set_index("true_class_id")["image_path"]
-            .to_dict()
-        )
+        correct_by_class = {}
+        if {"true_class_id", "image_path"}.issubset(correct_examples.columns):
+            correct_by_class = (
+                correct_examples.drop_duplicates("true_class_id")
+                .set_index("true_class_id")["image_path"]
+                .to_dict()
+            )
         if hardest_class_ids is not None:
             selected_class_ids = list(hardest_class_ids)[:max_examples]
+        elif misclassifications.empty:
+            selected_class_ids = []
         else:
             selected_class_ids = (
                 misclassifications.groupby("true_class_id")
@@ -259,11 +296,110 @@ class ModelPlotter:
                 .head(max_examples)
                 .index.tolist()
             )
+
+        debug_species = {"Bombus pascuorum", "Bombus hortorum"}
+        selected_ids = {int(class_id) for class_id in selected_class_ids}
+        dataset_species = set()
+        for examples in (misclassifications, correct_examples):
+            if "true_species" in examples.columns:
+                dataset_species.update(
+                    examples["true_species"].dropna().astype(str).str.strip()
+                )
+            elif "true_class_id" in examples.columns:
+                dataset_species.update(
+                    id_to_name.get(int(class_id))
+                    for class_id in examples["true_class_id"].dropna().unique()
+                )
+
+        gbif_paths = {}
+        references = None
+        if gbif_reference is not None and {"species", "image_path"}.issubset(
+            gbif_reference.columns
+        ):
+            references = gbif_reference.dropna(subset=["species", "image_path"])
+            requested_species = set()
+            for class_id in selected_class_ids:
+                class_mistakes = misclassifications.loc[
+                    misclassifications["true_class_id"] == class_id
+                ]
+                if class_mistakes.empty:
+                    continue
+                predicted_name = class_mistakes.iloc[0].get("predicted_species")
+                if predicted_name is None or pd.isna(predicted_name):
+                    predicted_name = id_to_name.get(
+                        int(class_mistakes.iloc[0]["predicted_class_id"])
+                    )
+                if predicted_name is not None and not pd.isna(predicted_name):
+                    requested_species.add(str(predicted_name).strip())
+            requested_species.update(debug_species)
+
+            for species in requested_species:
+                species_rows = references.loc[
+                    references["species"].astype(str).str.strip() == species
+                ]
+                existing_paths = [
+                    Path(str(path))
+                    for path in species_rows["image_path"]
+                    if Path(str(path)).is_file()
+                ]
+                gbif_paths[species] = (
+                    existing_paths[0] if existing_paths else None
+                )
+                if species not in debug_species:
+                    print(
+                        f"[species-misclassifications] GBIF fallback lookup "
+                        f"for {species}: {len(species_rows)} matching rows, "
+                        f"image={gbif_paths[species]}"
+                    )
+
+        for species in sorted(debug_species):
+            species_rows = misclassifications.loc[
+                misclassifications["true_species"].astype("string").str.strip()
+                == species
+            ] if "true_species" in misclassifications.columns else misclassifications.iloc[0:0]
+            class_ids = sorted(
+                int(class_id)
+                for class_id in species_rows["true_class_id"].dropna().unique()
+            )
+            selected_species_ids = [
+                class_id for class_id in class_ids if class_id in selected_ids
+            ]
+            print(
+                f"[species-misclassifications] {species}: "
+                f"present in dataset true labels={species in dataset_species}; "
+                f"{len(species_rows)} matching mistake rows; "
+                f"true class IDs={class_ids}; "
+                f"selected for plot={bool(selected_species_ids)}; "
+                f"GBIF fallback image={gbif_paths.get(species)}"
+            )
+            if not species_rows.empty:
+                image_path = species_rows.iloc[0].get("image_path")
+                print(
+                    f"[species-misclassifications] {species}: first source image="
+                    f"{image_path!s}; exists={Path(str(image_path)).is_file()}"
+                )
+            elif species in id_to_name.values():
+                mapped_ids = [
+                    class_id
+                    for class_id, name in id_to_name.items()
+                    if name == species
+                ]
+                print(
+                    f"[species-misclassifications] {species}: found in ID/name "
+                    f"mapping as {mapped_ids}, but no matching true-species rows"
+                )
+            else:
+                print(
+                    f"[species-misclassifications] {species}: absent from "
+                    "misclassification rows and ID/name mapping"
+                )
+
         if not selected_class_ids:
             return None
 
-        fig, axes = plt.subplots(max_examples, 2, figsize=(12, 4 * max_examples))
-        axes = axes.reshape(max_examples, 2)
+        row_count = max_examples
+        fig, axes = plt.subplots(row_count, 2, figsize=(12, 4 * row_count))
+        axes = axes.reshape(row_count, 2)
 
         for row_index, class_id in enumerate(selected_class_ids):
             true_class_id = int(class_id)
@@ -288,31 +424,74 @@ class ModelPlotter:
             if predicted_name is None or pd.isna(predicted_name):
                 predicted_name = id_to_name.get(predicted_class_id, str(predicted_class_id))
 
+            if true_name in debug_species:
+                source_image_path = Path(str(mistake["image_path"]))
+                print(
+                    f"[species-misclassifications] plotting {true_name}: "
+                    f"source image={source_image_path}; "
+                    f"exists={source_image_path.is_file()}"
+                )
+
             try:
                 with Image.open(mistake["image_path"]) as image:
-                    left_axis.imshow(image.convert("RGB"))
+                    left_axis.imshow(self._prepare_plot_image(image))
                 left_axis.set_title(
                     f"Misclassified: {true_name} predicted as {predicted_name}",
                     color=self.colors["dark"],
                     fontsize=12,
+                    fontweight="normal",
                 )
             except (OSError, TypeError, ValueError) as error:
+                if true_name in debug_species:
+                    print(
+                        f"[species-misclassifications] failed to open "
+                        f"{true_name} source image: {error}"
+                    )
                 left_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             left_axis.axis("off")
 
             correct_image_path = correct_by_class.get(predicted_class_id)
             if correct_image_path is None:
-                right_axis.text(
-                    0.5,
-                    0.5,
-                    f"No correct example available\nfor {predicted_name}",
-                    ha="center",
-                    va="center",
-                )
+                gbif_image_path = gbif_paths.get(str(predicted_name).strip())
+                if gbif_image_path is not None:
+                    try:
+                        with Image.open(gbif_image_path) as image:
+                            right_axis.imshow(self._prepare_plot_image(image))
+                        right_axis.set_title(
+                            f"{predicted_name} (GBIF)",
+                            color=self.colors["dark"],
+                            fontsize=12,
+                            fontweight="normal",
+                        )
+                        print(
+                            f"[species-misclassifications] using GBIF fallback "
+                            f"for predicted {predicted_name} in row for "
+                            f"{true_name}: {gbif_image_path}"
+                        )
+                    except (OSError, TypeError, ValueError) as error:
+                        print(
+                            f"[species-misclassifications] failed to open GBIF "
+                            f"fallback for predicted {predicted_name}: {error}"
+                        )
+                        right_axis.text(
+                            0.5,
+                            0.5,
+                            f"Could not load GBIF image\n{error}",
+                            ha="center",
+                            va="center",
+                        )
+                else:
+                    right_axis.text(
+                        0.5,
+                        0.5,
+                        f"No correct example available\nfor {predicted_name}",
+                        ha="center",
+                        va="center",
+                    )
             else:
                 try:
                     with Image.open(correct_image_path) as image:
-                        right_axis.imshow(image.convert("RGB"))
+                        right_axis.imshow(self._prepare_plot_image(image))
                     right_axis.set_title(
                         f"Example of {predicted_name}",
                         color=self.colors["dark"],
@@ -322,7 +501,7 @@ class ModelPlotter:
                     right_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             right_axis.axis("off")
 
-        for row_index in range(len(selected_class_ids), max_examples):
+        for row_index in range(len(selected_class_ids), row_count):
             axes[row_index, 0].axis("off")
             axes[row_index, 1].axis("off")
 
@@ -336,3 +515,219 @@ class ModelPlotter:
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
         return output_path
+
+    def plot_cross_dataset_species_examples(
+        self,
+        misclassifications,
+        gbif_reference,
+        filename="species_cross_dataset_examples.png",
+        max_examples=5,
+    ):
+        required_mistake_columns = {
+            "image_path",
+            "true_species",
+            "predicted_species",
+        }
+        missing_mistake_columns = required_mistake_columns - set(
+            misclassifications.columns
+        )
+        if missing_mistake_columns:
+            raise ValueError(
+                "Misclassification data is missing columns: "
+                f"{sorted(missing_mistake_columns)}"
+            )
+        required_reference_columns = {"image_path", "species"}
+        missing_reference_columns = required_reference_columns - set(
+            gbif_reference.columns
+        )
+        if missing_reference_columns:
+            raise ValueError(
+                "GBIF reference data is missing columns: "
+                f"{sorted(missing_reference_columns)}"
+            )
+        if max_examples <= 0:
+            raise ValueError("max_examples must be greater than zero")
+        if misclassifications.empty:
+            return None
+
+        selected = misclassifications.copy()
+        selected["true_species"] = selected["true_species"].astype("string")
+        selected["predicted_species"] = selected["predicted_species"].astype("string")
+        selected = selected.drop_duplicates("true_species").head(max_examples)
+
+        references = gbif_reference.dropna(subset=["species", "image_path"])
+        requested_species = set(selected["true_species"].dropna().astype(str))
+        requested_species.update(
+            selected["predicted_species"].dropna().astype(str)
+        )
+        print(
+            f"[cross-dataset] GBIF reference rows: {len(references)}; "
+            f"requested species: {sorted(requested_species)}"
+        )
+        reference_paths = {}
+        for species, rows in references.groupby("species", sort=False):
+            existing_paths = [
+                str(path)
+                for path in rows["image_path"]
+                if Path(str(path)).is_file()
+            ]
+            if existing_paths:
+                reference_paths[str(species)] = existing_paths[0]
+
+        for species in sorted(requested_species):
+            exact_rows = references.loc[
+                references["species"].astype(str) == species
+            ]
+            usable_paths = [
+                str(path)
+                for path in exact_rows["image_path"]
+                if Path(str(path)).is_file()
+            ]
+            print(
+                f"[cross-dataset] {species!r}: "
+                f"{len(exact_rows)} exact CSV rows, "
+                f"{len(usable_paths)} existing image paths"
+            )
+            if exact_rows.empty:
+                trimmed_matches = references.loc[
+                    references["species"].astype(str).str.strip() == species,
+                    "species",
+                ].drop_duplicates().tolist()
+                if trimmed_matches:
+                    print(
+                        f"[cross-dataset] near-match species values: "
+                        f"{trimmed_matches[:5]}"
+                    )
+            elif not usable_paths:
+                print(
+                    f"[cross-dataset] missing path examples: "
+                    f"{exact_rows['image_path'].astype(str).head(3).tolist()}"
+                )
+
+        fig, axes = plt.subplots(
+            max_examples,
+            3,
+            figsize=(15, 3.8 * max_examples),
+            squeeze=False,
+        )
+        axes[0, 0].set_title("Mispredicted input", fontsize=12, fontweight="bold")
+
+        for row_index, (_, mistake) in enumerate(selected.iterrows()):
+            true_species = str(mistake["true_species"])
+            predicted_species = str(mistake["predicted_species"])
+            row_axes = axes[row_index]
+            row_axes[1].set_title(
+                f"GBIF reference: {true_species}",
+                fontsize=10,
+                fontweight="bold",
+            )
+            row_axes[2].set_title(
+                f"GBIF reference: {predicted_species}",
+                fontsize=10,
+                fontweight="bold",
+            )
+            row_axes[0].set_title(
+                f"Misclassified: {true_species} predicted as {predicted_species}",
+                color=self.colors["dark"],
+                fontsize=10,
+            )
+            image_specs = (
+                (mistake["image_path"], None),
+                (
+                    reference_paths.get(true_species),
+                    f"GBIF: {true_species}",
+                ),
+                (
+                    reference_paths.get(predicted_species),
+                    f"GBIF prediction: {predicted_species}",
+                ),
+            )
+
+            for axis, (image_path, title) in zip(row_axes, image_specs):
+                axis.axis("off")
+                if title is not None:
+                    axis.set_xlabel(title, fontsize=9, labelpad=5)
+                if image_path is None or pd.isna(image_path):
+                    axis.text(
+                        0.5,
+                        0.5,
+                        "No GBIF reference image found",
+                        ha="center",
+                        va="center",
+                        wrap=True,
+                    )
+                    continue
+                try:
+                    with Image.open(image_path) as image:
+                        axis.imshow(self._prepare_plot_image(image))
+                except (OSError, TypeError, ValueError) as error:
+                    axis.text(
+                        0.5,
+                        0.5,
+                        f"Could not load image\n{error}",
+                        ha="center",
+                        va="center",
+                        wrap=True,
+                    )
+
+        for row_index in range(len(selected), max_examples):
+            for axis in axes[row_index]:
+                axis.axis("off")
+
+        fig.suptitle(
+            "Cross-dataset species misclassifications",
+            fontsize=16,
+        )
+        fig.tight_layout(rect=(0, 0, 1, 0.985))
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=180, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=(
+            "Plot source-dataset misclassifications beside GBIF images for "
+            "their true and predicted species."
+        )
+    )
+    parser.add_argument(
+        "--misclassifications",
+        type=Path,
+        required=True,
+        help="Species misclassification CSV from any supported dataset.",
+    )
+    parser.add_argument(
+        "--gbif_reference_csv",
+        type=Path,
+        required=True,
+        help="GBIF manifest CSV containing image_path and species columns.",
+    )
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--domain", choices=("plants", "insects"), default="insects")
+    parser.add_argument("--max_examples", type=int, default=5)
+    args = parser.parse_args()
+
+    for path in (args.misclassifications, args.gbif_reference_csv):
+        if not path.is_file():
+            parser.error(f"Input CSV does not exist: {path}")
+
+    misclassifications = pd.read_csv(args.misclassifications)
+    gbif_reference = pd.read_csv(args.gbif_reference_csv)
+    output_path = args.output.resolve()
+    plotter = ModelPlotter(output_path.parent, domain=args.domain)
+    result = plotter.plot_cross_dataset_species_examples(
+        misclassifications,
+        gbif_reference,
+        filename=output_path.name,
+        max_examples=args.max_examples,
+    )
+    if result is None:
+        print("No misclassifications available to plot.")
+    else:
+        print(f"Saved {result}")
+
+
+if __name__ == "__main__":
+    main()
