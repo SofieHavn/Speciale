@@ -74,7 +74,9 @@ def validate_train_val_data(
             raise NotADirectoryError(
                 f"{dataset_name} image path is not a directory: {image_dir_path}"
             )
-        if not any(image_dir_path.glob("*/*.jpg")):
+
+        
+        if not any(image_dir_path.glob("*/*.jpg")) and not any(image_dir_path.glob("*.jpg")) :
             raise ValueError(
                 f"{dataset_name} image directory contains no class/*.jpg images: "
                 f"{image_dir_path}"
