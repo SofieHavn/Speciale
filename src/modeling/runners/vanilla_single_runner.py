@@ -5,6 +5,7 @@ from pathlib import Path
 from torch.utils.data import DataLoader
 from torch.utils.data import Subset
 from tqdm import tqdm
+import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 print("START RUNNER", flush=True)
 
@@ -118,6 +119,11 @@ if args.test:
         bjerge_path_hierarchy = EXTERNAL_DIR / "bjerge/bjerge2023_hierarchy_label.csv"
         ip102_path_images = EXTERNAL_DIR / "ip102/test"
         ip102_path_hierarchy = EXTERNAL_DIR / "ip102/IP102_hierarchy_all_matches.csv"
+    if args.domain == "plants":
+        cnw_path_bboxes = Path("/home/gdx888/cnw/bboxes/Scientific")
+        cnw_path_images = Path("/home/gdx888/cnw2")
+        cnw_path_hierarchy = Path("/home/gdx888/Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv")
+
 
 test_datasets = {}
 if args.test:
@@ -134,6 +140,17 @@ if args.test:
                 "id_column": "label_id",
             },
         }
+    if args.domain == "plants":
+        test_datasets = {
+            "cnw": {
+                "image_dir": cnw_path_images,
+                "hierarchy_path": cnw_path_hierarchy,
+                "bboxes_path": cnw_path_bboxes,
+                "id_column": "scientific_label_id",
+            }
+        }
+
+
 
 validate_train_val_data(
     hierarchy_path,
@@ -189,6 +206,26 @@ if args.test:
         # Filter Bjerge
         bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
         dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
+
+    if args.domain == "plants":
+        strategy_cnw = CropAndWeedPreparationStrategy(str(cnw_path_bboxes), 
+                                                      str(cnw_path_images),
+                                                      str(cnw_path_hierarchy))
+        dataset_cnw = CropAndWeed(strategy_cnw)
+
+        #filter crop and weed
+        cnw_valid_idx_filepath = Path("/home/gdx888/plants/cnw_valid_idx.csv")
+        if os.path.exists(cnw_valid_idx_filepath):
+            cnw_valid_idx = pd.read_csv(cnw_valid_idx_filepath)
+        else: 
+            cnw_valid_idx = filter_ood_samples(dataset_cnw,mappings,"cnw")
+            cnw_valid_idx_df = pd.DataFrame(cnw_valid_idx)
+            cnw_valid_idx_df.to_csv(cnw_valid_idx_filepath)
+
+        dataset_cnw_filtered = Subset(dataset_cnw, cnw_valid_idx)
+        
+
+
 
 h_train_dataset = HierarchicalTrainingDataset(
     dataset_train,
@@ -251,7 +288,33 @@ if args.domain == "insects":
         num_workers=args.num_workers,
         drop_last=False,
     )
+if args.domain == "plants":
+    # crop and weed 
+    val_cnw_species_indices = filter_to_shared_classes(
+        dataset_val,
+        dataset_cnw,
+        mappings,
+        dataset_name="Validation species represented in cnw",
+    )
+    
+    if not val_cnw_species_indices:
+        raise ValueError(
+            "No validation samples have species present in the cnw dataset."
+        )
+    
+    val_cnw_species_dataset = Subset(
+        h_val_dataset,
+        val_cnw_species_indices,
+    )
+    val_cnw_species_loader = DataLoader(
+        val_cnw_species_dataset,
+        batch_size=BATCH_SIZE,
+        shuffle=False,
+        num_workers=args.num_workers,
+        drop_last=False,
+    )
 
+# todo vi definere ikke h_train_dataset? 
 trainloader = DataLoader(
     h_train_dataset,
     batch_size=BATCH_SIZE,
@@ -259,7 +322,7 @@ trainloader = DataLoader(
     num_workers=args.num_workers,
     drop_last=True
 )
-
+#todo vi definere ikke h_val_dataset?
 valloader = DataLoader(
     h_val_dataset,
     batch_size=BATCH_SIZE,
@@ -297,6 +360,19 @@ if args.test:
             num_workers=args.num_workers,
             drop_last=False
         )
+    if args.domain == "plants":
+        h_test_dataset_cnw = HierarchicalTrainingDataset(
+            dataset_cnw_filtered,
+            mappings,
+            transform=transform_val
+        )
+        testloader_cnw = DataLoader(
+            h_test_dataset_cnw,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False
+        )
 
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
@@ -305,6 +381,9 @@ if args.test:
     if args.domain == "insects":
         print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
         print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
+    if args.domain == "plants":
+        print("Size of test dataset (cnw): ", len(h_test_dataset_cnw))
+
 
 
 print('==> Building model..')
@@ -376,6 +455,14 @@ if val_ip102_species_loader is not None:
         evaluate_at,
     )
 
+if val_cnw_species_loader is not None:
+    print("Evaluating on validation subset with cnw species")
+    validation_subset_histories["cnw_species"] = trainer.evaluate(
+        val_cnw_species_loader,
+        evaluate_at,
+    )
+
+
 
 # ANALYZE
 if args.analyze:
@@ -389,6 +476,9 @@ if args.analyze:
 
             trainer.save_analysis(bjerge_results, mappings, output_dir, "bjerge_test")
             trainer.save_analysis(ip102_results, mappings, output_dir, "ip102_test")
+        if args.domain == "plants":
+            cnw_results = trainer.analyze(testloader_cnw)
+            trainer.save_analysis(cnw_results, mappings, output_dir, "cnw_test")
 
 # TEST
 test_histories = {}
@@ -401,6 +491,14 @@ if args.test:
         for dataset_key, test_loader in test_loaders.items():
             print(f"Evaluating on {dataset_key} test set")
             test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
+    if args.domain == "plants":
+        test_loaders = {
+            "cnw": testloader_cnw,
+        }
+        for dataset_key, test_loader in test_loaders.items():
+            print(f"Evaluating on {dataset_key} test set")
+            test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
+
 
 
 trainer.save_evaluation_histories(
