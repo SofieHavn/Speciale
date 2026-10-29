@@ -1,11 +1,9 @@
 # https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/air/Airs_ours_resnet.py
-
 import sys
+import os
 from pathlib import Path
 from torch.utils.data import DataLoader
 from torch.utils.data import Subset
-
-
 from tqdm import tqdm
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 print("START RUNNER", flush=True)
@@ -23,8 +21,8 @@ print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
 from config import EXTERNAL_GBIF, HENDRIX_USERS, LOCAL_USER_PATHS
-from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset
-from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy
+from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset, CropAndWeed
+from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy, CropAndWeedPreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 from modeling.utils import (

@@ -30,7 +30,7 @@ BBOX_DIR_PATH_CNW = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data
 
 HIERARCHY_PATH_CNW = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
 
-PREPARED_DATA_NAME_CNW = PROJECT_ROOT / "data" / "prepared_data_cnw.csv"
+PREPARED_DATA_NAME_CNW = "/home/gdx888/plants/prepared_data_cnw.csv"
 
 
 ## for bjerge data 

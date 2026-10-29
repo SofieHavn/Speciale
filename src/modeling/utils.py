@@ -107,6 +107,7 @@ def validate_train_val_data(
 
 
 # filter ood and not fully labelled
+# filter species that the model has not seen 
 def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
     levels = ("order", "family", "genus", "species")
     normalized_mappings = {
