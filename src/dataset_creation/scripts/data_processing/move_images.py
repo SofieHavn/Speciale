@@ -46,6 +46,12 @@ def parse_args():
     )
 
     parser.add_argument(
+        "--undo",
+        action="store_true",
+        help="Restore images listed in *_moved.csv to the original image root.",
+    )
+
+    parser.add_argument(
         "--domain",
         choices=["plants", "insects"],
         required=True,
@@ -128,6 +134,31 @@ def load_manifest(data_dir):
     return manifest
 
 
+def load_moved_manifest(data_dir):
+    frames = []
+
+    for split in SPLITS:
+        path = data_dir / f"{split}_moved.csv"
+        if not path.is_file():
+            raise FileNotFoundError(f"Missing moved CSV: {path}")
+
+        df = pd.read_csv(path, dtype={"gbifID": "string"})
+        if "image_path" not in df:
+            raise ValueError(f"Missing image_path column in {path}")
+
+        df = df.copy()
+        df["split"] = split
+        frames.append(df)
+
+    manifest = pd.concat(frames, ignore_index=True)
+    if manifest["image_path"].isna().any():
+        raise ValueError("Missing image_path in moved CSVs.")
+    if manifest["image_path"].duplicated().any():
+        raise ValueError("Duplicate image_path across moved CSVs.")
+
+    return manifest
+
+
 # ============================================================
 # Build move plan
 # ============================================================
@@ -179,6 +210,37 @@ def build_moves(manifest, data_dir, image_root):
         raise ValueError(
             "Multiple images have the same destination."
         )
+
+    return moves
+
+
+def build_reverse_moves(manifest, data_dir, image_root):
+    image_root = image_root.resolve()
+    split_root = (data_dir / "split_images").resolve()
+    moves = []
+
+    for row in manifest.itertuples(index=False):
+        current_path = Path(row.image_path).resolve()
+        split_directory = (split_root / row.split).resolve()
+
+        try:
+            relative = current_path.relative_to(split_directory)
+            original_path = image_root / relative
+        except ValueError:
+            try:
+                relative = current_path.relative_to(image_root)
+            except ValueError as exc:
+                raise ValueError(
+                    f"Image path is outside both split and original roots: "
+                    f"{current_path}"
+                ) from exc
+            original_path = current_path
+            current_path = split_directory / relative
+
+        moves.append((current_path, original_path))
+
+    if len({destination for _, destination in moves}) != len(moves):
+        raise ValueError("Multiple images resolve to the same original path.")
 
     return moves
 
@@ -486,13 +548,12 @@ def main():
             f"Image root does not exist: {image_root}"
         )
 
-    manifest = load_manifest(data_dir)
-
-    moves = build_moves(
-        manifest,
-        data_dir,
-        image_root,
-    )
+    if args.undo:
+        manifest = load_moved_manifest(data_dir)
+        moves = build_reverse_moves(manifest, data_dir, image_root)
+    else:
+        manifest = load_manifest(data_dir)
+        moves = build_moves(manifest, data_dir, image_root)
 
     states = scan(moves)
 
@@ -501,11 +562,11 @@ def main():
         flush=True,
     )
     print(
-        f"Already moved: {len(states['completed']):,}",
+        f"Already in destination: {len(states['completed']):,}",
         flush=True,
     )
     print(
-        f"Pending moves: {len(states['pending']):,}",
+        f"Pending operations: {len(states['pending']):,}",
         flush=True,
     )
     print(
@@ -605,12 +666,19 @@ def main():
         flush=True,
     )
 
-    save_outputs(
-        manifest,
-        moves,
-        final_states,
-        data_dir,
-    )
+    if args.undo:
+        print(
+            "Restored images to the original image root. "
+            "Moved CSV manifests were left unchanged.",
+            flush=True,
+        )
+    else:
+        save_outputs(
+            manifest,
+            moves,
+            final_states,
+            data_dir,
+        )
 
     print(
         "\nImage move completed.",
