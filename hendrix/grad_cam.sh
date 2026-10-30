@@ -13,11 +13,12 @@ module load python/3.10.18
 source /home/wzp568/.venv/bin/activate
 
 IMAGE_PATH="$1"
-OUTPUT_ARGS=()
+IMAGE_NAME="${IMAGE_PATH##*/}"
+OUTPUT_PATH="/home/wzp568/insects/analysis_results/${IMAGE_NAME%.*}_gradcam.png"
 if [[ $# -eq 2 ]]; then
-    OUTPUT_ARGS=(--output "$2")
+    OUTPUT_PATH="$2"
 fi
 
 python -u "src/modeling/analysis/h_grad_CAM.py" \
     --image "$IMAGE_PATH" \
-    --output "/home/wzp568/insects/analysis_results/"
+    --output "$OUTPUT_PATH"
