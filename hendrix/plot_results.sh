@@ -5,6 +5,8 @@
 #SBATCH --time=00:20:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
+#SBATCH --gres=gpu:a100:1
+
 
 set -euo pipefail
 
