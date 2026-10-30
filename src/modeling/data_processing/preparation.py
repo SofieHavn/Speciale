@@ -73,8 +73,9 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                     for i, bbox_data in enumerate(bbox_data_list):
                         if len(bbox_data) == 7:
                             left, top, right, bottom, label_id, _ , _ = map(int, bbox_data)
-                            if label_id > 57 and label_id < 255:
-                                print(label_id)
+                            #todo er det vigtigt?
+                            # if label_id > 57 and label_id < 255:
+                            #     print(label_id)
                             if label_id != 255:
                                 rows.append({"image_path": image_path, "bbox_number": i, "hierarchy_id": label_id, "left": left, "top": top, "right": right, "bottom": bottom})
                         else:
