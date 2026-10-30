@@ -192,11 +192,12 @@ def main():
         dtype={"gbifID": "string"},
     )
 
-    # One image per occurrence, selected reproducibly.
+    # Sort paths so numbered images are considered in a consistent order
+    # Always sample the first image
     prepared_data_df = (
         prepared_data_df
-        .groupby("gbifID", group_keys=False)
-        .sample(n=1, random_state=RANDOM_STATE)
+        .sort_values("image_path")
+        .drop_duplicates(subset="gbifID", keep="first")
         .reset_index(drop=True)
     )
 

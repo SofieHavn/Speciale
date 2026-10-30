@@ -149,7 +149,7 @@ validate_train_val_data(
 #Data
 print('==> Preparing data..')
 transform_train = transforms.Compose([
-    transforms.Resize((224,224)),
+    transforms.Resize(256),
     transforms.RandomCrop(224, padding=4),
     transforms.RandomHorizontalFlip(),
     transforms.ToTensor(),
@@ -157,7 +157,8 @@ transform_train = transforms.Compose([
 ])
 
 transform_val = transforms.Compose([
-    transforms.Resize((224,224)),
+    transforms.Resize(256),
+    transforms.CenterCrop(224),
     transforms.ToTensor(),
     transforms.Normalize((0.485, 0.456, 0.406), (0.229, 0.224, 0.225))
 ])

@@ -64,20 +64,19 @@ class HierarchicalGradCAM:
     def close(self):
         self.forward_handle.remove()
 
-def overlay_cam_on_image(image_path, cam, alpha=0.5):
-    with Image.open(image_path) as image_file:
-        image = image_file.convert("RGB")
-        cam_pixels: np.ndarray = np.asarray(255 * cam, dtype=np.uint8)
-        cam_image = Image.fromarray(cam_pixels).resize(
-            image.size,
-            Image.Resampling.BILINEAR,
-        )
-        cam_resized = np.asarray(cam_image, dtype=np.float32) / 255.0
-        heatmap = plt.get_cmap("jet")(cam_resized)[..., :3]
-        image_array = np.asarray(image, dtype=np.float32) / 255.0
-        return np.uint8(
-            255 * np.clip(alpha * heatmap + (1 - alpha) * image_array, 0, 1)
-        )
+def overlay_cam_on_image(image, cam, alpha=0.5):
+    image = image.convert("RGB")
+    cam_pixels: np.ndarray = np.asarray(255 * cam, dtype=np.uint8)
+    cam_image = Image.fromarray(cam_pixels).resize(
+        image.size,
+        Image.Resampling.BILINEAR,
+    )
+    cam_resized = np.asarray(cam_image, dtype=np.float32) / 255.0
+    heatmap = plt.get_cmap("jet")(cam_resized)[..., :3]
+    image_array = np.asarray(image, dtype=np.float32) / 255.0
+    return np.uint8(
+        255 * np.clip(alpha * heatmap + (1 - alpha) * image_array, 0, 1)
+    )
 
 
 def load_label_mappings(hierarchy):
@@ -156,8 +155,11 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = load_model(checkpoint_path, class_counts, device)
 
-    transform = transforms.Compose([
-        transforms.Resize((224, 224)),
+    image_transform = transforms.Compose([
+        transforms.Resize(256),
+        transforms.CenterCrop(224),
+    ])
+    tensor_transform = transforms.Compose([
         transforms.ToTensor(),
         transforms.Normalize(
             (0.485, 0.456, 0.406),
@@ -166,7 +168,8 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     ])
     with Image.open(image_path) as image_file:
         image = image_file.convert("RGB")
-        transformed_image = cast(torch.Tensor, transform(image))
+        model_image = image_transform(image)
+        transformed_image = cast(torch.Tensor, tensor_transform(model_image))
         input_tensor = transformed_image.unsqueeze(0).to(device)
 
     with torch.no_grad():
@@ -226,7 +229,7 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         axes[0].imshow(image_file.convert("RGB"))
     axes[0].set_title("Input image")
     for axis, level in zip(axes[1:], ("order", "family", "genus", "species")):
-        axis.imshow(overlay_cam_on_image(str(image_path), cams[level]))
+        axis.imshow(overlay_cam_on_image(model_image, cams[level]))
         axis.set_title(
                 f"{level.title()}\nActual: {target_names[level]}\n"
                 f"CAM: {cam_target_names[level]}\nPredicted: {predicted_names[level]}"
