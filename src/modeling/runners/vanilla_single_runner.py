@@ -314,7 +314,6 @@ if args.domain == "plants":
         drop_last=False,
     )
 
-# todo vi definere ikke h_train_dataset? 
 trainloader = DataLoader(
     h_train_dataset,
     batch_size=BATCH_SIZE,
@@ -322,7 +321,6 @@ trainloader = DataLoader(
     num_workers=args.num_workers,
     drop_last=True
 )
-#todo vi definere ikke h_val_dataset?
 valloader = DataLoader(
     h_val_dataset,
     batch_size=BATCH_SIZE,
@@ -441,26 +439,27 @@ else:
 print("Evaluating on validation set")
 val_history = trainer.evaluate(valloader, evaluate_at)
 validation_subset_histories = {}
-if val_bjerge_species_loader is not None:
-    print("Evaluating on validation subset with Bjerge species")
-    validation_subset_histories["bjerge_species"] = trainer.evaluate(
-        val_bjerge_species_loader,
-        evaluate_at,
-    )
+if args.domain == "insects":
+    if val_bjerge_species_loader is not None:
+        print("Evaluating on validation subset with Bjerge species")
+        validation_subset_histories["bjerge_species"] = trainer.evaluate(
+            val_bjerge_species_loader,
+            evaluate_at,
+        )
 
-if val_ip102_species_loader is not None:
-    print("Evaluating on validation subset with IP102 species")
-    validation_subset_histories["ip102_species"] = trainer.evaluate(
-        val_ip102_species_loader,
-        evaluate_at,
-    )
-
-if val_cnw_species_loader is not None:
-    print("Evaluating on validation subset with cnw species")
-    validation_subset_histories["cnw_species"] = trainer.evaluate(
-        val_cnw_species_loader,
-        evaluate_at,
-    )
+    if val_ip102_species_loader is not None:
+        print("Evaluating on validation subset with IP102 species")
+        validation_subset_histories["ip102_species"] = trainer.evaluate(
+            val_ip102_species_loader,
+            evaluate_at,
+        )
+if args.domain == "plants":
+    if val_cnw_species_loader is not None:
+        print("Evaluating on validation subset with cnw species")
+        validation_subset_histories["cnw_species"] = trainer.evaluate(
+            val_cnw_species_loader,
+            evaluate_at,
+        )
 
 
 
