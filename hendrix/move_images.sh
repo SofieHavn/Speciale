@@ -30,7 +30,7 @@ esac
 cd "/home/${HENDRIX_USER}/Speciale"
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/${HENDRIX_USER}/.venv/bin/activate
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"
