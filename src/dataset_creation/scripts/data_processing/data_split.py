@@ -59,8 +59,10 @@ def get_paths(environment, domain):
         data_dir = Path(EXTERNAL_GBIF) / domain
 
     elif environment == "hendrix":
-  
         data_dir = Path("/home") / HENDRIX_USERS[domain] / domain
+
+    else:
+        raise ValueError("Incorrect argument for environment")
 
     hierarchy_path = data_dir / OCCURRENCE_FILENAME
     prepared_data_path = data_dir / "prepared_data.csv"

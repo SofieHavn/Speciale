@@ -50,6 +50,7 @@ echo "Starting image move..."
 python -u src/dataset_creation/scripts/data_processing/move_images.py \
     --environment hendrix \
     --domain "$DOMAIN" \
+    --execute \
     --undo
 
 echo "Image move completed."
