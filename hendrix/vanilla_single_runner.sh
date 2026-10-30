@@ -6,6 +6,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --gres=gpu:1
+#SBATCH --nodelist=hendrixgpu01fl
 
 cd /home/gdx888/Speciale
 
