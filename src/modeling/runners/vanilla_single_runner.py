@@ -216,7 +216,7 @@ if args.test:
         #filter crop and weed
         cnw_valid_idx_filepath = Path("/home/gdx888/plants/cnw_valid_idx.csv")
         if os.path.exists(cnw_valid_idx_filepath):
-            cnw_valid_idx = pd.read_csv(cnw_valid_idx_filepath)
+            cnw_valid_idx = pd.read_csv(cnw_valid_idx_filepath).iloc[:, -1].tolist()
         else: 
             cnw_valid_idx = filter_ood_samples(dataset_cnw,mappings,"cnw")
             cnw_valid_idx_df = pd.DataFrame(cnw_valid_idx)
