@@ -80,8 +80,7 @@ def overlay_cam_on_image(image_path, cam, alpha=0.5):
         )
 
 
-def load_label_mappings(hierarchy_path):
-    hierarchy = pd.read_csv(hierarchy_path)
+def load_label_mappings(hierarchy):
     levels = ("order", "family", "genus", "species")
     return {
         level: {
@@ -90,6 +89,26 @@ def load_label_mappings(hierarchy_path):
         }
         for level in levels
     }
+
+
+def get_target_classes(hierarchy, target_species, mappings):
+    species_rows = hierarchy[
+        hierarchy["species"].astype(str).str.strip() == target_species.strip()
+    ]
+    if species_rows.empty:
+        raise ValueError(f"Species {target_species!r} is not in the hierarchy")
+
+    target_names = {}
+    target_class_indices = {}
+    for level in ("order", "family", "genus", "species"):
+        names = species_rows[level].dropna().unique()
+        if len(names) != 1:
+            raise ValueError(
+                f"Species {target_species!r} does not have one unique {level} label"
+            )
+        target_names[level] = names[0]
+        target_class_indices[level] = mappings[level][names[0]]
+    return target_names, target_class_indices
 
 
 def load_model(checkpoint_path, class_counts, device):
@@ -123,11 +142,13 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         if not path.is_file():
             raise FileNotFoundError(f"Required file does not exist: {path}")
 
-    mappings = load_label_mappings(hierarchy_path)
-    if target_species not in mappings["species"]:
-        raise ValueError(
-            f"Species {target_species!r} is not in the hierarchy at {hierarchy_path}"
-        )
+    hierarchy = pd.read_csv(hierarchy_path)
+    mappings = load_label_mappings(hierarchy)
+    target_names, target_class_indices = get_target_classes(
+        hierarchy,
+        target_species,
+        mappings,
+    )
     class_counts = {level: len(mapping) for level, mapping in mappings.items()}
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = load_model(checkpoint_path, class_counts, device)
@@ -147,11 +168,14 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
 
     grad_cam = HierarchicalGradCAM(model, model.features[-1])
     try:
-        cam, target_class_idx = grad_cam.generate(
-            input_tensor,
-            level="species",
-            class_idx=mappings["species"][target_species],
-        )
+        cams = {
+            level: grad_cam.generate(
+                input_tensor,
+                level=level,
+                class_idx=target_class_indices[level],
+            )[0]
+            for level in ("order", "family", "genus", "species")
+        }
     finally:
         grad_cam.close()
 
@@ -162,7 +186,7 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         for level, mapping in mappings.items()
     }
     print(f"Device: {device}")
-    print(f"Grad-CAM target: {target_species} (class {target_class_idx})")
+    print(f"Grad-CAM target species: {target_species}")
     for level, logits in predictions.items():
         predicted_idx = int(logits.argmax(dim=1).item())
         predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
@@ -180,18 +204,22 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         )
     print(prediction_result)
 
-    overlay = overlay_cam_on_image(str(image_path), cam)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, 2, figsize=(12, 6))
+    fig, axes = plt.subplots(1, 5, figsize=(25, 6))
     fig.suptitle(prediction_result)
     with Image.open(image_path) as image_file:
         axes[0].imshow(image_file.convert("RGB"))
     axes[0].set_title("Input image")
-    axes[1].imshow(overlay)
-    axes[1].set_title(f"Grad-CAM: {target_species}")
+    for axis, level in zip(axes[1:], ("order", "family", "genus", "species")):
+        predicted_idx = int(predictions[level].argmax(dim=1).item())
+        predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
+        axis.imshow(overlay_cam_on_image(str(image_path), cams[level]))
+        axis.set_title(
+            f"{level.title()}: {target_names[level]}\nPredicted: {predicted_name}"
+        )
     for axis in axes:
         axis.axis("off")
-    fig.tight_layout(rect=(0, 0, 1, 0.94))
+    fig.tight_layout(rect=(0, 0, 1, 0.92))
     fig.savefig(output_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved Grad-CAM visualization: {output_path}")
