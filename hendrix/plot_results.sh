@@ -27,7 +27,7 @@ python -u src/modeling/runners/plot_results_runner.py \
   --gbif_reference_csv /home/gdx888/plants/train_moved.csv
 
 python -u src/modeling/runners/plot_results_runner.py \
-  --results_dir /home/gdx888/insects/analysis_results \
+  --results_dir /home/gdx888/plants/analysis_results \
   --domain plants \
   --dataset_key cnw_test \
   --gbif_reference_csv /home/gdx888/plants/train_moved.csv
