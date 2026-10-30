@@ -137,7 +137,7 @@ fi
 
 IMAGE_NAME="${IMAGE_PATH##*/}"
 if [[ -z "$OUTPUT_PATH" ]]; then
-    OUTPUT_PATH="$DATA_ROOT/analysis_results/${IMAGE_NAME%.*}_gradcam.png"
+    OUTPUT_PATH="$MODEL_ROOT/analysis_results/${IMAGE_NAME%.*}_gradcam.png"
 fi
 
 python -u "src/modeling/analysis/h_grad_CAM.py" \
@@ -145,4 +145,5 @@ python -u "src/modeling/analysis/h_grad_CAM.py" \
     --target-species "$SPECIES_NAME" \
     --checkpoint "$CHECKPOINT_PATH" \
     --hierarchy "$HIERARCHY_PATH" \
+    --model-hierarchy "$MODEL_ROOT/occurrences.csv" \
     --output "$OUTPUT_PATH"

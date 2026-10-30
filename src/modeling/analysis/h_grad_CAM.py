@@ -127,7 +127,7 @@ def load_model(checkpoint_path, class_counts, device):
         if checkpoint_class_counts[level] < class_count:
             raise ValueError(
                 f"Checkpoint {checkpoint_path} has {checkpoint_class_counts[level]} "
-                f"{level} outputs but hierarchy requires {class_count}"
+                f"{level} outputs but model hierarchy requires {class_count}"
             )
 
     model = VanillaSingle(backbone, checkpoint_class_counts).to(device)
@@ -137,17 +137,20 @@ def load_model(checkpoint_path, class_counts, device):
 
 
 def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
-                 target_species="Xylocopa iris"):
-    for path in (image_path, checkpoint_path, hierarchy_path):
+                 target_species="Xylocopa iris", model_hierarchy_path=None):
+    model_hierarchy_path = model_hierarchy_path or hierarchy_path
+    for path in (image_path, checkpoint_path, hierarchy_path, model_hierarchy_path):
         if not path.is_file():
             raise FileNotFoundError(f"Required file does not exist: {path}")
 
     hierarchy = pd.read_csv(hierarchy_path)
-    mappings = load_label_mappings(hierarchy)
+    model_hierarchy = pd.read_csv(model_hierarchy_path)
+    mappings = load_label_mappings(model_hierarchy)
+    target_mappings = load_label_mappings(hierarchy)
     target_names, target_class_indices = get_target_classes(
         hierarchy,
         target_species,
-        mappings,
+        target_mappings,
     )
     class_counts = {level: len(mapping) for level, mapping in mappings.items()}
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -166,36 +169,48 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         transformed_image = cast(torch.Tensor, transform(image))
         input_tensor = transformed_image.unsqueeze(0).to(device)
 
-    grad_cam = HierarchicalGradCAM(model, model.features[-1])
-    try:
-        cams = {
-            level: grad_cam.generate(
-                input_tensor,
-                level=level,
-                class_idx=target_class_indices[level],
-            )[0]
-            for level in ("order", "family", "genus", "species")
-        }
-    finally:
-        grad_cam.close()
-
     with torch.no_grad():
         predictions = model(input_tensor)
     index_to_name = {
         level: {index: name for name, index in mapping.items()}
         for level, mapping in mappings.items()
     }
+    predicted_indices = {
+        level: int(logits.argmax(dim=1).item())
+        for level, logits in predictions.items()
+    }
+    predicted_names = {
+        level: index_to_name[level].get(index, "Unknown class")
+        for level, index in predicted_indices.items()
+    }
+    cam_target_indices = {
+        level: mappings[level].get(target_names[level], predicted_indices[level])
+        for level in ("order", "family", "genus", "species")
+    }
+    cam_target_names = {
+        level: index_to_name[level][index]
+        for level, index in cam_target_indices.items()
+    }
+
+    grad_cam = HierarchicalGradCAM(model, model.features[-1])
+    try:
+        cams = {
+            level: grad_cam.generate(
+                input_tensor,
+                level=level,
+                class_idx=cam_target_indices[level],
+            )[0]
+            for level in ("order", "family", "genus", "species")
+        }
+    finally:
+        grad_cam.close()
+
     print(f"Device: {device}")
     print(f"Grad-CAM target species: {target_species}")
     for level, logits in predictions.items():
-        predicted_idx = int(logits.argmax(dim=1).item())
-        predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
-        print(f"Predicted {level}: {predicted_name}")
+        print(f"Predicted {level}: {predicted_names[level]}")
 
-    predicted_species = index_to_name["species"].get(
-        int(predictions["species"].argmax(dim=1).item()),
-        "Unknown class",
-    )
+    predicted_species = predicted_names["species"]
     if predicted_species == target_species:
         prediction_result = f"Correct prediction: {target_species}"
     else:
@@ -211,11 +226,10 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         axes[0].imshow(image_file.convert("RGB"))
     axes[0].set_title("Input image")
     for axis, level in zip(axes[1:], ("order", "family", "genus", "species")):
-        predicted_idx = int(predictions[level].argmax(dim=1).item())
-        predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
         axis.imshow(overlay_cam_on_image(str(image_path), cams[level]))
         axis.set_title(
-            f"{level.title()}: {target_names[level]}\nPredicted: {predicted_name}"
+                f"{level.title()}\nActual: {target_names[level]}\n"
+                f"CAM: {cam_target_names[level]}\nPredicted: {predicted_names[level]}"
         )
     for axis in axes:
         axis.axis("off")
@@ -240,6 +254,7 @@ def main():
         type=Path,
         default=PROJECT_ROOT / "../insects/occurrences.csv",
     )
+    parser.add_argument("--model-hierarchy", type=Path, default=None)
     parser.add_argument("--target-species", default="Xylocopa iris")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
@@ -253,6 +268,7 @@ def main():
         args.hierarchy,
         output_path,
         args.target_species,
+        args.model_hierarchy,
     )
 
 if __name__ == "__main__":
