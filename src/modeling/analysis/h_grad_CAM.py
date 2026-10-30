@@ -192,12 +192,12 @@ def main():
     parser.add_argument(
         "--checkpoint",
         type=Path,
-        default=PROJECT_ROOT / "data/gbif/insects/checkpoints/vanilla_single/best_checkpoint_epoch_1.pt",
+        default=PROJECT_ROOT / "../insects/checkpoints/vanilla_single/checkpoint_epoch_25.pt",
     )
     parser.add_argument(
         "--hierarchy",
         type=Path,
-        default=PROJECT_ROOT / "data/gbif/insects/occurrences.csv",
+        default=PROJECT_ROOT / "../insects/occurrences.csv",
     )
     parser.add_argument("--target-species", default="Xylocopa iris")
     parser.add_argument("--output", type=Path, default=None)
