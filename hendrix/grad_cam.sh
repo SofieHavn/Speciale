@@ -61,6 +61,7 @@ GBIF_ROOT="${GBIF_ROOT:-/home/wzp568/insects}"
 CNW_ROOT="${CNW_ROOT:-/home/wzp568/cnw}"
 IP102_ROOT="${IP102_ROOT:-/home/wzp568/ip102}"
 BJERGE_ROOT="${BJERGE_ROOT:-/home/wzp568/bjerge}"
+MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/wzp568/insects}"
 SPECIES_DIR="${SPECIES_NAME// /_}"
 IMAGE_SEARCH_ROOT=""
 IMAGE_DIR=""
@@ -114,7 +115,7 @@ if [[ ! -d "$IMAGE_DIR" ]]; then
     exit 1
 fi
 
-CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$DATA_ROOT/checkpoints/vanilla_single/checkpoint_epoch_25.pt}"
+CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$MODEL_ROOT/checkpoints/vanilla_single/checkpoint_epoch_25.pt}"
 if [[ ! -f "$CHECKPOINT_PATH" ]]; then
     echo "Checkpoint does not exist: $CHECKPOINT_PATH" >&2
     exit 1
