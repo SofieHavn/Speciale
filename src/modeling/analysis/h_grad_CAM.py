@@ -168,9 +168,22 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         predicted_name = index_to_name[level].get(predicted_idx, "Unknown class")
         print(f"Predicted {level}: {predicted_name}")
 
+    predicted_species = index_to_name["species"].get(
+        int(predictions["species"].argmax(dim=1).item()),
+        "Unknown class",
+    )
+    if predicted_species == target_species:
+        prediction_result = f"Correct prediction: {target_species}"
+    else:
+        prediction_result = (
+            f"Misclassification: {target_species} predicted as {predicted_species}"
+        )
+    print(prediction_result)
+
     overlay = overlay_cam_on_image(str(image_path), cam)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, 2, figsize=(12, 6))
+    fig.suptitle(prediction_result)
     with Image.open(image_path) as image_file:
         axes[0].imshow(image_file.convert("RGB"))
     axes[0].set_title("Input image")
@@ -178,7 +191,7 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     axes[1].set_title(f"Grad-CAM: {target_species}")
     for axis in axes:
         axis.axis("off")
-    fig.tight_layout()
+    fig.tight_layout(rect=(0, 0, 1, 0.94))
     fig.savefig(output_path, dpi=200, bbox_inches="tight")
     plt.close(fig)
     print(f"Saved Grad-CAM visualization: {output_path}")
