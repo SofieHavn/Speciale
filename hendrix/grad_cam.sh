@@ -20,4 +20,4 @@ fi
 
 python -u "src/modeling/analysis/h_grad_CAM.py" \
     --image "$IMAGE_PATH" \
-    "/home/wzp568/insects/analysis_results"
+    --output "/home/wzp568/insects/analysis_results/"
