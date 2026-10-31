@@ -1,4 +1,3 @@
-
 #!/bin/bash
 #SBATCH --job-name=gbif_split
 #SBATCH --output=split_%j.out
