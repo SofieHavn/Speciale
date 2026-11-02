@@ -35,7 +35,7 @@ PREPARED_DATA="${DATA_DIR}/prepared_data.csv"
 cd "$PROJECT_DIR"
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/wzp568/.venv/bin/activate
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Domain: ${DOMAIN}"
