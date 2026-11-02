@@ -10,9 +10,9 @@ set -euo pipefail
 
 # Run from project root
 cd "$SLURM_SUBMIT_DIR"
-
-# Activate environment
+module load python/3.10.18
 source .venv/bin/activate
+
 
 echo "Starting CropAndWeed description"
 echo "Job ID: $SLURM_JOB_ID"
