@@ -86,7 +86,7 @@ def main():
     describer.describe()
 
     # CropAndWeed-specific bounding box statistics
-    describer.bbox_padding_summary(size=args.size)
+    describer.bbox_padding_summary(size=224)
 
 
 if __name__ == "__main__":
