@@ -243,26 +243,3 @@ def filter_to_shared_classes(
     return indices
 
 
-
-def crop_and_pad(image, bbox, size=224):
-    left, top, right, bottom = bbox
-
-    # Crop exactly around bounding box
-    cropped = image.crop((left, top, right, bottom))
-
-    width, height = cropped.size
-
-    # NOTE: if patch is larger than 224x224 the transformation before traning 
-    # takes care of it
-
-    if width > size or height > size:
-        return cropped
-
-    # Create padded image
-    padded = Image.new("RGB", (size, size), (128, 128, 128))
-
-    # Center crop
-    x = (size - width) // 2
-    y = (size - height) // 2
-    padded.paste(cropped, (x, y))
-    return padded
