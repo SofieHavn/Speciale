@@ -1,4 +1,3 @@
-
 #!/bin/bash
 #SBATCH --job-name=describe_cnw
 #SBATCH --output=logs/describe_cnw_%j.out
