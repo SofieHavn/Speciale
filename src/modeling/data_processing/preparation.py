@@ -235,7 +235,7 @@ class BjergePreparationStrategy(PreparationStrategy):
         image_path = self.df["image_path"].iloc[idx]
         species_name = self.df["species_name"].iloc[idx]
         image = Image.open(image_path).convert('RGB')
-        padded_image = self._pad_image(image, target_size=224, use_imagenet_mean=self.use_imagenet_mean)
+        padded_image = self._pad_image(image, None, target_size=224, use_imagenet_mean=self.use_imagenet_mean)
         return padded_image, self.get_hierarchy(species_name), None, image_path
 
     # TODO: support for not full label
@@ -307,7 +307,7 @@ class BjergePreparationStrategy(PreparationStrategy):
         
         return counts
     
-    def _pad_image(self, image: PILImage, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
         width, height = image.size
         smallest_side = min(width, height)
         if smallest_side >= target_size:
@@ -400,7 +400,7 @@ class IP102PreparationStrategy(PreparationStrategy):
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["label_id"].iloc[idx]
         image = Image.open(image_path).convert('RGB')
-        padded_image = self._pad_image(image, target_size=224, use_imagenet_mean=self.use_imagenet_mean)
+        padded_image = self._pad_image(image, None, target_size=224, use_imagenet_mean=self.use_imagenet_mean)
         return padded_image, self.get_hierarchy(label_id), None, image_path
 
     def get_hierarchy(self, label_id) -> Hierarchy:
@@ -454,7 +454,7 @@ class IP102PreparationStrategy(PreparationStrategy):
         
         return counts
 
-    def _pad_image(self, image: PILImage, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
             width, height = image.size
             smallest_side = min(width, height)
             if smallest_side >= target_size:
@@ -697,9 +697,6 @@ class GBIFPreparationStrategy(PreparationStrategy):
                 json.dump(valid_paths, f)
 
             return valid_paths
-
-    def _pad_image(self, image: PILImage, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
-        return image # No padding needed for GBIF images, as they are already square and of sufficient size.
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""
