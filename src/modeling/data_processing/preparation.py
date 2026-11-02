@@ -158,32 +158,56 @@ class BjergePreparationStrategy(PreparationStrategy):
     """
     Strategy for preparing crop and weed images.
     """
-    def __init__(self, image_dir_path: str, hierarchy_path: str):
+    def __init__(
+        self,
+        image_dir_path: str | Path | None,
+        hierarchy_path: str,
+        prepared_data_path: str | Path | None = PREPARED_DATA_NAME_BJERGE,
+    ):
         self.df = pd.DataFrame(columns=["image_path", "species_name"])
-        self.image_dir_path = image_dir_path
+        self.image_dir_path = (
+            Path(image_dir_path) if image_dir_path is not None else None
+        )
         self.hierarchy_path = hierarchy_path
+        self.prepared_data_path = (
+            Path(prepared_data_path)
+            if prepared_data_path is not None
+            else None
+        )
         self.levels = ["order", "family", "genus", "species"]
         self.hierarchy_df = pd.read_csv(
                     self.hierarchy_path,
                     dtype={"scientific_label_id": int}
                 ).set_index("scientific_label_id")
 
-    def prepare(self,  ext: str, ) -> None:
-    
-        search_path = os.path.join(self.image_dir_path, "**", ext)
-        # get list of folders
-        folder_list = [f for f in os.listdir(self.image_dir_path) if os.path.isdir(os.path.join(self.image_dir_path, f))]   
+    def prepare(self, ext: str) -> None:
+        if self.prepared_data_path is not None and self.prepared_data_path.is_file():
+            self.df = pd.read_csv(self.prepared_data_path)
+            required_columns = {"image_path", "species_name"}
+            if not required_columns.issubset(self.df.columns):
+                raise ValueError(
+                    f"Prepared Bjerge data is missing columns: "
+                    f"{sorted(required_columns - set(self.df.columns))}"
+                )
+            if not self.df.empty:
+                return
+
+        if self.image_dir_path is None or not self.image_dir_path.is_dir():
+            raise FileNotFoundError(
+                "Bjerge prepared data is missing or empty, and a valid "
+                "image_dir_path was not provided."
+            )
+
+        folder_list = [
+            entry.name
+            for entry in self.image_dir_path.iterdir()
+            if entry.is_dir()
+        ]
 
         rows = []
         for folder in folder_list:
-            #print(folder) 
-            #species = ' '.join(folder.split(" ")[2:])
-            #print(species)
-            search_path = os.path.join(self.image_dir_path, folder)
-            #print("Files and Directories in '% s':" % search_path)
-            
             image_files = []
-            with os.scandir(search_path) as entries:
+            with os.scandir(self.image_dir_path / folder) as entries:
                 for entry in entries:
                     if entry.is_file() and entry.name.endswith('.jpg'):
                         image_files.append(entry.path)
@@ -192,7 +216,9 @@ class BjergePreparationStrategy(PreparationStrategy):
                 rows.append({"image_path": image_path, "species_name": folder})
 
         self.df = pd.DataFrame(rows)
-        self.df.to_csv(PREPARED_DATA_NAME_BJERGE, index=False)
+        if self.prepared_data_path is not None:
+            self.prepared_data_path.parent.mkdir(parents=True, exist_ok=True)
+            self.df.to_csv(self.prepared_data_path, index=False)
 
     # TODO: skal opdateres?
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
@@ -271,6 +297,19 @@ class BjergePreparationStrategy(PreparationStrategy):
         
         return counts
 
+    
+    def _pad_image(self, image: PILImage, target_size: int = 224) -> PILImage:
+        width, height = image.size
+        smallest_side = min(width, height)
+        if smallest_side >= target_size:
+            return image  # No padding needed
+        else:
+            # Calculate padding
+            delta_w = target_size - width if width < target_size else 0
+            delta_h = target_size - height if height < target_size else 0
+            padding = (delta_w // 2, delta_h // 2, delta_w - (delta_w // 2), delta_h - (delta_h // 2))
+            return ImageOps.expand(image, padding, fill=(0, 0, 0))  # Pad with black
+    
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)

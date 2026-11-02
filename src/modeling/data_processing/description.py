@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from itertools import combinations
 from pathlib import Path
 
 import pandas as pd
+from PIL import Image
 
 
 @dataclass
@@ -244,6 +246,43 @@ class DatasetDescriber:
 
         return summary
 
+    def image_size_distribution(self) -> pd.DataFrame:
+        """Count images by pixel dimensions; unreadable paths are reported as unknown."""
+        size_counts: Counter[tuple[int | None, int | None]] = Counter()
+
+        for path in self.df["image_path"]:
+            if pd.isna(path):
+                size_counts[(None, None)] += 1
+                continue
+
+            try:
+                with Image.open(str(path)) as image:
+                    size_counts[image.size] += 1
+            except (OSError, ValueError):
+                size_counts[(None, None)] += 1
+
+        total = len(self.df)
+        rows = [
+            {
+                "width": width,
+                "height": height,
+                "num_images": count,
+                "percent": 100 * count / total if total else 0.0,
+            }
+            for (width, height), count in sorted(
+                size_counts.items(),
+                key=lambda item: (
+                    item[0][0] is None,
+                    item[0][0] or 0,
+                    item[0][1] or 0,
+                ),
+            )
+        ]
+        return pd.DataFrame(
+            rows,
+            columns=["width", "height", "num_images", "percent"],
+        )
+
     def taxonomy_summary(self) -> pd.DataFrame:
         """Summarize unique labels and missing taxonomy per rank."""
         df = self._get_enriched_df()
@@ -377,6 +416,9 @@ class DatasetDescriber:
         """Print dataset, taxonomy, imbalance, and optional split reports."""
         print("\n=== Dataset Summary ===")
         print(pd.Series(self.dataset_summary()).to_string())
+
+        print("\n=== Image Size Distribution (pixels) ===")
+        print(self.image_size_distribution().to_string(index=False))
 
         print("\n=== Taxonomic Coverage ===")
         print(self.taxonomy_summary().to_string())
