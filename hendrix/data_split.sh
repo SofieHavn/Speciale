@@ -8,10 +8,10 @@
 
 set -euo pipefail
 
-cd /home/gdx888/Speciale
+cd /home/wzp568/Speciale
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/wzp568/.venv/bin/activate
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"
@@ -27,6 +27,7 @@ fi
 echo "Starting GBIF data split..."
 
 python -u src/dataset_creation/scripts/data_processing/data_split.py \
-    --environment hendrix
+    --environment hendrix \
+    --domain insects 
 
 echo "GBIF data split completed."
