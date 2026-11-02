@@ -19,6 +19,6 @@ echo "Starting CropAndWeed description"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
-python -u src/dataset_creation/scripts/data_description/cnw_description.py/cnw_description.py
+python -u src/dataset_creation/scripts/data_description/cnw_description.py
 
 echo "CropAndWeed description completed"
