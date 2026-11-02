@@ -392,3 +392,54 @@ class DatasetDescriber:
 
         print("\n=== Per-Class Counts ===")
         self.sample_count()
+
+
+
+    def bbox_padding_summary(self, size=224) -> pd.DataFrame:
+        """Summarize bounding boxes requiring padding."""
+
+        required = {"left", "top", "right", "bottom"}
+
+        if not required.issubset(self.df.columns):
+            return pd.DataFrame()
+
+        df = self.df.copy()
+
+        df["width"] = df["right"] - df["left"]
+        df["height"] = df["bottom"] - df["top"]
+
+        df = df[(df["width"] > 0) & (df["height"] > 0)].copy()
+
+        df["coverage"] = (
+            df["width"] * df["height"] / (size * size)
+        )
+
+        small = df[
+            (df["width"] <= size) &
+            (df["height"] <= size)
+        ]
+
+        bins = [0, 0.10, 0.25, 0.50, 0.75, 1.0]
+        labels = ["0-10%", "10-25%", "25-50%", "50-75%", "75-100%"]
+
+        distribution = pd.cut(
+            small["coverage"],
+            bins=bins,
+            labels=labels,
+            include_lowest=True
+        ).value_counts().sort_index()
+
+        result = pd.DataFrame({
+            "num_images": distribution,
+            "percent_of_padded": (
+                100 * distribution / len(small)
+                if len(small) else 0.0
+            )
+        })
+
+        print(f"\n=== Bounding Box Padding ({size}x{size}) ===")
+        print(f"Total valid bounding boxes: {len(df):,}")
+        print(f"Require padding: {len(small):,} ({len(small)/len(df):.1%})" if len(df) else "No valid bounding boxes")
+        print(result.to_string())
+
+        return result

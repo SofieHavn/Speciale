@@ -14,6 +14,8 @@ import numpy as np
 import hashlib
 import time
 import json
+from utils import crop_and_pad
+
 
 class PreparationStrategy(ABC):
     """
@@ -98,7 +100,12 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         ].to_numpy(dtype=int)
         left, top, right, bottom = bbox
         # Crop image using bounding box
-        cropped_image = image.crop((left, top, right, bottom))
+        #cropped_image = image.crop((left, top, right, bottom))
+        cropped_image = crop_and_pad(image,bbox)
+
+
+
+
         return cropped_image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
     def get_hierarchy(self, label_id: int) -> Hierarchy:
