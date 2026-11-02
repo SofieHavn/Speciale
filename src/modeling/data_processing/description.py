@@ -246,22 +246,76 @@ class DatasetDescriber:
 
         return summary
 
-    def image_size_distribution(self) -> pd.DataFrame:
+    def image_size_distribution(self, before_padding: bool = True, bin: bool = True) -> pd.DataFrame:
         """Count images by pixel dimensions; unreadable paths are reported as unknown."""
         size_counts: Counter[tuple[int | None, int | None]] = Counter()
 
-        for path in self.df["image_path"]:
-            if pd.isna(path):
-                size_counts[(None, None)] += 1
-                continue
+        if before_padding:
+            for path in self.df["image_path"]:
+                if pd.isna(path):
+                    size_counts[(None, None)] += 1
+                    continue
 
-            try:
-                with Image.open(str(path)) as image:
-                    size_counts[image.size] += 1
-            except (OSError, ValueError):
-                size_counts[(None, None)] += 1
+                try:
+                    with Image.open(str(path)) as image:
+                        size_counts[image.size] += 1
+                except (OSError, ValueError):
+                    size_counts[(None, None)] += 1
+        else:
+            for path in self.df["image_path"]:
+                if pd.isna(path):
+                    size_counts[(None, None)] += 1
+                    continue
+
+                try:
+                    with Image.open(str(path)) as image:
+                        strategy = getattr(self.dataset, "strategy", self.dataset)
+                        pad_image = getattr(strategy, "_pad_image", None)
+                        padded_image = (
+                            pad_image(image, target_size=224)
+                            if callable(pad_image)
+                            else image
+                        )
+                        size_counts[getattr(padded_image, "size", image.size)] += 1
+                except (OSError, ValueError):
+                    size_counts[(None, None)] += 1
 
         total = len(self.df)
+        if bin:
+            side_counts: Counter[str] = Counter()
+            for (width, height), count in size_counts.items():
+                if width is None or height is None:
+                    side_counts["unknown"] += count
+                    continue
+
+                smallest_side = min(width, height)
+                if smallest_side < 50:
+                    size_bin = "<50"
+                elif smallest_side >= 500:
+                    size_bin = ">=500"
+                else:
+                    lower_bound = (smallest_side // 50) * 50
+                    size_bin = f"{lower_bound}-<{lower_bound + 50}"
+                side_counts[size_bin] += count
+
+            ordered_bins = ["<50"] + [
+                f"{lower_bound}-<{lower_bound + 50}"
+                for lower_bound in range(50, 500, 50)
+            ] + [">=500", "unknown"]
+            rows = [
+                {
+                    "smallest_side_bin": size_bin,
+                    "num_images": side_counts[size_bin],
+                    "percent": 100 * side_counts[size_bin] / total if total else 0.0,
+                }
+                for size_bin in ordered_bins
+                if side_counts[size_bin]
+            ]
+            return pd.DataFrame(
+                rows,
+                columns=["smallest_side_bin", "num_images", "percent"],
+            )
+
         rows = [
             {
                 "width": width,
@@ -417,8 +471,11 @@ class DatasetDescriber:
         print("\n=== Dataset Summary ===")
         print(pd.Series(self.dataset_summary()).to_string())
 
-        print("\n=== Image Size Distribution (pixels) ===")
-        print(self.image_size_distribution().to_string(index=False))
+        print("\n=== Image Size Distribution (pixels) before padding ===")
+        print(self.image_size_distribution(before_padding=True, bin=True).to_string(index=False))
+
+        print("\n=== Image Size Distribution (pixels) after padding ===")
+        print(self.image_size_distribution(before_padding=False, bin=True).to_string(index=False))
 
         print("\n=== Taxonomic Coverage ===")
         print(self.taxonomy_summary().to_string())
