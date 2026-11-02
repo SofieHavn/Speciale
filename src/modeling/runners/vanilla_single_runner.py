@@ -4,7 +4,6 @@ import os
 from pathlib import Path
 from torch.utils.data import DataLoader
 from torch.utils.data import Subset
-from tqdm import tqdm
 import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 print("START RUNNER", flush=True)
@@ -13,15 +12,13 @@ import torch
 print("TORCH IMPORTED", flush=True)
 
 import torch.backends.cudnn as cudnn
-import torch.nn as nn
 import torch.optim as optim
 import torchvision.transforms as transforms
 import torchvision.models as models
-from torch.utils.data import DataLoader
 print("TORCHVISION IMPORTED", flush=True)
 import argparse
 
-from config import EXTERNAL_GBIF, HENDRIX_USERS, LOCAL_USER_PATHS
+from config import HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset, CropAndWeed
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy, CropAndWeedPreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
@@ -106,8 +103,10 @@ checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
 train_image_dir_path = DATA_DIR / "split_images" / "train"
 val_image_dir_path = DATA_DIR / "split_images" / "val"
+test_image_dir_path = DATA_DIR / "split_images" / "test"
 train_data_path = DATA_DIR / "train_moved.csv"
 val_data_path = DATA_DIR / "val_moved.csv"
+test_data_path = DATA_DIR / "test_moved.csv"
 tree_file_path = DATA_DIR / "prediction_tree.json"  
 output_dir = DATA_DIR / "analysis_results"
 output_dir.mkdir(parents=True, exist_ok=True)
@@ -138,7 +137,7 @@ if args.test:
                 "image_dir": ip102_path_images,
                 "hierarchy_path": ip102_path_hierarchy,
                 "id_column": "label_id",
-            },
+            }
         }
     if args.domain == "plants":
         test_datasets = {
@@ -149,6 +148,12 @@ if args.test:
                 "id_column": "scientific_label_id",
             }
         }
+
+    test_datasets["GBIF"] = {
+        "image_dir": test_image_dir_path,
+        "hierarchy_path": hierarchy_path,
+        "id_column": "gbifID",
+    }
 
 
 
@@ -190,8 +195,6 @@ dataset_val = GBIF(strategy=strategy_val)
 mappings = dataset_train.strategy.get_label_mappings()
 class_counts_dict = dataset_train.strategy.get_class_counts()
 
-
-
 if args.test:
     if args.domain == "insects":
         strategy_ip102 = IP102PreparationStrategy(str(ip102_path_images), str(ip102_path_hierarchy))
@@ -225,8 +228,8 @@ if args.test:
 
         dataset_cnw_filtered = Subset(dataset_cnw, cnw_valid_idx)
         
-
-
+    strategy_gbif_test = GBIFPreparationStrategy(image_dir_path=str(test_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(test_data_path))
+    dataset_gbif_test = GBIF(strategy=strategy_gbif_test)
 
 h_train_dataset = HierarchicalTrainingDataset(
     dataset_train,
@@ -239,81 +242,6 @@ h_val_dataset = HierarchicalTrainingDataset(
     mappings,
     transform=transform_val
 )
-
-val_bjerge_species_loader = None
-if args.domain == "insects":
-    # Bjerge
-    val_bjerge_species_indices = filter_to_shared_classes(
-        dataset_val,
-        dataset_bjerge,
-        mappings,
-        dataset_name="Validation species represented in Bjerge",
-    )
-    if not val_bjerge_species_indices:
-        raise ValueError(
-            "No validation samples have species present in the Bjerge dataset."
-        )
-    val_bjerge_species_dataset = Subset(
-        h_val_dataset,
-        val_bjerge_species_indices,
-    )
-    val_bjerge_species_loader = DataLoader(
-        val_bjerge_species_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=args.num_workers,
-        drop_last=False,
-    )
-
-    # ip102
-    val_ip102_species_indices = filter_to_shared_classes(
-        dataset_val,
-        dataset_ip102,
-        mappings,
-        dataset_name="Validation species represented in IP102",
-    )
-
-    if not val_ip102_species_indices:
-        raise ValueError(
-            "No validation samples have species present in the IP102 dataset."
-        )
-    
-    val_ip102_species_dataset = Subset(
-        h_val_dataset,
-        val_ip102_species_indices,
-    )
-    val_ip102_species_loader = DataLoader(
-        val_ip102_species_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=args.num_workers,
-        drop_last=False,
-    )
-if args.domain == "plants":
-    # crop and weed 
-    val_cnw_species_indices = filter_to_shared_classes(
-        dataset_val,
-        dataset_cnw,
-        mappings,
-        dataset_name="Validation species represented in cnw",
-    )
-    
-    if not val_cnw_species_indices:
-        raise ValueError(
-            "No validation samples have species present in the cnw dataset."
-        )
-    
-    val_cnw_species_dataset = Subset(
-        h_val_dataset,
-        val_cnw_species_indices,
-    )
-    val_cnw_species_loader = DataLoader(
-        val_cnw_species_dataset,
-        batch_size=BATCH_SIZE,
-        shuffle=False,
-        num_workers=args.num_workers,
-        drop_last=False,
-    )
 
 trainloader = DataLoader(
     h_train_dataset,
@@ -372,6 +300,98 @@ if args.test:
             num_workers=args.num_workers,
             drop_last=False
         )
+    
+    h_test_dataset_gbif = HierarchicalTrainingDataset(
+            dataset_gbif_test,
+            mappings,
+            transform=transform_val
+        )
+        
+    testloader_gbif = DataLoader(
+            h_test_dataset_gbif,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False
+        )
+
+test_bjerge_species_loader = None
+if args.test:
+    if args.domain == "insects":
+        # Bjerge
+        test_bjerge_species_indices = filter_to_shared_classes(
+            dataset_gbif_test,
+            dataset_bjerge,
+            mappings,
+            dataset_name="Test species represented in Bjerge",
+        )
+        if not test_bjerge_species_indices:
+            raise ValueError(
+                "No test samples have species present in the Bjerge dataset."
+            )
+        test_bjerge_species_dataset = Subset(
+            h_test_dataset_gbif,
+            test_bjerge_species_indices,
+        )
+        test_bjerge_species_loader = DataLoader(
+            test_bjerge_species_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False,
+        )
+
+        # ip102
+        test_ip102_species_indices = filter_to_shared_classes(
+            dataset_gbif_test,
+            dataset_ip102,
+            mappings,
+            dataset_name="Test species represented in IP102",
+        )
+
+        if not test_ip102_species_indices:
+            raise ValueError(
+                "No test samples have species present in the IP102 dataset."
+            )
+        
+        test_ip102_species_dataset = Subset(
+            h_test_dataset_gbif,
+            test_ip102_species_indices,
+        )
+        test_ip102_species_loader = DataLoader(
+            test_ip102_species_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False,
+        )
+
+    if args.domain == "plants":
+        # crop and weed 
+        test_cnw_species_indices = filter_to_shared_classes(
+            dataset_gbif_test,
+            dataset_cnw,
+            mappings,
+            dataset_name="Test species represented in cnw",
+        )
+        
+        if not test_cnw_species_indices:
+            raise ValueError(
+                "No test samples have species present in the cnw dataset."
+            )
+        
+        test_cnw_species_dataset = Subset(
+            h_test_dataset_gbif,
+            test_cnw_species_indices,
+        )
+        test_cnw_species_loader = DataLoader(
+            test_cnw_species_dataset,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False,
+        )
+
 
 print("Size of training dataset: ", len(h_train_dataset))
 print("Size of validation dataset: ", len(h_val_dataset))
@@ -380,10 +400,15 @@ if args.test:
     if args.domain == "insects":
         print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
         print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
+
+        print("Size of GBIF test data (Bjerge species): ", len(test_bjerge_species_dataset))
+        print("Size of GBIF test data (IP102 species): ", len(test_ip102_species_dataset))
+
     if args.domain == "plants":
         print("Size of test dataset (cnw): ", len(h_test_dataset_cnw))
-
-
+        print("Size of GBIF test data (cnw species): ", len(test_cnw_species_dataset))
+    
+    print("Size of test dataset: ", len(h_test_dataset_gbif))
 
 print('==> Building model..')
 
@@ -427,7 +452,6 @@ trainer = VanillaSingleTrainer(
 
 training_history = []
 
-
 if not args.skip_training:
     # TRAIN
     training_history = trainer.fit(trainloader, valloader, args.resume_epoch)
@@ -436,33 +460,32 @@ else:
     print("Skipping training")
     evaluate_at, training_history = trainer.load_for_evaluation(args.evaluate_at_epoch)
 
-# EVALUATE
+# VALIDATION
 print("Evaluating on validation set")
 val_history = trainer.evaluate(valloader, evaluate_at)
-validation_subset_histories = {}
+
+test_subset_histories = {}
 if args.domain == "insects":
-    if val_bjerge_species_loader is not None:
-        print("Evaluating on validation subset with Bjerge species")
-        validation_subset_histories["bjerge_species"] = trainer.evaluate(
-            val_bjerge_species_loader,
+    if test_bjerge_species_loader is not None:
+        print("Evaluating on test subset with Bjerge species")
+        test_subset_histories["bjerge_species"] = trainer.evaluate(
+            test_bjerge_species_loader,
             evaluate_at,
         )
 
-    if val_ip102_species_loader is not None:
-        print("Evaluating on validation subset with IP102 species")
-        validation_subset_histories["ip102_species"] = trainer.evaluate(
-            val_ip102_species_loader,
+    if test_ip102_species_loader is not None:
+        print("Evaluating on test subset with IP102 species")
+        test_subset_histories["ip102_species"] = trainer.evaluate(
+            test_ip102_species_loader,
             evaluate_at,
         )
 if args.domain == "plants":
-    if val_cnw_species_loader is not None:
-        print("Evaluating on validation subset with cnw species")
-        validation_subset_histories["cnw_species"] = trainer.evaluate(
-            val_cnw_species_loader,
+    if test_cnw_species_loader is not None:
+        print("Evaluating on test subset with cnw species")
+        test_subset_histories["cnw_species"] = trainer.evaluate(
+            test_cnw_species_loader,
             evaluate_at,
         )
-
-
 
 # ANALYZE
 if args.analyze:
@@ -499,7 +522,12 @@ if args.test:
             print(f"Evaluating on {dataset_key} test set")
             test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
 
-
+    test_loaders = {
+        "gbif": testloader_gbif,
+    }
+    for dataset_key, test_loader in test_loaders.items():
+        print(f"Evaluating on {dataset_key} test set")
+        test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
 
 trainer.save_evaluation_histories(
     val_history,

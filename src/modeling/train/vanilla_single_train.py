@@ -49,11 +49,24 @@ class VanillaSingleTrainer(AbstractTrainer):
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         self.start_epoch = 0
         self.best_val_loss = float("inf")
+
+        # Early stopping
+        self.patience = patience
+        self.min_delta = min_delta
+        self.epochs_without_improvement = 0
+
         self.history = []
-        self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        # self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+        #     self.optimizer,
+        #     T_max=num_epochs,
+        #     eta_min=0.0,
+        # )
+        self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             self.optimizer,
-            T_max=num_epochs,
-            eta_min=0.0,
+            mode="min",
+            factor=0.5,
+            patience=4,
+            min_lr=1e-6,
         )
         
         class_counts = self.model.class_count_dict
@@ -61,6 +74,10 @@ class VanillaSingleTrainer(AbstractTrainer):
         prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
         self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
         self.analyzer = ModelAnalyzer(class_counts, prediction_tree_tensor)
+        # bruges til eraly stopping, TODO hvad er gode startværdier?
+        # patience er hvor mange epochs det må tage at modellens loss værdi bæiver min_delta bedre 
+        patience: int = 10,
+        min_delta: float = 0.0,
         
 
     def fit(self, trainloader, valloader, resume_epoch=None):
@@ -86,15 +103,23 @@ class VanillaSingleTrainer(AbstractTrainer):
             self.history.append(epoch_metrics)
             self._print_epoch_metrics(epoch_metrics)
 
-            self.scheduler.step()
+            self.scheduler.step(val_metrics["loss"])
 
-            is_best = val_metrics["loss"] < self.best_val_loss
-            
+            current_val_loss = val_metrics["loss"]
+
+            is_best = current_val_loss < self.best_val_loss
+            improved_enough = current_val_loss < self.best_val_loss - self.min_delta
+
+            if improved_enough:
+                self.epochs_without_improvement = 0
+            else:
+                self.epochs_without_improvement += 1
+
             if is_best:
-                self.best_val_loss = val_metrics["loss"]
+                self.best_val_loss = current_val_loss
                 self._save_checkpoint(
                     epoch=epoch,
-                    val_loss=val_metrics["loss"], 
+                    val_loss=current_val_loss,
                     is_best=True
                 )
 
@@ -104,6 +129,23 @@ class VanillaSingleTrainer(AbstractTrainer):
                     epoch=epoch,
                     val_loss=val_metrics["loss"]
                 )
+                
+            # Early stopping
+            if self.epochs_without_improvement >= self.patience:
+                print(
+                    f"\nEarly stopping at epoch {epoch + 1}. "
+                    f"No improvement for {self.patience} epochs. "
+                    f"Best validation loss: {self.best_val_loss:.4f}"
+                )
+
+                # Save final checkpoint before stopping
+                if (epoch + 1) % 5 != 0 and (epoch + 1) != self.num_epochs:
+                    self._save_checkpoint(
+                        epoch=epoch,
+                        val_loss=val_metrics["loss"],
+                    )
+
+                break
 
         return self.history
 
@@ -205,6 +247,8 @@ class VanillaSingleTrainer(AbstractTrainer):
             "best_val_loss": self.best_val_loss,
             "current_val_loss": val_loss,
             "history": self.history,
+            "epochs_without_improvement": self.epochs_without_improvement,
+
         }
 
         if is_best:
@@ -254,9 +298,12 @@ class VanillaSingleTrainer(AbstractTrainer):
             checkpoint["scheduler_state_dict"]
         )
 
-        self.start_epoch = checkpoint["epoch"] 
+        self.start_epoch = checkpoint["epoch"] + 1 
         self.best_val_loss = checkpoint["best_val_loss"]
         self.history = checkpoint["history"]
+        self.epochs_without_improvement = checkpoint.get(
+            "epochs_without_improvement", 0
+        )
 
         print(
             f"Checkpoint loaded from epoch {epoch + 1}. "
