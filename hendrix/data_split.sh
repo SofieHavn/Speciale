@@ -27,6 +27,7 @@ fi
 echo "Starting GBIF data split..."
 
 python -u src/dataset_creation/scripts/data_processing/data_split.py \
-    --environment hendrix
-
+    --environment hendrix \
+    --domain insects 
+    
 echo "GBIF data split completed."
