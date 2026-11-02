@@ -38,11 +38,27 @@ class IP102(AbstractDataset):
 class GBIF(AbstractDataset):
     def __init__(self, strategy: PreparationStrategy):
         super().__init__(strategy, ext="*.jpg")
+
+        
 class HierarchicalTrainingDataset(Dataset):
     def __init__(self, dataset, mappings, transform=None):
         self.dataset = dataset
         self.mappings = mappings
         self.transform = transform
+
+        # Normalize labels and ensure that every level has an <UNK> class.
+        self.normalized_mappings = {}
+
+        for level in ("order", "family", "genus", "species"):
+            self.normalized_mappings[level] = {
+                label.strip() if isinstance(label, str) else label: idx
+                for label, idx in mappings[level].items()
+            }
+
+            if "<UNK>" not in self.normalized_mappings[level]:
+                raise ValueError(
+                    f"Missing <UNK> class in the {level} mapping."
+                )
 
     def __len__(self):
         return len(self.dataset)    
@@ -54,12 +70,18 @@ class HierarchicalTrainingDataset(Dataset):
 
             image = self.transform(image)
 
-        # fallback -1 if class is unknown
-        targets = {
-            "order": self.mappings["order"].get(hierarchy.order, -1),
-            "family": self.mappings["family"].get(hierarchy.family, -1),
-            "genus": self.mappings["genus"].get(hierarchy.genus, -1),
-            "species": self.mappings["species"].get(hierarchy.species, -1),
-        }
+        targets = {}
+
+        for level in ("order", "family", "genus", "species"):
+            label = getattr(hierarchy, level)
+
+            if isinstance(label, str):
+                label = label.strip()
+
+            # Unknown labels map to <UNK> at this level only.
+            targets[level] = self.normalized_mappings[level].get(
+                label,
+                self.normalized_mappings[level]["<UNK>"],
+            )
 
         return image, targets, image_path

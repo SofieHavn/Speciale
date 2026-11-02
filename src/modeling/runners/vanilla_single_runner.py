@@ -25,6 +25,7 @@ from modeling.models.vanilla_single import VanillaSingle
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 from modeling.utils import (
     filter_ood_samples,
+    filter_unseen_species,
     filter_to_shared_classes,
     validate_train_val_data,
 )
@@ -82,7 +83,12 @@ parser.add_argument(
 parser.add_argument(
     "--test",
     action="store_true",
-    default=True
+)
+parser.add_argument(
+    "--run-id",
+    type=str,
+    required=True,
+    help="Unique identifier for the training run",
 )
 
 args = parser.parse_args()
@@ -155,8 +161,6 @@ if args.test:
         "id_column": "gbifID",
     }
 
-
-
 validate_train_val_data(
     hierarchy_path,
     train_data_path,
@@ -201,14 +205,14 @@ if args.test:
         dataset_ip102 = IP102(strategy_ip102)
 
         # Filter IP102
-        ip102_valid_idx = filter_ood_samples(dataset_ip102, mappings, "IP102")
+        ip102_valid_idx = filter_unseen_species(dataset_ip102, mappings, "IP102")
         dataset_ip102_filtered = Subset(dataset_ip102, ip102_valid_idx)
 
         strategy_bjerge = BjergePreparationStrategy(str(bjerge_path_images), str(bjerge_path_hierarchy))
         dataset_bjerge = Bjerge(strategy_bjerge)
 
         # Filter Bjerge
-        bjerge_valid_idx = filter_ood_samples(dataset_bjerge, mappings, "Bjerge")
+        bjerge_valid_idx = filter_unseen_species(dataset_bjerge, mappings, "Bjerge")
         dataset_bjerge_filtered = Subset(dataset_bjerge, bjerge_valid_idx)
 
     if args.domain == "plants":
@@ -222,7 +226,7 @@ if args.test:
         if os.path.exists(cnw_valid_idx_filepath):
             cnw_valid_idx = pd.read_csv(cnw_valid_idx_filepath).iloc[:, -1].tolist()
         else: 
-            cnw_valid_idx = filter_ood_samples(dataset_cnw,mappings,"cnw")
+            cnw_valid_idx = filter_unseen_species(dataset_cnw,mappings,"cnw")
             cnw_valid_idx_df = pd.DataFrame(cnw_valid_idx)
             cnw_valid_idx_df.to_csv(cnw_valid_idx_filepath)
 
@@ -447,7 +451,8 @@ trainer = VanillaSingleTrainer(
     optimizer,
     num_epochs=NUM_EPOCHS,
     checkpoint_dir=checkpoint_dir,
-    prediction_tree=prediction_tree
+    prediction_tree=prediction_tree,
+    run_id=args.run_id
 )
 
 training_history = []
@@ -455,9 +460,10 @@ training_history = []
 if not args.skip_training:
     # TRAIN
     training_history = trainer.fit(trainloader, valloader, args.resume_epoch)
-    evaluate_at = args.epochs
+    evaluate_at, training_history = trainer.load_for_evaluation()
+    print("Training completed. Evaluating at epoch:", evaluate_at)
 else:
-    print("Skipping training")
+    print("Skipping training. Evaluating at epoch:", args.evaluate_at_epoch)
     evaluate_at, training_history = trainer.load_for_evaluation(args.evaluate_at_epoch)
 
 # VALIDATION
@@ -503,6 +509,9 @@ if args.analyze:
             cnw_results = trainer.analyze(testloader_cnw)
             trainer.save_analysis(cnw_results, mappings, output_dir, "cnw_test")
 
+        gbif_test_results = trainer.analyze(testloader_gbif)
+        trainer.save_analysis(gbif_test_results, mappings, output_dir, "gbif_test")
+
 # TEST
 test_histories = {}
 if args.test:
@@ -511,20 +520,14 @@ if args.test:
             "bjerge": testloader_bjerge,
             "ip102": testloader_ip102,
         }
-        for dataset_key, test_loader in test_loaders.items():
-            print(f"Evaluating on {dataset_key} test set")
-            test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
+    
     if args.domain == "plants":
         test_loaders = {
             "cnw": testloader_cnw,
         }
-        for dataset_key, test_loader in test_loaders.items():
-            print(f"Evaluating on {dataset_key} test set")
-            test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
 
-    test_loaders = {
-        "gbif": testloader_gbif,
-    }
+    test_loaders["gbif"] = testloader_gbif
+
     for dataset_key, test_loader in test_loaders.items():
         print(f"Evaluating on {dataset_key} test set")
         test_histories[dataset_key] = trainer.evaluate(test_loader, evaluate_at)
@@ -535,5 +538,5 @@ trainer.save_evaluation_histories(
     evaluate_at,
     output_dir,
     test_histories=test_histories,
-    validation_subset_histories=validation_subset_histories,
+    test_subset_histories=test_subset_histories,
 )

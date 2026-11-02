@@ -162,6 +162,46 @@ def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
     print(f"{dataset_name}: Kept {len(valid_indices)} / {len(base_dataset)} samples.")
     return valid_indices
 
+def filter_unseen_species(
+    base_dataset,
+    mappings,
+    dataset_name="Dataset",
+):
+    # Require known labels only at these levels.
+    # Species are deliberately allowed to be unseen.
+    required_levels = ("order", "family", "genus")
+
+    normalized_mappings = {
+        level: {
+            label.strip() if isinstance(label, str) else label
+            for label in mappings[level]
+        }
+        for level in required_levels
+    }
+
+    valid_indices = []
+
+    print(f"Filtering {dataset_name} for known higher-level taxonomy...")
+
+    for i in tqdm(range(len(base_dataset)), desc=f"Filtering {dataset_name}"):
+        _, hierarchy, _, _ = base_dataset[i]
+
+        if all(
+            (
+                getattr(hierarchy, level).strip()
+                if isinstance(getattr(hierarchy, level), str)
+                else getattr(hierarchy, level)
+            ) in normalized_mappings[level]
+            for level in required_levels
+        ):
+            valid_indices.append(i)
+
+    print(
+        f"{dataset_name}: Kept {len(valid_indices)} / "
+        f"{len(base_dataset)} samples."
+    )
+
+    return valid_indices
 
 def filter_to_shared_classes(
     base_dataset,
