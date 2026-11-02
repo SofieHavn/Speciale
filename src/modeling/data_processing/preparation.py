@@ -47,6 +47,8 @@ class PreparationStrategy(ABC):
     def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
         return image
 
+    
+
 class CropAndWeedPreparationStrategy(PreparationStrategy):
     """
     Strategy for preparing crop and weed images.
@@ -92,28 +94,42 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
 
         self.df = pd.DataFrame(rows)
         self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
-    
-    def crop_and_pad(image, bbox, size=224):
-        left, top, right, bottom = bbox
 
-        # Crop exactly around bounding box
-        cropped = image.crop((left, top, right, bottom))
 
-        width, height = cropped.size
+    def _pad_image(
+        self,
+        image: PILImage,
+        bbox: Bbox | None,
+        target_size: int = 224,
+        use_imagenet_mean: bool = True,
+    ) -> PILImage:
 
-        # NOTE: if patch is larger than 224x224 the transformation before traning 
-        # takes care of it
-        if width > size or height > size:
-            return cropped
+        # Crop around bounding box if provided
+        if bbox is not None:
+            left, top, right, bottom = bbox
+            image = image.crop((left, top, right, bottom))
 
-        # Create padded image
-        padded = Image.new("RGB", (size, size), (128, 128, 128))
+        width, height = image.size
 
-        # Center crop
-        x = (size - width) // 2
-        y = (size - height) // 2
-        padded.paste(cropped, (x, y))
-        return padded
+        # Larger images are handled by training transforms
+        if width > target_size or height > target_size:
+            return image
+
+        # Calculate padding
+        delta_w = max(0, target_size - width)
+        delta_h = max(0, target_size - height)
+
+        padding = (
+            delta_w // 2,
+            delta_h // 2,
+            delta_w - delta_w // 2,
+            delta_h - delta_h // 2,
+        )
+
+        # Choose padding color
+        fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
+
+        return ImageOps.expand(image, border=padding, fill=fill_color)
 
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
@@ -126,10 +142,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         left, top, right, bottom = bbox
         # Crop image using bounding box
         #cropped_image = image.crop((left, top, right, bottom))
-        cropped_image = crop_and_pad(image,bbox)
-
-
-
+        cropped_image = self._pad_image(image,bbox)
 
         return cropped_image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
