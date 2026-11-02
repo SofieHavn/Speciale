@@ -7,6 +7,7 @@
 #SBATCH --mem=8G
 
 set -euo pipefail
+cd /home/gdx888/Speciale
 
 # Run from project root
 cd "$SLURM_SUBMIT_DIR"
@@ -18,6 +19,6 @@ echo "Starting CropAndWeed description"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
-python -u cnw_description.py
+python -u src/dataset_creation/scripts/data_description/cnw_description.py/cnw_description.py
 
 echo "CropAndWeed description completed"
