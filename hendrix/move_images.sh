@@ -30,7 +30,11 @@ esac
 cd "/home/${HENDRIX_USER}/Speciale"
 
 module load python/3.10.18
-source /home/${HENDRIX_USER}/.venv/bin/activate
+if [[ "$DOMAIN" == "plants" ]]; then
+    source "/home/gdx888/Speciale/.venv/bin/activate"
+else
+    source "/home/wzp568/.venv/bin/activate"
+fi
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"

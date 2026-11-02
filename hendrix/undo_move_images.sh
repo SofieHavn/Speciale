@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=gbif_move
-#SBATCH --output=logs/move_%j.out
-#SBATCH --error=logs/move_%j.err
+#SBATCH --output=move_%j.out
+#SBATCH --error=move_%j.err
 #SBATCH --time=04:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
@@ -30,7 +30,11 @@ esac
 cd "/home/${HENDRIX_USER}/Speciale"
 
 module load python/3.10.18
-source /home/${HENDRIX_USER}/.venv/bin/activate
+if [[ "$DOMAIN" == "plants" ]]; then
+    source "/home/gdx888/Speciale/.venv/bin/activate"
+else
+    source "/home/wzp568/.venv/bin/activate"
+fi
 
 echo "Job ID: ${SLURM_JOB_ID}"
 echo "Node: $(hostname)"

@@ -15,6 +15,7 @@ import hashlib
 import time
 import json
 
+
 class PreparationStrategy(ABC):
     """
     Interface for data handling. 
@@ -45,6 +46,8 @@ class PreparationStrategy(ABC):
 
     def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
         return image
+
+    
 
 class CropAndWeedPreparationStrategy(PreparationStrategy):
     """
@@ -77,8 +80,9 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                     for i, bbox_data in enumerate(bbox_data_list):
                         if len(bbox_data) == 7:
                             left, top, right, bottom, label_id, _ , _ = map(int, bbox_data)
-                            if label_id > 57 and label_id < 255:
-                                print(label_id)
+                            #todo er det vigtigt?
+                            # if label_id > 57 and label_id < 255:
+                            #     print(label_id)
                             if label_id != 255:
                                 rows.append({"image_path": image_path, "bbox_number": i, "hierarchy_id": label_id, "left": left, "top": top, "right": right, "bottom": bottom})
                         else:
@@ -91,6 +95,41 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         self.df = pd.DataFrame(rows)
         self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
 
+
+    def _pad_image(
+        self,
+        image: PILImage,
+        bbox: Bbox | None,
+        target_size: int = 224,
+        use_imagenet_mean: bool = True,
+    ) -> PILImage:
+
+        # Crop around bounding box if provided
+        if bbox is not None:
+            image = image.crop((bbox.left, bbox.top, bbox.right, bbox.bottom))
+
+        width, height = image.size
+
+        # Larger images are handled by training transforms
+        if width > target_size or height > target_size:
+            return image
+
+        # Calculate padding
+        delta_w = max(0, target_size - width)
+        delta_h = max(0, target_size - height)
+
+        padding = (
+            delta_w // 2,
+            delta_h // 2,
+            delta_w - delta_w // 2,
+            delta_h - delta_h // 2,
+        )
+
+        # Choose padding color
+        fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
+
+        return ImageOps.expand(image, border=padding, fill=fill_color)
+
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
@@ -99,9 +138,13 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         bbox = self.df.loc[
             idx, ["left", "top", "right", "bottom"]
         ].to_numpy(dtype=int)
-
         left, top, right, bottom = bbox
-        return image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
+        bbox = Bbox(left=left, top=top, right=right, bottom=bottom)
+        # Crop image using bounding box
+        #cropped_image = image.crop((left, top, right, bottom))
+        cropped_image = self._pad_image(image, bbox)
+
+        return cropped_image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
     def get_hierarchy(self, label_id: int) -> Hierarchy:
         # read csv in hierarchy_path
@@ -154,9 +197,6 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         
         return counts
 
-    def _pad_image(self, image: PILImage, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
-            return image # No padding needed for GBIF images, as they are already square and of sufficient size.
-    
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)

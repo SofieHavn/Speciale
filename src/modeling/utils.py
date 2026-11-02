@@ -2,6 +2,8 @@ from pathlib import Path
 import pandas as pd
 from torch.utils.data import Subset
 from tqdm import tqdm
+from PIL import Image
+
 
 
 def validate_train_val_data(
@@ -74,7 +76,9 @@ def validate_train_val_data(
             raise NotADirectoryError(
                 f"{dataset_name} image path is not a directory: {image_dir_path}"
             )
-        if not any(image_dir_path.glob("*/*.jpg")):
+
+        
+        if not any(image_dir_path.glob("*/*.jpg")) and not any(image_dir_path.glob("*.jpg")) :
             raise ValueError(
                 f"{dataset_name} image directory contains no class/*.jpg images: "
                 f"{image_dir_path}"
@@ -107,6 +111,7 @@ def validate_train_val_data(
 
 
 # filter ood and not fully labelled
+# filter species that the model has not seen 
 def filter_ood_samples(base_dataset, mappings, dataset_name="Dataset"):
     levels = ("order", "family", "genus", "species")
     normalized_mappings = {
@@ -186,6 +191,14 @@ def filter_to_shared_classes(
             }
             return dataframe["label_id"].map(label_labels).reset_index(drop=True)
 
+        if "hierarchy_id" in dataframe.columns:
+            label_labels = {
+                label_id: getattr(strategy.get_hierarchy(label_id), level)
+                for label_id in dataframe["hierarchy_id"].dropna().unique()
+            }
+            return dataframe["hierarchy_id"].map(label_labels).reset_index(drop=True)
+        
+    
         raise ValueError(
             f"Cannot read {level} labels from {type(strategy).__name__} metadata"
         )
@@ -228,3 +241,5 @@ def filter_to_shared_classes(
         f"{subset_species == shared_species}"
     )
     return indices
+
+

@@ -25,12 +25,13 @@ GBIF_DATA_DIR = PROJECT_ROOT / "data" / "gbif"
 #IMAGE_DIR_PATH = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/images"
 #BBOX_DIR_PATH_SOFIE = "/Users/sofiehavn/Library/CloudStorage/GoogleDrive-sofiehavn62@gmail.com/.shortcut-targets-by-id/1ixWPReCx4nQYY_SkUPgiVQmvjB-cl2Ss/speciale/dataset/CropAndWeed/data/bboxes/Scientific"
 
-IMAGE_DIR_PATH_CNW = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data/images"
-BBOX_DIR_PATH_CNW = "/Users/linneaandersen/Dev/speciale/cropandweed-dataset/data/bboxes/Scientific"
+IMAGE_DIR_PATH_CNW = "/home/gdx888/cnw2"
+BBOX_DIR_PATH_CNW = "/home/gdx888/cnw/bboxes/Scientific"
 
-HIERARCHY_PATH_CNW = PROJECT_ROOT / "data" / "cnw_hierarchy_label.csv"
+HIERARCHY_PATH_CNW = "/home/gdx888/Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv"
 
-PREPARED_DATA_NAME_CNW = PROJECT_ROOT / "data" / "prepared_data_cnw.csv"
+PREPARED_DATA_NAME_CNW = "/home/gdx888/plants/prepared_data_cnw.csv"
+
 
 
 ## for bjerge data 
