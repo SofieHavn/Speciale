@@ -2,6 +2,8 @@ from pathlib import Path
 import pandas as pd
 from torch.utils.data import Subset
 from tqdm import tqdm
+from PIL import Image
+
 
 
 def validate_train_val_data(
@@ -239,3 +241,5 @@ def filter_to_shared_classes(
         f"{subset_species == shared_species}"
     )
     return indices
+
+

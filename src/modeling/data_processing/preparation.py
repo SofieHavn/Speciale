@@ -15,6 +15,7 @@ import hashlib
 import time
 import json
 
+
 class PreparationStrategy(ABC):
     """
     Interface for data handling. 
@@ -91,6 +92,28 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
 
         self.df = pd.DataFrame(rows)
         self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
+    
+    def crop_and_pad(image, bbox, size=224):
+        left, top, right, bottom = bbox
+
+        # Crop exactly around bounding box
+        cropped = image.crop((left, top, right, bottom))
+
+        width, height = cropped.size
+
+        # NOTE: if patch is larger than 224x224 the transformation before traning 
+        # takes care of it
+        if width > size or height > size:
+            return cropped
+
+        # Create padded image
+        padded = Image.new("RGB", (size, size), (128, 128, 128))
+
+        # Center crop
+        x = (size - width) // 2
+        y = (size - height) // 2
+        padded.paste(cropped, (x, y))
+        return padded
 
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
@@ -102,7 +125,12 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         ].to_numpy(dtype=int)
         left, top, right, bottom = bbox
         # Crop image using bounding box
-        cropped_image = image.crop((left, top, right, bottom))
+        #cropped_image = image.crop((left, top, right, bottom))
+        cropped_image = crop_and_pad(image,bbox)
+
+
+
+
         return cropped_image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
     def get_hierarchy(self, label_id: int) -> Hierarchy:
