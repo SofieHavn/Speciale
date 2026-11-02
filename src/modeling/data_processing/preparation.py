@@ -106,8 +106,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
 
         # Crop around bounding box if provided
         if bbox is not None:
-            left, top, right, bottom = bbox
-            image = image.crop((left, top, right, bottom))
+            image = image.crop((bbox.left, bbox.top, bbox.right, bbox.bottom))
 
         width, height = image.size
 
@@ -140,9 +139,10 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
             idx, ["left", "top", "right", "bottom"]
         ].to_numpy(dtype=int)
         left, top, right, bottom = bbox
+        bbox = Bbox(left=left, top=top, right=right, bottom=bottom)
         # Crop image using bounding box
         #cropped_image = image.crop((left, top, right, bottom))
-        cropped_image = self._pad_image(image,bbox)
+        cropped_image = self._pad_image(image, bbox)
 
         return cropped_image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
@@ -197,9 +197,6 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         
         return counts
 
-    def _pad_image(self, image: PILImage, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
-            return image # No padding needed for GBIF images, as they are already square and of sufficient size.
-    
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)
