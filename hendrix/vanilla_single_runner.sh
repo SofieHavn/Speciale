@@ -15,10 +15,11 @@ source /home/wzp568/.venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
-    --domain insects\
+    --domain insects \
+    --model spicy \
     --num_workers 4 \
-    --epochs 1 \
-    --run-id test_1_epoch \
+    --epochs 100 \
+    --run-id spicy_100_epochs \
     --analyze \
     --test \
 
