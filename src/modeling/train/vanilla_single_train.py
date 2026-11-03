@@ -306,8 +306,10 @@ class VanillaSingleTrainer(AbstractTrainer):
         )
 
         print(
+            f"Checkpoint loaded from: {checkpoint_path.resolve()}\n"
             f"Checkpoint loaded from epoch {epoch + 1}. "
             f"Resuming at epoch {self.start_epoch + 1 }."
+
         )
 
         return True
@@ -353,7 +355,11 @@ class VanillaSingleTrainer(AbstractTrainer):
             )
 
         self.history = history_checkpoint.get("history", [])
-        print(f"Loaded best checkpoint from epoch {evaluate_at}")
+        print(
+            f"Best checkpoint loaded from: {best_checkpoint_path.resolve()}\n"
+            f"Loaded best checkpoint from epoch {evaluate_at}"
+        )
+
         return evaluate_at, self.history
 
     def _print_epoch_metrics(self, metrics, eval_only = False):
@@ -407,6 +413,7 @@ class VanillaSingleTrainer(AbstractTrainer):
     def save_analysis(self, results, mappings, output_dir, dataset_key):
         analysis = results.get("analysis", results)
         output_dir = Path(output_dir) / self.run_id
+        output_dir.mkdir(parents=True, exist_ok=True)
         self.analyzer.save(analysis, mappings, output_dir, dataset_key)
 
     def _to_number(self, value):
