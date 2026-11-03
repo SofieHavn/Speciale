@@ -407,6 +407,7 @@ class VanillaSingleTrainer(AbstractTrainer):
     def save_analysis(self, results, mappings, output_dir, dataset_key):
         analysis = results.get("analysis", results)
         output_dir = Path(output_dir) / self.run_id
+        output_dir.mkdir(parents=True, exist_ok=True)
         self.analyzer.save(analysis, mappings, output_dir, dataset_key)
 
     def _to_number(self, value):
