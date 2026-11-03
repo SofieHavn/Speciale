@@ -37,7 +37,8 @@ class AbstractTrainer(ABC):
         pass
 
 class VanillaSingleTrainer(AbstractTrainer):
-    def __init__(self, model, optimizer, num_epochs, checkpoint_dir, prediction_tree):
+    def __init__(self,model,optimizer,num_epochs,checkpoint_dir,prediction_tree ,run_id: str,
+     patience: int = 10, min_delta: float = 0.01):
         self.model = model
         self.optimizer = optimizer
         self.num_epochs = num_epochs
@@ -45,15 +46,29 @@ class VanillaSingleTrainer(AbstractTrainer):
         #self.model = model.to(self.device)
         self.criterion = nn.CrossEntropyLoss()
         self.levels = ["order", "family", "genus", "species"]
-        self.checkpoint_dir = Path(checkpoint_dir)
+        self.checkpoint_dir = Path(checkpoint_dir) / run_id
         self.checkpoint_dir.mkdir(parents=True, exist_ok=True)
         self.start_epoch = 0
         self.best_val_loss = float("inf")
+
+        # Early stopping
+        self.patience = patience
+        self.min_delta = min_delta
+        self.epochs_without_improvement = 0
+        scheduler_patience = max(1, patience // 2 - 1)
+        self.run_id = run_id
+
+
         self.history = []
-        self.scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+      
+        self.scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
             self.optimizer,
-            T_max=num_epochs,
-            eta_min=0.0,
+            mode="min",
+            factor=0.5,
+            patience=scheduler_patience,
+            threshold=min_delta,
+            threshold_mode="abs",
+            min_lr=1e-6,
         )
         
         class_counts = self.model.class_count_dict
@@ -61,12 +76,12 @@ class VanillaSingleTrainer(AbstractTrainer):
         prediction_tree_tensor = torch.tensor(prediction_tree, device=self.device)
         self.metrics = HierarchicalMetricSuite(self.device, class_counts, prediction_tree_tensor)
         self.analyzer = ModelAnalyzer(class_counts, prediction_tree_tensor)
-        
+      
 
     def fit(self, trainloader, valloader, resume_epoch=None):
 
         if resume_epoch is not None:
-            if not self._check_checkpoint(resume_epoch):
+            if not self._check_checkpoint(resume_epoch - 1):
                 raise FileNotFoundError(
                     f"No checkpoint found for epoch {resume_epoch}"
                 )
@@ -86,17 +101,27 @@ class VanillaSingleTrainer(AbstractTrainer):
             self.history.append(epoch_metrics)
             self._print_epoch_metrics(epoch_metrics)
 
-            self.scheduler.step()
+            self.scheduler.step(val_metrics["loss"])
+            current_lr = self.optimizer.param_groups[0]["lr"]
+            print(f"Learning rate: {current_lr:.8f}")
 
-            is_best = val_metrics["loss"] < self.best_val_loss
-            
+            current_val_loss = val_metrics["loss"]
+
+            ## NOTE: is best according to early stopping 
+            is_best = current_val_loss < self.best_val_loss - self.min_delta
+        
+
             if is_best:
-                self.best_val_loss = val_metrics["loss"]
+                self.best_val_loss = current_val_loss
+                self.epochs_without_improvement = 0
+
                 self._save_checkpoint(
                     epoch=epoch,
-                    val_loss=val_metrics["loss"], 
+                    val_loss=current_val_loss,
                     is_best=True
                 )
+            else:
+                self.epochs_without_improvement += 1
 
             # create a checkpoint every 20 epochs and at the end of training
             if (epoch + 1) % 5 == 0 or (epoch + 1) == self.num_epochs:
@@ -104,6 +129,23 @@ class VanillaSingleTrainer(AbstractTrainer):
                     epoch=epoch,
                     val_loss=val_metrics["loss"]
                 )
+                
+            # Early stopping
+            if self.epochs_without_improvement >= self.patience:
+                print(
+                    f"\nEarly stopping at epoch {epoch + 1}. "
+                    f"No improvement for {self.patience} epochs. "
+                    f"Best validation loss: {self.best_val_loss:.4f}"
+                )
+
+                # Save final checkpoint before stopping
+                if (epoch + 1) % 5 != 0 and (epoch + 1) != self.num_epochs:
+                    self._save_checkpoint(
+                        epoch=epoch,
+                        val_loss=val_metrics["loss"],
+                    )
+
+                break
 
         return self.history
 
@@ -205,6 +247,8 @@ class VanillaSingleTrainer(AbstractTrainer):
             "best_val_loss": self.best_val_loss,
             "current_val_loss": val_loss,
             "history": self.history,
+            "epochs_without_improvement": self.epochs_without_improvement,
+
         }
 
         if is_best:
@@ -254,13 +298,18 @@ class VanillaSingleTrainer(AbstractTrainer):
             checkpoint["scheduler_state_dict"]
         )
 
-        self.start_epoch = checkpoint["epoch"] 
+        self.start_epoch = checkpoint["epoch"] + 1 
         self.best_val_loss = checkpoint["best_val_loss"]
         self.history = checkpoint["history"]
+        self.epochs_without_improvement = checkpoint.get(
+            "epochs_without_improvement", 0
+        )
 
         print(
+            f"Checkpoint loaded from: {checkpoint_path.resolve()}\n"
             f"Checkpoint loaded from epoch {epoch + 1}. "
             f"Resuming at epoch {self.start_epoch + 1 }."
+
         )
 
         return True
@@ -306,7 +355,11 @@ class VanillaSingleTrainer(AbstractTrainer):
             )
 
         self.history = history_checkpoint.get("history", [])
-        print(f"Loaded best checkpoint from epoch {evaluate_at}")
+        print(
+            f"Best checkpoint loaded from: {best_checkpoint_path.resolve()}\n"
+            f"Loaded best checkpoint from epoch {evaluate_at}"
+        )
+
         return evaluate_at, self.history
 
     def _print_epoch_metrics(self, metrics, eval_only = False):
@@ -359,6 +412,8 @@ class VanillaSingleTrainer(AbstractTrainer):
 
     def save_analysis(self, results, mappings, output_dir, dataset_key):
         analysis = results.get("analysis", results)
+        output_dir = Path(output_dir) / self.run_id
+        output_dir.mkdir(parents=True, exist_ok=True)
         self.analyzer.save(analysis, mappings, output_dir, dataset_key)
 
     def _to_number(self, value):
@@ -375,12 +430,13 @@ class VanillaSingleTrainer(AbstractTrainer):
         evaluate_at,
         output_dir,
         test_histories=None,
-        validation_subset_histories=None,
+        test_subset_histories=None,
     ):
-        output_dir = Path(output_dir)
+        output_dir = Path(output_dir) / self.run_id
+
         output_dir.mkdir(parents=True, exist_ok=True)
         test_histories = test_histories or {}
-        validation_subset_histories = validation_subset_histories or {}
+        test_subset_histories = test_subset_histories or {}
 
         if "val" in val_history:
             val_metrics = val_history["val"]
@@ -415,7 +471,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             columns=["epoch", "train_loss", "val_loss"],
         ).to_csv(output_dir / "loss_history.csv", index=False)
 
-        for subset_key, history_row in validation_subset_histories.items():
+        for subset_key, history_row in test_subset_histories.items():
             subset_metrics = history_row.get("val", history_row)
             subset_row = {
                 "epoch": self._to_number(
@@ -427,7 +483,7 @@ class VanillaSingleTrainer(AbstractTrainer):
                 },
             }
             pd.DataFrame([subset_row]).to_csv(
-                output_dir / f"val_subset_history_{subset_key}.csv",
+                output_dir / f"test_subset_history_{subset_key}.csv",
                 index=False,
             )
         

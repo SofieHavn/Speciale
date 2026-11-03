@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=join_lifestage
-#SBATCH --output=/home/%u/logs/join_lifestage_%j.out
-#SBATCH --error=/home/%u/logs/join_lifestage_%j.err
+#SBATCH --output=join_lifestage_%j.out
+#SBATCH --error=join_lifestage_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=2G

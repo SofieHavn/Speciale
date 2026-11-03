@@ -144,11 +144,18 @@ class ModelAnalyzer:
         }).loc[y_true == y_pred]
 
     def compute(self):
+        class_results = {
+            level: self.analyze_classes(level)
+            for level in self.levels
+        }
+
+        macro_f1_scores = {
+            level: df["f1"].mean() for level, df in class_results.items()
+        }
+
         return {
-            "classes": {
-                level: self.analyze_classes(level)
-                for level in self.levels
-            },
+            "classes": class_results,
+            "macro_f1": macro_f1_scores,
             "misclassifications": {
                 level: self.analyze_misclassifications(level)
                 for level in self.levels
@@ -161,6 +168,19 @@ class ModelAnalyzer:
         }
 
     def save(self, results, mappings, output_dir, dataset_key):         
+        # Print and save macro F1 summary
+        print(f"\n--- Macro F1 Scores for {dataset_key} ---")
+        macro_f1_data = []
+        for level, score in results["macro_f1"].items():
+            print(f"{level.upper()} Macro F1: {score:.4f}")
+            macro_f1_data.append({"level": level, "macro_f1": score})
+            
+        summary_df = pd.DataFrame(macro_f1_data)
+        summary_df.to_csv(
+            output_dir / f"{dataset_key}_macro_f1_summary.csv",
+            index=False
+        )
+
         for level, df in results["classes"].items():
     
             id_to_name = {idx: name for name, idx in mappings[level].items()}
