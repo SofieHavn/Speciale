@@ -22,6 +22,7 @@ from config import HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset, CropAndWeed
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy, CropAndWeedPreparationStrategy
 from modeling.models.vanilla_single import VanillaSingle
+from modeling.models.simple_hierarchical import SimpleHierarchical
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
 from modeling.utils import (
     filter_ood_samples,
@@ -91,6 +92,13 @@ parser.add_argument(
     help="Unique identifier for the training run",
 )
 
+parser.add_argument(
+    "--model",
+    choices=["vanilla", "spicy"],
+    required=True,
+    help="Select dataset domain.",
+)
+
 args = parser.parse_args()
 
 BATCH_SIZE = 8 if args.environment == "local" else 64
@@ -105,7 +113,6 @@ else:
     DATA_DIR = Path("/home") / HENDRIX_USERS[args.domain] / args.domain
     EXTERNAL_DIR =  Path("/home") / HENDRIX_USERS[args.domain]
 
-checkpoint_dir = DATA_DIR / "checkpoints" / "vanilla_single"
 hierarchy_path = DATA_DIR / "occurrences.csv"
 train_image_dir_path = DATA_DIR / "split_images" / "train"
 val_image_dir_path = DATA_DIR / "split_images" / "val"
@@ -426,8 +433,21 @@ print(f"Using device: {device}", flush=True)
 if use_cuda:
     print(f"GPU: {torch.cuda.get_device_name(0)}", flush=True)
 
-model = VanillaSingle(model, class_counts_dict)
-model = model.to(device)
+if args.model == "vanilla":
+    model = VanillaSingle(model, class_counts_dict)
+    model = model.to(device)
+    model_name = "vanilla_single"
+
+if args.model == "spicy":
+    model = SimpleHierarchical(model, class_counts_dict, feature_size=512)
+    model = model.to(device)
+    model_name = "simple_hierarchical"
+
+
+checkpoint_dir = DATA_DIR / "checkpoints" / model_name
+output_dir = DATA_DIR / "analysis_results" / model_name
+output_dir.mkdir(parents=True, exist_ok=True)
+
 
 optimizer = optim.SGD(
     [
