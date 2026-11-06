@@ -468,7 +468,7 @@ if args.test:
         print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
         print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
         print("Size of test dataset (Bjerge resize): ", len(h_test_dataset_bjerge_resize))
-        print("Size of test dataset (Bjerge discard): ", len(h_test_dataset_bjerge_discard))
+        #print("Size of test dataset (Bjerge discard): ", len(h_test_dataset_bjerge_discard))
 
         print("Size of GBIF test data (Bjerge species): ", len(test_bjerge_species_dataset))
         print("Size of GBIF test data (IP102 species): ", len(test_ip102_species_dataset))
