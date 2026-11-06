@@ -142,7 +142,7 @@ HIERARCHY_PATH=""
 case "$DATASET" in
     gbif)
         DATA_ROOT="$GBIF_ROOT"
-        IMAGE_DIR="$GBIF_ROOT/split_images/val/$SPECIES_DIR"
+        IMAGE_DIR="$GBIF_ROOT/split_images/test/$SPECIES_DIR"
         HIERARCHY_PATH="$GBIF_ROOT/occurrences.csv"
         ;;
     cnw)

@@ -113,6 +113,7 @@ if [[ -z "$OUTPUT_PATH" ]]; then
 fi
 
 PANEL_ARGS=()
+PANEL_LABELS=()
 PANEL_MODELS=()
 PANEL_RUN_IDS=()
 PANEL_DATASETS=()
@@ -125,9 +126,11 @@ for panel in "${PANELS[@]}"; do
     case "$model_key" in
         vanilla)
             model_name="vanilla_single"
+            model_label="Vanilla single"
             ;;
         spicy)
             model_name="simple_hierarchical"
+            model_label="Simple hierarchical"
             ;;
         *)
             echo "Unknown panel model '$model_key'. Choose vanilla or spicy." >&2
@@ -135,7 +138,18 @@ for panel in "${PANELS[@]}"; do
             ;;
     esac
     case "$dataset" in
-        gbif|bjerge|ip102|cnw) ;;
+        gbif)
+            dataset_label="GBIF test"
+            ;;
+        bjerge)
+            dataset_label="Bjerge test"
+            ;;
+        ip102)
+            dataset_label="IP102 test"
+            ;;
+        cnw)
+            dataset_label="CNW test"
+            ;;
         *)
             echo "Unknown panel dataset '$dataset'. Choose gbif, bjerge, ip102, or cnw." >&2
             exit 2
@@ -147,8 +161,9 @@ for panel in "${PANELS[@]}"; do
     fi
 
     panel_dir="$MODEL_ROOT/analysis_results/plots/$DOMAIN/$model_name/$run_id/$dataset"
-    label="$model_key-$dataset"
+    label="$model_label ($dataset_label)"
     PANEL_ARGS+=(--panel "$label=$panel_dir")
+    PANEL_LABELS+=("$label")
     PANEL_MODELS+=("$model_key")
     PANEL_RUN_IDS+=("$run_id")
     PANEL_DATASETS+=("$dataset")
@@ -156,9 +171,9 @@ for panel in "${PANELS[@]}"; do
 done
 
 for ((index = 0; index < ${#PANEL_MODELS[@]}; index++)); do
-    printf 'Generating panel %s/%s: %s-%s\n' \
+    printf 'Generating panel %s/%s: %s\n' \
         "$((index + 1))" "${#PANEL_MODELS[@]}" \
-        "${PANEL_MODELS[$index]}" "${PANEL_DATASETS[$index]}"
+        "${PANEL_LABELS[$index]}"
     bash hendrix/grad_cam.sh \
         --domain "$DOMAIN" \
         --model "${PANEL_MODELS[$index]}" \
