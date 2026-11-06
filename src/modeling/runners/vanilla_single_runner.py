@@ -228,27 +228,27 @@ if args.test:
 
         dataset_bjerge_resize_filtered = Subset(dataset_bjerge_resize, bjerge_valid_idx)
 
-        # Bjerge discard images smaller than the model input size
-        strategy_bjerge_discard = BjergePreparationStrategy(
-            str(bjerge_path_images),
-            str(bjerge_path_hierarchy),
-            transform_strategy="discard",
-        )
-        dataset_bjerge_discard = Bjerge(strategy_bjerge_discard)
-        bjerge_discard_valid_idx = filter_unseen_species(
-            dataset_bjerge_discard,
-            mappings,
-            "Bjerge discard",
-        )
-        dataset_bjerge_discard_filtered = Subset(
-            dataset_bjerge_discard,
-            bjerge_discard_valid_idx,
-        )
-        if len(dataset_bjerge_discard_filtered) == 0:
-            raise ValueError(
-                "No Bjerge samples remain after discarding images smaller than "
-                "224px and filtering for known higher-level taxonomy."
-            )
+        # Discard strategy experiment, disabled for this run.
+        # strategy_bjerge_discard = BjergePreparationStrategy(
+        #     str(bjerge_path_images),
+        #     str(bjerge_path_hierarchy),
+        #     transform_strategy="discard",
+        # )
+        # dataset_bjerge_discard = Bjerge(strategy_bjerge_discard)
+        # bjerge_discard_valid_idx = filter_unseen_species(
+        #     dataset_bjerge_discard,
+        #     mappings,
+        #     "Bjerge discard",
+        # )
+        # dataset_bjerge_discard_filtered = Subset(
+        #     dataset_bjerge_discard,
+        #     bjerge_discard_valid_idx,
+        # )
+        # if len(dataset_bjerge_discard_filtered) == 0:
+        #     raise ValueError(
+        #         "No Bjerge samples remain after discarding images smaller than "
+        #         "224px and filtering for known higher-level taxonomy."
+        #     )
 
     if args.domain == "plants":
         strategy_cnw = CropAndWeedPreparationStrategy(str(cnw_path_bboxes), 
@@ -327,19 +327,19 @@ if args.test:
             drop_last=False
         )
 
-        h_test_dataset_bjerge_discard = HierarchicalTrainingDataset(
-            dataset_bjerge_discard_filtered,
-            mappings,
-            transform=transform_val,
-        )
-
-        testloader_bjerge_discard = DataLoader(
-            h_test_dataset_bjerge_discard,
-            batch_size=BATCH_SIZE,
-            shuffle=False,
-            num_workers=args.num_workers,
-            drop_last=False,
-        )
+        # Discard strategy loader, disabled for this run.
+        # h_test_dataset_bjerge_discard = HierarchicalTrainingDataset(
+        #     dataset_bjerge_discard_filtered,
+        #     mappings,
+        #     transform=transform_val,
+        # )
+        # testloader_bjerge_discard = DataLoader(
+        #     h_test_dataset_bjerge_discard,
+        #     batch_size=BATCH_SIZE,
+        #     shuffle=False,
+        #     num_workers=args.num_workers,
+        #     drop_last=False,
+        # )
 
         h_test_dataset_ip102 = HierarchicalTrainingDataset(
             dataset_ip102_filtered,
@@ -580,7 +580,6 @@ if args.analyze:
         if args.domain == "insects":
             bjerge_results = trainer.analyze(testloader_bjerge)
             bjerge_resize_results = trainer.analyze(testloader_bjerge_resize)
-            bjerge_discard_results = trainer.analyze(testloader_bjerge_discard)
             ip102_results = trainer.analyze(testloader_ip102)
 
             trainer.save_analysis(bjerge_results, mappings, output_dir, "bjerge_test")
@@ -590,12 +589,14 @@ if args.analyze:
                 output_dir,
                 "bjerge_resize_test",
             )
-            trainer.save_analysis(
-                bjerge_discard_results,
-                mappings,
-                output_dir,
-                "bjerge_discard_test",
-            )
+            # Discard strategy analysis, disabled for this run.
+            # bjerge_discard_results = trainer.analyze(testloader_bjerge_discard)
+            # trainer.save_analysis(
+            #     bjerge_discard_results,
+            #     mappings,
+            #     output_dir,
+            #     "bjerge_discard_test",
+            # )
             trainer.save_analysis(ip102_results, mappings, output_dir, "ip102_test")
         if args.domain == "plants":
             cnw_results = trainer.analyze(testloader_cnw)
@@ -611,7 +612,7 @@ if args.test:
         test_loaders = {
             "bjerge": testloader_bjerge,
             "bjerge_resize": testloader_bjerge_resize,
-            "bjerge_discard": testloader_bjerge_discard,
+            # "bjerge_discard": testloader_bjerge_discard,
             "ip102": testloader_ip102,
         }
     
