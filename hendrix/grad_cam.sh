@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=grad_cam
-#SBATCH --output=/home/wzp568/logs/grad_cam_%j.out
-#SBATCH --error=/home/wzp568/logs/grad_cam_%j.err
+#SBATCH --output=grad_cam_%j.out
+#SBATCH --error=grad_cam_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 set -euo pipefail
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 usage() {
     echo "Usage: $0 [--dataset gbif|cnw|ip102|bjerge] [--output OUTPUT_PATH] SPECIES_NAME" >&2
