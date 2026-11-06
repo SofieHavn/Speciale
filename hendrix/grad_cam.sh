@@ -1,26 +1,50 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=grad_cam
-#SBATCH --output=grad_cam_%j.out
-#SBATCH --error=grad_cam_%j.err
+#SBATCH --output=/home/%u/logs/grad_cam_%j.out
+#SBATCH --error=/home/%u/logs/grad_cam_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 set -euo pipefail
 
-cd /home/gdx888/Speciale
-
-module load python/3.10.18
-source .venv/bin/activate
-
 usage() {
-    echo "Usage: $0 [--dataset gbif|cnw|ip102|bjerge] [--output OUTPUT_PATH] SPECIES_NAME" >&2
+    echo "Usage: $0 --domain plants|insects --model vanilla|spicy --run-id RUN_ID [--dataset gbif|cnw|ip102|bjerge] [--image-index INDEX] [--output OUTPUT_PATH] SPECIES_NAME" >&2
 }
 
 DATASET="gbif"
+DOMAIN=""
+MODEL_KEY=""
+MODEL_NAME=""
+RUN_ID=""
 SPECIES_NAME=""
 OUTPUT_PATH=""
+IMAGE_INDEX="0"
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --domain)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            DOMAIN="$2"
+            shift 2
+            ;;
+        --model)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            MODEL_KEY="$2"
+            shift 2
+            ;;
+        --run-id)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            RUN_ID="$2"
+            shift 2
+            ;;
         --dataset)
             if [[ $# -lt 2 ]]; then
                 usage
@@ -35,6 +59,14 @@ while [[ $# -gt 0 ]]; do
                 exit 2
             fi
             OUTPUT_PATH="$2"
+            shift 2
+            ;;
+        --image-index)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            IMAGE_INDEX="$2"
             shift 2
             ;;
         --*)
@@ -56,12 +88,51 @@ if [[ -z "$SPECIES_NAME" ]]; then
     usage
     exit 2
 fi
+if [[ -z "$MODEL_KEY" || -z "$RUN_ID" || -z "$DOMAIN" ]]; then
+    usage
+    exit 2
+fi
+case "$DOMAIN" in
+    plants)
+        HENDRIX_USER="gdx888"
+        ;;
+    insects)
+        HENDRIX_USER="wzp568"
+        ;;
+    *)
+        echo "Unknown domain '$DOMAIN'. Choose plants or insects." >&2
+        exit 2
+        ;;
+esac
+case "$MODEL_KEY" in
+    vanilla)
+        MODEL_NAME="vanilla_single"
+        ;;
+    spicy)
+        MODEL_NAME="simple_hierarchical"
+        ;;
+    *)
+        echo "Unknown model '$MODEL_KEY'. Choose vanilla or spicy." >&2
+        exit 2
+        ;;
+esac
 
-GBIF_ROOT="${GBIF_ROOT:-/home/wzp568/insects}"
-CNW_ROOT="${CNW_ROOT:-/home/wzp568/cnw}"
-IP102_ROOT="${IP102_ROOT:-/home/wzp568/ip102}"
-BJERGE_ROOT="${BJERGE_ROOT:-/home/wzp568/bjerge}"
-MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/wzp568/insects}"
+PROJECT_DIR="/home/${HENDRIX_USER}/Speciale"
+if [[ "$DOMAIN" == "plants" ]]; then
+    VENV_PATH="${PROJECT_DIR}/.venv/bin/activate"
+else
+    VENV_PATH="/home/${HENDRIX_USER}/.venv/bin/activate"
+fi
+cd "$PROJECT_DIR"
+module load python/3.10.18
+source "$VENV_PATH"
+
+GBIF_ROOT="${GBIF_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
+CNW_ROOT="${CNW_ROOT:-/home/${HENDRIX_USER}/cnw}"
+CNW_BBOX_ROOT="${CNW_BBOX_ROOT:-$CNW_ROOT/bboxes/Scientific}"
+IP102_ROOT="${IP102_ROOT:-/home/${HENDRIX_USER}/ip102}"
+BJERGE_ROOT="${BJERGE_ROOT:-/home/${HENDRIX_USER}/bjerge}"
+MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
 SPECIES_DIR="${SPECIES_NAME// /_}"
 IMAGE_SEARCH_ROOT=""
 IMAGE_DIR=""
@@ -71,7 +142,7 @@ HIERARCHY_PATH=""
 case "$DATASET" in
     gbif)
         DATA_ROOT="$GBIF_ROOT"
-        IMAGE_DIR="$GBIF_ROOT/split_images/val/$SPECIES_DIR"
+        IMAGE_DIR="$GBIF_ROOT/split_images/test/$SPECIES_DIR"
         HIERARCHY_PATH="$GBIF_ROOT/occurrences.csv"
         ;;
     cnw)
@@ -115,35 +186,57 @@ if [[ ! -d "$IMAGE_DIR" ]]; then
     exit 1
 fi
 
-CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$MODEL_ROOT/checkpoints/vanilla_single/checkpoint_epoch_25.pt}"
+CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$MODEL_ROOT/checkpoints/$MODEL_NAME/$RUN_ID/checkpoint_epoch_25.pt}"
 if [[ ! -f "$CHECKPOINT_PATH" ]]; then
     echo "Checkpoint does not exist: $CHECKPOINT_PATH" >&2
     exit 1
 fi
 
-if [[ -n "$IMAGE_SEARCH_ROOT" ]]; then
-    IMAGE_PATH="$(find "$IMAGE_DIR" -type f \
-        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
-        -print | shuf -n 1)"
-else
-    IMAGE_PATH="$(find "$IMAGE_DIR" -maxdepth 1 -type f \
-        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
-        -print | shuf -n 1)"
+if [[ ! "$IMAGE_INDEX" =~ ^[0-9]+$ ]]; then
+    echo "Image index must be a non-negative integer: $IMAGE_INDEX" >&2
+    exit 2
 fi
+IMAGE_INDEX_NUMBER=$((10#$IMAGE_INDEX))
+
+if [[ -n "$IMAGE_SEARCH_ROOT" ]]; then
+    IMAGE_SEARCH_COMMAND=(find "$IMAGE_DIR" -type f)
+else
+    IMAGE_SEARCH_COMMAND=(find "$IMAGE_DIR" -maxdepth 1 -type f)
+fi
+
+IMAGE_PATHS=()
+while IFS= read -r candidate_path; do
+    IMAGE_PATHS+=("$candidate_path")
+done < <(
+    "${IMAGE_SEARCH_COMMAND[@]}" \
+        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+        -print | LC_ALL=C sort
+)
+
+if (( IMAGE_INDEX_NUMBER >= ${#IMAGE_PATHS[@]} )); then
+    echo "Image index $IMAGE_INDEX_NUMBER is out of range; found ${#IMAGE_PATHS[@]} supported image(s) in $IMAGE_DIR" >&2
+    exit 1
+fi
+IMAGE_PATH="${IMAGE_PATHS[$IMAGE_INDEX_NUMBER]}"
 if [[ -z "$IMAGE_PATH" ]]; then
     echo "No supported image files found in: $IMAGE_DIR" >&2
     exit 1
 fi
+printf 'Selected image %s of %s: %s\n' "$IMAGE_INDEX_NUMBER" "$((${#IMAGE_PATHS[@]} - 1))" "$IMAGE_PATH"
 
 IMAGE_NAME="${IMAGE_PATH##*/}"
 if [[ -z "$OUTPUT_PATH" ]]; then
-    OUTPUT_PATH="$MODEL_ROOT/analysis_results/${IMAGE_NAME%.*}_gradcam.png"
+    SPECIES_FILE_NAME="${SPECIES_NAME// /_}"
+    OUTPUT_PATH="$MODEL_ROOT/analysis_results/plots/$DOMAIN/$MODEL_NAME/$RUN_ID/$DATASET/${SPECIES_FILE_NAME}_${IMAGE_NAME%.*}_gradcam.png"
 fi
 
 python -u "src/modeling/analysis/h_grad_CAM.py" \
     --image "$IMAGE_PATH" \
     --target-species "$SPECIES_NAME" \
     --checkpoint "$CHECKPOINT_PATH" \
+    --model "$MODEL_NAME" \
+    --dataset "$DATASET" \
+    --bbox-dir "$CNW_BBOX_ROOT" \
     --hierarchy "$HIERARCHY_PATH" \
     --model-hierarchy "$MODEL_ROOT/occurrences.csv" \
     --output "$OUTPUT_PATH"

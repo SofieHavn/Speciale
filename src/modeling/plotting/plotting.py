@@ -191,6 +191,154 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    @staticmethod
+    def _build_species_confusion_matrix(
+        misclassifications,
+        species_performance,
+        target_species,
+    ):
+        required_mistake_columns = {
+            "true_class_id",
+            "predicted_class_id",
+            "true_species",
+            "predicted_species",
+        }
+        missing = required_mistake_columns - set(misclassifications.columns)
+        if missing:
+            raise ValueError(
+                "Species misclassification data is missing columns: "
+                f"{sorted(missing)}"
+            )
+        required_performance_columns = {"class_id", "class_name", "support"}
+        missing = required_performance_columns - set(species_performance.columns)
+        if missing:
+            raise ValueError(
+                "Species performance data is missing columns: "
+                f"{sorted(missing)}"
+            )
+
+        performance = species_performance.copy()
+        performance["_species"] = performance["class_name"].where(
+            performance["class_name"].notna(),
+            "Class " + performance["class_id"].astype(str),
+        ).astype(str).str.strip()
+        support_by_species = (
+            performance.groupby("_species")["support"].sum().astype(int).to_dict()
+        )
+        if target_species not in support_by_species:
+            return None, {}
+
+        mistakes = misclassifications.copy()
+        for column, id_column in (
+            ("true_species", "true_class_id"),
+            ("predicted_species", "predicted_class_id"),
+        ):
+            mistakes[f"_{column}"] = mistakes[column].where(
+                mistakes[column].notna(),
+                "Class " + mistakes[id_column].astype(str),
+            ).astype(str).str.strip()
+
+        true_species = mistakes["_true_species"]
+        predicted_species = mistakes["_predicted_species"]
+        related_species = set(
+            predicted_species.loc[true_species == target_species]
+        ) | set(true_species.loc[predicted_species == target_species])
+        related_species.discard(target_species)
+        species_names = [target_species, *sorted(related_species)]
+        confusion = pd.DataFrame(
+            0,
+            index=species_names,
+            columns=species_names,
+            dtype=int,
+        )
+
+        selected_mistakes = mistakes.loc[
+            true_species.isin(species_names)
+            & predicted_species.isin(species_names)
+        ]
+        pair_counts = selected_mistakes.groupby(
+            ["_true_species", "_predicted_species"]
+        ).size()
+        for (true_name, predicted_name), count in pair_counts.items():
+            confusion.loc[true_name, predicted_name] = int(count)
+
+        all_errors_by_true_species = true_species.value_counts()
+        for species_name in species_names:
+            support = support_by_species.get(species_name, 0)
+            errors = int(all_errors_by_true_species.get(species_name, 0))
+            if errors > support:
+                raise ValueError(
+                    f"Misclassification count for {species_name!r} ({errors}) "
+                    f"exceeds its support ({support})"
+                )
+            confusion.loc[species_name, species_name] = support - errors
+
+        return confusion, support_by_species
+
+    def plot_species_confusion_matrix(
+        self,
+        misclassifications,
+        species_performance,
+        target_species,
+        filename="species_confusion_matrix.png",
+    ):
+        confusion, support_by_species = self._build_species_confusion_matrix(
+            misclassifications,
+            species_performance,
+            target_species,
+        )
+        if confusion is None:
+            return None
+
+        values = confusion.to_numpy(dtype=int)
+        max_count = max(int(values.max()), 1)
+        figure_size = (
+            max(8, len(confusion.columns) * 0.9),
+            max(6, len(confusion.index) * 0.7),
+        )
+        fig, ax = plt.subplots(figsize=figure_size)
+        image = ax.imshow(
+            values,
+            cmap=self.confusion_cmap,
+            vmin=0,
+            vmax=max_count,
+            aspect="auto",
+        )
+        ax.set_xticks(range(len(confusion.columns)))
+        ax.set_xticklabels(confusion.columns, rotation=45, ha="right")
+        ax.set_yticks(range(len(confusion.index)))
+        ax.set_yticklabels(
+            [
+                f"{species} (n={support_by_species.get(species, 0)})"
+                for species in confusion.index
+            ]
+        )
+        ax.set_xlabel("Predicted species")
+        ax.set_ylabel("True species (support)")
+        ax.set_title(f"Species Confusions for {target_species}")
+
+        for row_index in range(values.shape[0]):
+            for column_index in range(values.shape[1]):
+                count = values[row_index, column_index]
+                text_color = "white" if count > max_count * 0.55 else self.colors["dark"]
+                ax.text(
+                    column_index,
+                    row_index,
+                    str(count),
+                    ha="center",
+                    va="center",
+                    color=text_color,
+                )
+
+        colorbar = fig.colorbar(image, ax=ax)
+        colorbar.set_label("Number of images")
+        fig.tight_layout()
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=250, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
     def plot_species_prediction_donut(
         self,
         prediction_counts,
