@@ -252,11 +252,6 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         level: mappings[level].get(target_names[level], predicted_indices[level])
         for level in ("order", "family", "genus", "species")
     }
-    cam_target_names = {
-        level: index_to_name[level][index]
-        for level, index in cam_target_indices.items()
-    }
-
     grad_cam = HierarchicalGradCAM(model, model.features[-1])
     try:
         cams = {
@@ -299,8 +294,8 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     for axis, level in zip(axes[2:], ("order", "family", "genus", "species")):
         axis.imshow(overlay_cam_on_image(model_image, cams[level]))
         axis.set_title(
-                f"{level.title()}\nActual: {target_names[level]}\n"
-                f"CAM: {cam_target_names[level]}\nPredicted: {predicted_names[level]}"
+            f"{level.title()}\nActual: {target_names[level]}\n"
+            f"Predicted: {predicted_names[level]}"
         )
     for axis in axes:
         axis.axis("off")

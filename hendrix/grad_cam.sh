@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=grad_cam
-#SBATCH --output=/home/${HENDRIX_USER}/logs/grad_cam_%j.out
-#SBATCH --error=/home/${HENDRIX_USER}/logs/grad_cam_%j.err
+#SBATCH --output=/home/%u/logs/grad_cam_%j.out
+#SBATCH --error=/home/%u/logs/grad_cam_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
@@ -199,7 +199,8 @@ fi
 
 IMAGE_NAME="${IMAGE_PATH##*/}"
 if [[ -z "$OUTPUT_PATH" ]]; then
-    OUTPUT_PATH="$MODEL_ROOT/analysis_results/plots/$DOMAIN/$MODEL_NAME/$RUN_ID/${IMAGE_NAME%.*}_gradcam.png"
+    SPECIES_FILE_NAME="${SPECIES_NAME// /_}"
+    OUTPUT_PATH="$MODEL_ROOT/analysis_results/plots/$DOMAIN/$MODEL_NAME/$RUN_ID/${SPECIES_FILE_NAME}_${IMAGE_NAME%.*}_gradcam.png"
 fi
 
 python -u "src/modeling/analysis/h_grad_CAM.py" \
