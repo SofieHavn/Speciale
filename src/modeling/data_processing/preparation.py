@@ -130,6 +130,13 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
 
         return ImageOps.expand(image, border=padding, fill=fill_color)
 
+    def prepare_image(self, image: PILImage, bbox: Bbox) -> PILImage:
+        return self._pad_image(
+            image,
+            bbox,
+            use_imagenet_mean=self.imagenet_pretrained,
+        )
+
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
@@ -349,19 +356,36 @@ class BjergePreparationStrategy(PreparationStrategy):
         
         return counts
     
-    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def prepare_image(self, image: PILImage) -> PILImage:
+        return self._pad_image(
+            image,
+            None,
+            target_size=224,
+            use_imagenet_mean=self.use_imagenet_mean,
+        )
+
+    def _pad_image(
+        self,
+        image: PILImage,
+        bbox: Bbox | None,
+        target_size: int = 224,
+        use_imagenet_mean: bool = True,
+    ) -> PILImage:
         width, height = image.size
-        smallest_side = min(width, height)
-        if smallest_side >= target_size:
-            return image  # No padding needed
-        else:
-            # Calculate padding
-            delta_w = target_size - width if width < target_size else 0
-            delta_h = target_size - height if height < target_size else 0
-            padding = (delta_w // 2, delta_h // 2, delta_w - (delta_w // 2), delta_h - (delta_h // 2))
-            fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
-            return ImageOps.expand(image, padding, fill=fill_color)  # Pad with black or imagenet mean to get black after normalization
-    
+        if min(width, height) >= target_size:
+            return image
+
+        delta_w = max(0, target_size - width)
+        delta_h = max(0, target_size - height)
+        padding = (
+            delta_w // 2,
+            delta_h // 2,
+            delta_w - delta_w // 2,
+            delta_h - delta_h // 2,
+        )
+        fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
+        return ImageOps.expand(image, border=padding, fill=fill_color)
+
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)
@@ -509,6 +533,14 @@ class IP102PreparationStrategy(PreparationStrategy):
                 padding = (delta_w // 2, delta_h // 2, delta_w - (delta_w // 2), delta_h - (delta_h // 2))
                 fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
                 return ImageOps.expand(image, padding, fill=fill_color)  # Pad with black or imagenet mean to get black after normalization
+
+    def prepare_image(self, image: PILImage) -> PILImage:
+        return self._pad_image(
+            image,
+            None,
+            target_size=224,
+            use_imagenet_mean=self.use_imagenet_mean,
+        )
         
     def __len__(self) -> int:
         """Returns the length of the dataset."""

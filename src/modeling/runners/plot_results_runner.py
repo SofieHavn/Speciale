@@ -207,6 +207,18 @@ def main():
                 ),
             )
         )
+        confusion_species_slug = args.confusion_species.lower().replace(" ", "_")
+        plots.append(
+            plotter.plot_species_confusion_matrix(
+                mistakes,
+                species_performance,
+                args.confusion_species,
+                filename=(
+                    f"{args.dataset_key}_species_confusion_matrix_"
+                    f"{confusion_species_slug}.png"
+                ),
+            )
+        )
         for species_name in species_to_plot:
             prediction_counts = build_single_species_prediction_counts(
                 hardest_species,

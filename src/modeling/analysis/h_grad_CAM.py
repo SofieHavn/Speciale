@@ -1,8 +1,8 @@
 import argparse
+import csv
 import json
 import sys
 from pathlib import Path
-from typing import cast
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -11,12 +11,19 @@ import torch
 import torch.nn.functional as F
 import torchvision.models as models
 from PIL import Image
-from torchvision import transforms
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from modeling.models.vanilla_single import VanillaSingle
+from modeling.models.simple_hierarchical import SimpleHierarchical
+from modeling.data_processing.preparation import (
+    BjergePreparationStrategy,
+    CropAndWeedPreparationStrategy,
+    IP102PreparationStrategy,
+)
+from modeling.data_processing.validation_transform import ValidationTransform
+from modeling.entities.bbox import Bbox
 
 class HierarchicalGradCAM:
     def __init__(self, model, target_layer):
@@ -110,7 +117,36 @@ def get_target_classes(hierarchy, target_species, mappings):
     return target_names, target_class_indices
 
 
-def load_model(checkpoint_path, class_counts, device):
+def get_cnw_target_bbox(bbox_dir, image_path, hierarchy, target_species):
+    species_rows = hierarchy[
+        hierarchy["species"].astype(str).str.strip() == target_species.strip()
+    ]
+    if species_rows.empty:
+        raise ValueError(f"Species {target_species!r} is not in the CNW hierarchy")
+
+    target_ids = set(
+        pd.to_numeric(species_rows["scientific_label_id"], errors="coerce")
+        .dropna()
+        .astype(int)
+    )
+    bbox_path = Path(bbox_dir) / f"{image_path.stem}.csv"
+    if not bbox_path.is_file():
+        raise FileNotFoundError(f"CNW bbox annotation does not exist: {bbox_path}")
+
+    with bbox_path.open(newline="") as source:
+        for row in csv.reader(source):
+            if len(row) != 7:
+                continue
+            left, top, right, bottom, label_id = map(int, row[:5])
+            if label_id in target_ids:
+                return Bbox(left, top, right, bottom)
+
+    raise ValueError(
+        f"No CNW bbox for species {target_species!r} in {bbox_path}"
+    )
+
+
+def load_model(checkpoint_path, class_counts, device, model_name):
     backbone = models.resnet50(weights=None)
     checkpoint = torch.load(
         checkpoint_path,
@@ -129,14 +165,20 @@ def load_model(checkpoint_path, class_counts, device):
                 f"{level} outputs but model hierarchy requires {class_count}"
             )
 
-    model = VanillaSingle(backbone, checkpoint_class_counts).to(device)
+    model_classes = {
+        "vanilla_single": VanillaSingle,
+        "simple_hierarchical": SimpleHierarchical,
+    }
+    model_class = model_classes[model_name]
+    model = model_class(backbone, checkpoint_class_counts).to(device)
     model.load_state_dict(state_dict)
     model.eval()
     return model
 
 
 def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
-                 target_species="Xylocopa iris", model_hierarchy_path=None):
+                 target_species="Xylocopa iris", model_hierarchy_path=None,
+                 model_name="vanilla_single", dataset="gbif", bbox_dir=None):
     model_hierarchy_path = model_hierarchy_path or hierarchy_path
     for path in (image_path, checkpoint_path, hierarchy_path, model_hierarchy_path):
         if not path.is_file():
@@ -153,23 +195,43 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     )
     class_counts = {level: len(mapping) for level, mapping in mappings.items()}
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = load_model(checkpoint_path, class_counts, device)
+    model = load_model(checkpoint_path, class_counts, device, model_name)
 
-    image_transform = transforms.Compose([
-        transforms.Resize(256),
-        transforms.CenterCrop(224),
-    ])
-    tensor_transform = transforms.Compose([
-        transforms.ToTensor(),
-        transforms.Normalize(
-            (0.485, 0.456, 0.406),
-            (0.229, 0.224, 0.225),
-        ),
-    ])
+    validation_transform = ValidationTransform()
     with Image.open(image_path) as image_file:
         image = image_file.convert("RGB")
-        model_image = image_transform(image)
-        transformed_image = cast(torch.Tensor, tensor_transform(model_image))
+        if dataset == "cnw":
+            if bbox_dir is None:
+                raise ValueError("--bbox-dir is required when dataset is cnw")
+            bbox = get_cnw_target_bbox(
+                bbox_dir,
+                image_path,
+                hierarchy,
+                target_species,
+            )
+            cnw_strategy = CropAndWeedPreparationStrategy(
+                bbox_dir_path=str(bbox_dir),
+                image_dir_path=str(image_path.parent),
+                hierarchy_path=str(hierarchy_path),
+            )
+            prepared_image = cnw_strategy.prepare_image(image, bbox)
+        elif dataset == "bjerge":
+            bjerge_strategy = BjergePreparationStrategy(
+                image_dir_path=None,
+                hierarchy_path=str(hierarchy_path),
+                prepared_data_path=None,
+            )
+            prepared_image = bjerge_strategy.prepare_image(image)
+        elif dataset == "ip102":
+            ip102_strategy = IP102PreparationStrategy(
+                image_dir_path=None,
+                hierarchy_path=str(hierarchy_path),
+                prepared_data_path=None,
+            )
+            prepared_image = ip102_strategy.prepare_image(image)
+        else:
+            prepared_image = image
+        model_image, transformed_image = validation_transform.prepare(prepared_image)
         input_tensor = transformed_image.unsqueeze(0).to(device)
 
     with torch.no_grad():
@@ -190,11 +252,6 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         level: mappings[level].get(target_names[level], predicted_indices[level])
         for level in ("order", "family", "genus", "species")
     }
-    cam_target_names = {
-        level: index_to_name[level][index]
-        for level, index in cam_target_indices.items()
-    }
-
     grad_cam = HierarchicalGradCAM(model, model.features[-1])
     try:
         cams = {
@@ -223,16 +280,18 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     print(prediction_result)
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    fig, axes = plt.subplots(1, 5, figsize=(25, 6))
+    fig, axes = plt.subplots(1, 6, figsize=(30, 6))
     fig.suptitle(prediction_result)
     with Image.open(image_path) as image_file:
         axes[0].imshow(image_file.convert("RGB"))
-    axes[0].set_title("Input image")
-    for axis, level in zip(axes[1:], ("order", "family", "genus", "species")):
+    axes[0].set_title("Original image")
+    axes[1].imshow(model_image)
+    axes[1].set_title("Model input")
+    for axis, level in zip(axes[2:], ("order", "family", "genus", "species")):
         axis.imshow(overlay_cam_on_image(model_image, cams[level]))
         axis.set_title(
-                f"{level.title()}\nActual: {target_names[level]}\n"
-                f"CAM: {cam_target_names[level]}\nPredicted: {predicted_names[level]}"
+            f"{level.title()}\nActual: {target_names[level]}\n"
+            f"Predicted: {predicted_names[level]}"
         )
     for axis in axes:
         axis.axis("off")
@@ -258,6 +317,17 @@ def main():
         default=PROJECT_ROOT / "../insects/occurrences.csv",
     )
     parser.add_argument("--model-hierarchy", type=Path, default=None)
+    parser.add_argument(
+        "--model",
+        choices=["vanilla_single", "simple_hierarchical"],
+        default="vanilla_single",
+    )
+    parser.add_argument(
+        "--dataset",
+        choices=["gbif", "cnw", "ip102", "bjerge"],
+        default="gbif",
+    )
+    parser.add_argument("--bbox-dir", type=Path, default=None)
     parser.add_argument("--target-species", default="Xylocopa iris")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
@@ -272,6 +342,9 @@ def main():
         output_path,
         args.target_species,
         args.model_hierarchy,
+        args.model,
+        args.dataset,
+        args.bbox_dir,
     )
 
 if __name__ == "__main__":
