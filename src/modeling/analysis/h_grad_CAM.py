@@ -286,11 +286,7 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
         axes[0].imshow(image_file.convert("RGB"))
     axes[0].set_title("Original image")
     axes[1].imshow(model_image)
-    axes[1].set_title(
-        "Model input\n(Bjerge padding + validation transform)"
-        if dataset == "bjerge"
-        else "Model input\n(validation transform)"
-    )
+    axes[1].set_title("Model input")
     for axis, level in zip(axes[2:], ("order", "family", "genus", "species")):
         axis.imshow(overlay_cam_on_image(model_image, cams[level]))
         axis.set_title(
