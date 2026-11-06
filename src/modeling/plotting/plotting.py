@@ -4,6 +4,7 @@ import sys
 
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
+import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
@@ -290,18 +291,27 @@ class ModelPlotter:
         if confusion is None:
             return None
 
-        values = confusion.to_numpy(dtype=int)
-        max_count = max(int(values.max()), 1)
+        counts = confusion.to_numpy(dtype=int)
+        supports = np.array(
+            [support_by_species.get(species, 0) for species in confusion.index],
+            dtype=float,
+        )
+        percentages = np.divide(
+            counts * 100.0,
+            supports[:, None],
+            out=np.zeros_like(counts, dtype=float),
+            where=supports[:, None] > 0,
+        )
         figure_size = (
             max(8, len(confusion.columns) * 0.9),
             max(6, len(confusion.index) * 0.7),
         )
         fig, ax = plt.subplots(figsize=figure_size)
         image = ax.imshow(
-            values,
+            percentages,
             cmap=self.confusion_cmap,
             vmin=0,
-            vmax=max_count,
+            vmax=100,
             aspect="auto",
         )
         ax.set_xticks(range(len(confusion.columns)))
@@ -317,21 +327,22 @@ class ModelPlotter:
         ax.set_ylabel("True species (support)")
         ax.set_title(f"Species Confusions for {target_species}")
 
-        for row_index in range(values.shape[0]):
-            for column_index in range(values.shape[1]):
-                count = values[row_index, column_index]
-                text_color = "white" if count > max_count * 0.55 else self.colors["dark"]
+        for row_index in range(counts.shape[0]):
+            for column_index in range(counts.shape[1]):
+                count = counts[row_index, column_index]
+                percentage = percentages[row_index, column_index]
+                text_color = "white" if percentage > 55 else self.colors["dark"]
                 ax.text(
                     column_index,
                     row_index,
-                    str(count),
+                    f"{count}\n{percentage:.1f}%",
                     ha="center",
                     va="center",
                     color=text_color,
                 )
 
         colorbar = fig.colorbar(image, ax=ax)
-        colorbar.set_label("Number of images")
+        colorbar.set_label("Percent of true-species support")
         fig.tight_layout()
 
         output_path = self.output_dir / filename
