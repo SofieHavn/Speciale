@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
 from modeling.models.vanilla_single import VanillaSingle
+from modeling.models.simple_hierarchical import SimpleHierarchical
 
 class HierarchicalGradCAM:
     def __init__(self, model, target_layer):
@@ -110,7 +111,7 @@ def get_target_classes(hierarchy, target_species, mappings):
     return target_names, target_class_indices
 
 
-def load_model(checkpoint_path, class_counts, device):
+def load_model(checkpoint_path, class_counts, device, model_name):
     backbone = models.resnet50(weights=None)
     checkpoint = torch.load(
         checkpoint_path,
@@ -129,14 +130,20 @@ def load_model(checkpoint_path, class_counts, device):
                 f"{level} outputs but model hierarchy requires {class_count}"
             )
 
-    model = VanillaSingle(backbone, checkpoint_class_counts).to(device)
+    model_classes = {
+        "vanilla_single": VanillaSingle,
+        "simple_hierarchical": SimpleHierarchical,
+    }
+    model_class = model_classes[model_name]
+    model = model_class(backbone, checkpoint_class_counts).to(device)
     model.load_state_dict(state_dict)
     model.eval()
     return model
 
 
 def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
-                 target_species="Xylocopa iris", model_hierarchy_path=None):
+                 target_species="Xylocopa iris", model_hierarchy_path=None,
+                 model_name="vanilla_single"):
     model_hierarchy_path = model_hierarchy_path or hierarchy_path
     for path in (image_path, checkpoint_path, hierarchy_path, model_hierarchy_path):
         if not path.is_file():
@@ -153,7 +160,7 @@ def run_grad_cam(image_path, checkpoint_path, hierarchy_path, output_path,
     )
     class_counts = {level: len(mapping) for level, mapping in mappings.items()}
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model = load_model(checkpoint_path, class_counts, device)
+    model = load_model(checkpoint_path, class_counts, device, model_name)
 
     image_transform = transforms.Compose([
         transforms.Resize(256),
@@ -258,6 +265,11 @@ def main():
         default=PROJECT_ROOT / "../insects/occurrences.csv",
     )
     parser.add_argument("--model-hierarchy", type=Path, default=None)
+    parser.add_argument(
+        "--model",
+        choices=["vanilla_single", "simple_hierarchical"],
+        default="vanilla_single",
+    )
     parser.add_argument("--target-species", default="Xylocopa iris")
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
@@ -272,6 +284,7 @@ def main():
         output_path,
         args.target_species,
         args.model_hierarchy,
+        args.model,
     )
 
 if __name__ == "__main__":

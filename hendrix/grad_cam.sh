@@ -1,26 +1,49 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=grad_cam
-#SBATCH --output=/home/wzp568/logs/grad_cam_%j.out
-#SBATCH --error=/home/wzp568/logs/grad_cam_%j.err
+#SBATCH --output=grad_cam_%j.out
+#SBATCH --error=grad_cam_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 set -euo pipefail
 
-cd /home/wzp568/Speciale
-
-module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
-
 usage() {
-    echo "Usage: $0 [--dataset gbif|cnw|ip102|bjerge] [--output OUTPUT_PATH] SPECIES_NAME" >&2
+    echo "Usage: $0 --domain plants|insects --model vanilla|spicy --run-id RUN_ID [--dataset gbif|cnw|ip102|bjerge] [--output OUTPUT_PATH] SPECIES_NAME" >&2
 }
 
 DATASET="gbif"
+DOMAIN=""
+MODEL_KEY=""
+MODEL_NAME=""
+RUN_ID=""
 SPECIES_NAME=""
 OUTPUT_PATH=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --domain)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            DOMAIN="$2"
+            shift 2
+            ;;
+        --model)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            MODEL_KEY="$2"
+            shift 2
+            ;;
+        --run-id)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            RUN_ID="$2"
+            shift 2
+            ;;
         --dataset)
             if [[ $# -lt 2 ]]; then
                 usage
@@ -56,12 +79,50 @@ if [[ -z "$SPECIES_NAME" ]]; then
     usage
     exit 2
 fi
+if [[ -z "$MODEL_KEY" || -z "$RUN_ID" || -z "$DOMAIN" ]]; then
+    usage
+    exit 2
+fi
+case "$DOMAIN" in
+    plants)
+        HENDRIX_USER="gdx888"
+        ;;
+    insects)
+        HENDRIX_USER="wzp568"
+        ;;
+    *)
+        echo "Unknown domain '$DOMAIN'. Choose plants or insects." >&2
+        exit 2
+        ;;
+esac
+case "$MODEL_KEY" in
+    vanilla)
+        MODEL_NAME="vanilla_single"
+        ;;
+    spicy)
+        MODEL_NAME="simple_hierarchical"
+        ;;
+    *)
+        echo "Unknown model '$MODEL_KEY'. Choose vanilla or spicy." >&2
+        exit 2
+        ;;
+esac
 
-GBIF_ROOT="${GBIF_ROOT:-/home/wzp568/insects}"
-CNW_ROOT="${CNW_ROOT:-/home/wzp568/cnw}"
-IP102_ROOT="${IP102_ROOT:-/home/wzp568/ip102}"
-BJERGE_ROOT="${BJERGE_ROOT:-/home/wzp568/bjerge}"
-MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/wzp568/insects}"
+PROJECT_DIR="/home/${HENDRIX_USER}/Speciale"
+if [[ "$DOMAIN" == "plants" ]]; then
+    VENV_PATH="${PROJECT_DIR}/.venv/bin/activate"
+else
+    VENV_PATH="/home/${HENDRIX_USER}/.venv/bin/activate"
+fi
+cd "$PROJECT_DIR"
+module load python/3.10.18
+source "$VENV_PATH"
+
+GBIF_ROOT="${GBIF_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
+CNW_ROOT="${CNW_ROOT:-/home/${HENDRIX_USER}/cnw}"
+IP102_ROOT="${IP102_ROOT:-/home/${HENDRIX_USER}/ip102}"
+BJERGE_ROOT="${BJERGE_ROOT:-/home/${HENDRIX_USER}/bjerge}"
+MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
 SPECIES_DIR="${SPECIES_NAME// /_}"
 IMAGE_SEARCH_ROOT=""
 IMAGE_DIR=""
@@ -115,7 +176,7 @@ if [[ ! -d "$IMAGE_DIR" ]]; then
     exit 1
 fi
 
-CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$MODEL_ROOT/checkpoints/vanilla_single/checkpoint_epoch_25.pt}"
+CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$MODEL_ROOT/checkpoints/$MODEL_NAME/$RUN_ID/checkpoint_epoch_25.pt}"
 if [[ ! -f "$CHECKPOINT_PATH" ]]; then
     echo "Checkpoint does not exist: $CHECKPOINT_PATH" >&2
     exit 1
@@ -137,13 +198,14 @@ fi
 
 IMAGE_NAME="${IMAGE_PATH##*/}"
 if [[ -z "$OUTPUT_PATH" ]]; then
-    OUTPUT_PATH="$MODEL_ROOT/analysis_results/${IMAGE_NAME%.*}_gradcam.png"
+    OUTPUT_PATH="$MODEL_ROOT/analysis_results/plots/$DOMAIN/$MODEL_NAME/$RUN_ID/${IMAGE_NAME%.*}_gradcam.png"
 fi
 
 python -u "src/modeling/analysis/h_grad_CAM.py" \
     --image "$IMAGE_PATH" \
     --target-species "$SPECIES_NAME" \
     --checkpoint "$CHECKPOINT_PATH" \
+    --model "$MODEL_NAME" \
     --hierarchy "$HIERARCHY_PATH" \
     --model-hierarchy "$MODEL_ROOT/occurrences.csv" \
     --output "$OUTPUT_PATH"
