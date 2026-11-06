@@ -211,6 +211,73 @@ def create_evaluation_table(results_dir, output_dir):
 	return output_path
 
 
+def create_comparison_table(run_directories, output_dir, domain):
+	rows = []
+	for model_name, run_id, results_dir in run_directories:
+		history_files = [("Validation", results_dir / "val_history.csv")]
+		for csv_path in sorted(results_dir.glob("test_subset_history_*.csv")):
+			subset_key = csv_path.stem.removeprefix("test_subset_history_")
+			dataset_label = VALIDATION_SUBSET_LABELS.get(
+				subset_key,
+				f"Validation subset: {subset_key.replace('_', ' ').title()}",
+			)
+			history_files.append((dataset_label, csv_path))
+
+		for csv_path in sorted(results_dir.glob("test_history_*.csv")):
+			dataset_key = csv_path.stem.removeprefix("test_history_")
+			dataset_label = TEST_DATASET_LABELS.get(
+				dataset_key,
+				f"{dataset_key.replace('_', ' ').title()} test",
+			)
+			history_files.append((dataset_label, csv_path))
+
+		for dataset_name, csv_path in history_files:
+			if not csv_path.is_file():
+				continue
+			dataframe = pd.read_csv(csv_path)
+			if dataframe.empty:
+				continue
+			latest = dataframe.iloc[-1]
+			row = {
+				"Domain": domain,
+				"Model": model_name,
+				"Run ID": run_id,
+				"Dataset": dataset_name,
+			}
+			if "epoch" in dataframe.columns:
+				row["Epoch"] = latest["epoch"]
+			for metric in METRIC_COLUMNS:
+				if metric in dataframe.columns:
+					row[metric] = latest[metric]
+			rows.append(row)
+
+	if not rows:
+		return None
+
+	table = pd.DataFrame(rows).rename(
+		columns={
+			"order_acc": "Order Acc.",
+			"family_acc": "Family Acc.",
+			"genus_acc": "Genus Acc.",
+			"species_acc": "Species Acc.",
+			"fpa": "FPA",
+			"tice": "TICE",
+			"wap": "wAP",
+		}
+	)
+	output_dir = Path(output_dir)
+	output_dir.mkdir(parents=True, exist_ok=True)
+	output_path = output_dir / "evaluation_comparison.tex"
+	_write_latex_table(
+		table,
+		output_path,
+		caption=f"{domain.title()} model evaluation metrics by dataset and run",
+		label=f"tab:{domain}-evaluation-comparison",
+		float_format="%.3f".__mod__,
+	)
+	return output_path
+
+
 def generate_latex_tables(results_dir, output_dir=None, top_n=20, dataset_key="val"):
 	results_dir = Path(results_dir)
 	output_dir = Path(output_dir) if output_dir else results_dir
