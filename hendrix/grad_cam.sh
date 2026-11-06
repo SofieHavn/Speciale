@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=grad_cam
-#SBATCH --output=grad_cam_%j.out
-#SBATCH --error=grad_cam_%j.err
+#SBATCH --output=/home/${HENDRIX_USER}/logs/grad_cam_%j.out
+#SBATCH --error=/home/${HENDRIX_USER}/logs/grad_cam_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
@@ -120,6 +120,7 @@ source "$VENV_PATH"
 
 GBIF_ROOT="${GBIF_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
 CNW_ROOT="${CNW_ROOT:-/home/${HENDRIX_USER}/cnw}"
+CNW_BBOX_ROOT="${CNW_BBOX_ROOT:-$CNW_ROOT/bboxes/Scientific}"
 IP102_ROOT="${IP102_ROOT:-/home/${HENDRIX_USER}/ip102}"
 BJERGE_ROOT="${BJERGE_ROOT:-/home/${HENDRIX_USER}/bjerge}"
 MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
@@ -206,6 +207,8 @@ python -u "src/modeling/analysis/h_grad_CAM.py" \
     --target-species "$SPECIES_NAME" \
     --checkpoint "$CHECKPOINT_PATH" \
     --model "$MODEL_NAME" \
+    --dataset "$DATASET" \
+    --bbox-dir "$CNW_BBOX_ROOT" \
     --hierarchy "$HIERARCHY_PATH" \
     --model-hierarchy "$MODEL_ROOT/occurrences.csv" \
     --output "$OUTPUT_PATH"
