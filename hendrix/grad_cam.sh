@@ -129,7 +129,7 @@ source "$VENV_PATH"
 
 GBIF_ROOT="${GBIF_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
 CNW_ROOT="${CNW_ROOT:-/home/${HENDRIX_USER}/cnw2}"
-CNW_BBOX_ROOT="${CNW_BBOX_ROOT:-$-/home/${HENDRIX_USER}/cnw/bboxes/Scientific}"
+CNW_BBOX_ROOT="${CNW_BBOX_ROOT:-/home/${HENDRIX_USER}/cnw/bboxes/Scientific}"
 IP102_ROOT="${IP102_ROOT:-/home/${HENDRIX_USER}/ip102}"
 BJERGE_ROOT="${BJERGE_ROOT:-/home/${HENDRIX_USER}/bjerge}"
 MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
