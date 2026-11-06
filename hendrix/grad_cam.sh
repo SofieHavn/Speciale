@@ -187,10 +187,33 @@ if [[ ! -d "$IMAGE_DIR" ]]; then
     exit 1
 fi
 
-CHECKPOINT_PATH="${GRADCAM_CHECKPOINT:-$MODEL_ROOT/checkpoints/$MODEL_NAME/$RUN_ID/checkpoint_epoch_25.pt}"
-if [[ ! -f "$CHECKPOINT_PATH" ]]; then
-    echo "Checkpoint does not exist: $CHECKPOINT_PATH" >&2
-    exit 1
+CHECKPOINT_DIR="$MODEL_ROOT/checkpoints/$MODEL_NAME/$RUN_ID"
+if [[ -n "${GRADCAM_CHECKPOINT:-}" ]]; then
+    CHECKPOINT_PATH="$GRADCAM_CHECKPOINT"
+    if [[ ! -f "$CHECKPOINT_PATH" ]]; then
+        echo "Checkpoint does not exist: $CHECKPOINT_PATH" >&2
+        exit 1
+    fi
+    printf 'Using explicit checkpoint: %s\n' "$CHECKPOINT_PATH"
+else
+    BEST_EPOCH=0
+    CHECKPOINT_PATH=""
+    for candidate in "$CHECKPOINT_DIR"/best_checkpoint_epoch_*.pt; do
+        [[ -f "$candidate" ]] || continue
+        candidate_epoch="${candidate##*_epoch_}"
+        candidate_epoch="${candidate_epoch%.pt}"
+        if (( candidate_epoch > BEST_EPOCH )); then
+            BEST_EPOCH="$candidate_epoch"
+            CHECKPOINT_PATH="$candidate"
+        fi
+    done
+
+    if [[ -z "$CHECKPOINT_PATH" ]]; then
+        echo "No best-epoch checkpoint found in $CHECKPOINT_DIR" >&2
+        exit 1
+    fi
+    printf 'Using early-stopping checkpoint from epoch %s: %s\n' \
+        "$BEST_EPOCH" "$CHECKPOINT_PATH"
 fi
 
 if [[ ! "$IMAGE_INDEX" =~ ^[0-9]+$ ]]; then
