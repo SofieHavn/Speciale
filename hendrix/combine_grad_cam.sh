@@ -2,19 +2,20 @@
 #SBATCH --job-name=combine_grad_cam
 #SBATCH --output=/home/%u/logs/combine_grad_cam_%j.out
 #SBATCH --error=/home/%u/logs/combine_grad_cam_%j.err
-#SBATCH --time=00:10:00
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=4G
+#SBATCH --time=01:00:00
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 --domain plants|insects [--species SPECIES_NAME] [--output OUTPUT_PATH] --panel MODEL:RUN_ID:DATASET [--panel MODEL:RUN_ID:DATASET ...] [SPECIES_NAME]" >&2
+    echo "Usage: $0 --domain plants|insects [--species SPECIES_NAME] [--image-index INDEX] [--output OUTPUT_PATH] --panel MODEL:RUN_ID:DATASET [--panel MODEL:RUN_ID:DATASET ...] [SPECIES_NAME]" >&2
     echo "Models: vanilla|spicy. Datasets: gbif|bjerge|ip102|cnw." >&2
 }
 
 DOMAIN=""
 SPECIES_NAME=""
 OUTPUT_PATH=""
+IMAGE_INDEX="0"
 PANELS=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
@@ -42,6 +43,14 @@ while [[ $# -gt 0 ]]; do
             PANELS+=("$2")
             shift 2
             ;;
+        --image-index)
+            if [[ $# -lt 2 ]]; then
+                usage
+                exit 2
+            fi
+            IMAGE_INDEX="$2"
+            shift 2
+            ;;
         --output)
             if [[ $# -lt 2 ]]; then
                 usage
@@ -67,6 +76,10 @@ done
 
 if [[ -z "$DOMAIN" || -z "$SPECIES_NAME" || ${#PANELS[@]} -eq 0 ]]; then
     usage
+    exit 2
+fi
+if [[ ! "$IMAGE_INDEX" =~ ^[0-9]+$ ]]; then
+    echo "Image index must be a non-negative integer: $IMAGE_INDEX" >&2
     exit 2
 fi
 
@@ -100,6 +113,9 @@ if [[ -z "$OUTPUT_PATH" ]]; then
 fi
 
 PANEL_ARGS=()
+PANEL_MODELS=()
+PANEL_RUN_IDS=()
+PANEL_DATASETS=()
 for panel in "${PANELS[@]}"; do
     IFS=: read -r model_key run_id dataset extra <<< "$panel"
     if [[ -z "$model_key" || -z "$run_id" || -z "$dataset" || -n "${extra:-}" ]]; then
@@ -133,7 +149,23 @@ for panel in "${PANELS[@]}"; do
     panel_dir="$MODEL_ROOT/analysis_results/plots/$DOMAIN/$model_name/$run_id/$dataset"
     label="$model_key-$dataset"
     PANEL_ARGS+=(--panel "$label=$panel_dir")
+    PANEL_MODELS+=("$model_key")
+    PANEL_RUN_IDS+=("$run_id")
+    PANEL_DATASETS+=("$dataset")
     printf 'Panel %-20s %s\n' "$label" "$panel_dir"
+done
+
+for ((index = 0; index < ${#PANEL_MODELS[@]}; index++)); do
+    printf 'Generating panel %s/%s: %s-%s\n' \
+        "$((index + 1))" "${#PANEL_MODELS[@]}" \
+        "${PANEL_MODELS[$index]}" "${PANEL_DATASETS[$index]}"
+    bash hendrix/grad_cam.sh \
+        --domain "$DOMAIN" \
+        --model "${PANEL_MODELS[$index]}" \
+        --run-id "${PANEL_RUN_IDS[$index]}" \
+        --dataset "${PANEL_DATASETS[$index]}" \
+        --image-index "$IMAGE_INDEX" \
+        "$SPECIES_NAME"
 done
 
 python -u src/modeling/analysis/combine_grad_cam.py \
