@@ -109,7 +109,7 @@ source "$VENV_PATH"
 MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
 SPECIES_FILE_NAME="${SPECIES_NAME// /_}"
 if [[ -z "$OUTPUT_PATH" ]]; then
-    OUTPUT_PATH="$MODEL_ROOT/analysis_results/plots/$DOMAIN/comparisons/${SPECIES_FILE_NAME}_gradcam_comparison.png"
+    OUTPUT_PATH="$MODEL_ROOT/analysis_results/plots/$DOMAIN/comparisons/${SPECIES_FILE_NAME}_image_${IMAGE_INDEX}_gradcam_comparison.png"
 fi
 
 PANEL_ARGS=()
