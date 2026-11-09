@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=/home/wzp568/logs/vanilla_single
+#SBATCH --job-name=vanilla_single
 #SBATCH --output=/home/wzp568/logs/vanilla_single_%j.out
 #SBATCH --error=/home/wzp568/logs/vanilla_single_%j.err
 #SBATCH --time=48:00:00
