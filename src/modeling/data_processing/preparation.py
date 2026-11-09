@@ -47,18 +47,81 @@ class PreparationStrategy(ABC):
     def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
         return image
 
-    
+    @staticmethod
+    def _resize_and_crop_image(image: PILImage, target_size: int = 224) -> PILImage:
+        width, height = image.size
+        if min(width, height) >= target_size:
+            return image
+
+        if width < height:
+            new_width = target_size
+            new_height = int(target_size * height / width)
+        else:
+            new_height = target_size
+            new_width = int(target_size * width / height)
+
+        resized_image = image.resize(
+            (new_width, new_height),
+            Image.Resampling.LANCZOS,
+        )
+        left = (new_width - target_size) // 2
+        top = (new_height - target_size) // 2
+        return resized_image.crop(
+            (left, top, left + target_size, top + target_size)
+        )
+
+    def _filter_undersized_images(
+        self,
+        target_size: int = 224,
+        bbox_columns: tuple[str, str, str, str] | None = None,
+    ) -> None:
+        if getattr(self, "transform_strategy", "pad") != "discard" or self.df.empty:
+            return
+
+        keep_rows = []
+        for row_index, row in self.df.iterrows():
+            with Image.open(row["image_path"]) as image:
+                if bbox_columns is not None:
+                    left, top, right, bottom = (
+                        int(row[column]) for column in bbox_columns
+                    )
+                    image = image.crop((left, top, right, bottom))
+                if min(image.size) >= target_size:
+                    keep_rows.append(row_index)
+
+        discarded_count = len(self.df) - len(keep_rows)
+        self.df = self.df.loc[keep_rows].reset_index(drop=True)
+        print(
+            f"{type(self).__name__} discard strategy: discarded "
+            f"{discarded_count} image(s) smaller than {target_size}px "
+            f"on the short side; kept {len(self.df)}.",
+            flush=True,
+        )
+
+
 
 class CropAndWeedPreparationStrategy(PreparationStrategy):
     """
     Strategy for preparing crop and weed images.
     """
-    def __init__(self, bbox_dir_path: str, image_dir_path: str, hierarchy_path:str, imagenet_pretrained : bool = True):
+    def __init__(
+        self,
+        bbox_dir_path: str,
+        image_dir_path: str,
+        hierarchy_path: str,
+        imagenet_pretrained: bool = True,
+        transform_strategy: str = "pad",
+    ):
         self.df = pd.DataFrame(columns=["image_path", "bbox_number", "hierarchy_id", "left", "top", "right", "bottom"])
         self.bbox_dir_path = bbox_dir_path
         self.image_dir_path = image_dir_path
         self.hierarchy_path = hierarchy_path
         self.imagenet_pretrained = imagenet_pretrained
+        if transform_strategy not in {"pad", "resize_and_crop", "discard"}:
+            raise ValueError(
+                "transform_strategy must be 'pad', 'resize_and_crop', or 'discard'"
+            )
+        self.transform_strategy = transform_strategy
         self.levels = ["order", "family", "genus", "species"]
         self.hierarchy_df = pd.read_csv(
                     self.hierarchy_path,
@@ -94,6 +157,9 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
 
         self.df = pd.DataFrame(rows)
         self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
+        self._filter_undersized_images(
+            bbox_columns=("left", "top", "right", "bottom")
+        )
 
 
     def _pad_image(
@@ -131,11 +197,24 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         return ImageOps.expand(image, border=padding, fill=fill_color)
 
     def prepare_image(self, image: PILImage, bbox: Bbox) -> PILImage:
-        return self._pad_image(
-            image,
-            bbox,
-            use_imagenet_mean=self.imagenet_pretrained,
-        )
+        if self.transform_strategy == "pad":
+            return self._pad_image(
+                image,
+                bbox,
+                use_imagenet_mean=self.imagenet_pretrained,
+            )
+
+        cropped_image = image.crop((bbox.left, bbox.top, bbox.right, bbox.bottom))
+        if self.transform_strategy == "resize_and_crop":
+            return self._resize_and_crop_image(cropped_image, target_size=224)
+        if self.transform_strategy == "discard":
+            if min(cropped_image.size) < 224:
+                raise ValueError(
+                    "Discard strategy received an undersized bounding-box crop "
+                    "that should have been filtered during prepare()."
+                )
+            return cropped_image
+        raise ValueError(f"Unknown transform strategy: {self.transform_strategy}")
 
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
@@ -149,7 +228,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         bbox = Bbox(left=left, top=top, right=right, bottom=bottom)
         # Crop image using bounding box
         #cropped_image = image.crop((left, top, right, bottom))
-        cropped_image = self._pad_image(image, bbox)
+        cropped_image = self.prepare_image(image, bbox)
 
         return cropped_image, self.get_hierarchy(label_id), self.get_bbox(left, top, right, bottom), image_path
     
@@ -218,7 +297,8 @@ class BjergePreparationStrategy(PreparationStrategy):
         image_dir_path: str | Path | None,
         hierarchy_path: str,
         prepared_data_path: str | Path | None = PREPARED_DATA_NAME_BJERGE,
-        imagenet_pretrained: bool = True
+        imagenet_pretrained: bool = True,
+        transform_strategy: str = "pad"
     ):
         self.df = pd.DataFrame(columns=["image_path", "species_name"])
         self.image_dir_path = (
@@ -236,6 +316,11 @@ class BjergePreparationStrategy(PreparationStrategy):
                     dtype={"scientific_label_id": int}
                 ).set_index("scientific_label_id")
         self.use_imagenet_mean = imagenet_pretrained
+        if transform_strategy not in {"pad", "resize_and_crop", "discard"}:
+            raise ValueError(
+                "transform_strategy must be 'pad', 'resize_and_crop', or 'discard'"
+            )
+        self.transform_strategy = transform_strategy
     
     def prepare(self, ext: str) -> None:
         if self.prepared_data_path is not None and self.prepared_data_path.is_file():
@@ -247,6 +332,7 @@ class BjergePreparationStrategy(PreparationStrategy):
                     f"{sorted(required_columns - set(self.df.columns))}"
                 )
             if not self.df.empty:
+                self._discard_small_images()
                 return
 
         if self.image_dir_path is None or not self.image_dir_path.is_dir():
@@ -276,6 +362,26 @@ class BjergePreparationStrategy(PreparationStrategy):
         if self.prepared_data_path is not None:
             self.prepared_data_path.parent.mkdir(parents=True, exist_ok=True)
             self.df.to_csv(self.prepared_data_path, index=False)
+        self._discard_small_images()
+
+    def _discard_small_images(self, target_size: int = 224) -> None:
+        if self.transform_strategy != "discard" or self.df.empty:
+            return
+
+        keep_rows = []
+        for row_index, image_path in self.df["image_path"].items():
+            with Image.open(image_path) as image:
+                if min(image.size) >= target_size:
+                    keep_rows.append(row_index)
+
+        discarded_count = len(self.df) - len(keep_rows)
+        self.df = self.df.loc[keep_rows].reset_index(drop=True)
+        print(
+            f"Bjerge discard strategy: discarded {discarded_count} image(s) "
+            f"smaller than {target_size}px on the short side; "
+            f"kept {len(self.df)}.",
+            flush=True,
+        )
 
     # TODO: skal opdateres?
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
@@ -283,7 +389,7 @@ class BjergePreparationStrategy(PreparationStrategy):
         image_path = self.df["image_path"].iloc[idx]
         species_name = self.df["species_name"].iloc[idx]
         image = Image.open(image_path).convert('RGB')
-        padded_image = self._pad_image(image, None, target_size=224, use_imagenet_mean=self.use_imagenet_mean)
+        padded_image = self.prepare_image(image)
         return padded_image, self.get_hierarchy(species_name), None, image_path
 
     # TODO: support for not full label
@@ -357,12 +463,24 @@ class BjergePreparationStrategy(PreparationStrategy):
         return counts
     
     def prepare_image(self, image: PILImage) -> PILImage:
-        return self._pad_image(
-            image,
-            None,
-            target_size=224,
-            use_imagenet_mean=self.use_imagenet_mean,
-        )
+        if self.transform_strategy == "pad":
+            return self._pad_image(
+                image,
+                None,
+                target_size=224,
+                use_imagenet_mean=self.use_imagenet_mean,
+            )
+        elif self.transform_strategy == "resize_and_crop":
+            return self._resize_and_crop_image(image, target_size=224)
+        elif self.transform_strategy == "discard":
+            if min(image.size) < 224:
+                raise ValueError(
+                    "Discard strategy received an undersized image that should "
+                    "have been filtered during prepare()."
+                )
+            return image
+        else:
+            raise ValueError(f"Unknown transform strategy: {self.transform_strategy}")
 
     def _pad_image(
         self,
@@ -386,6 +504,32 @@ class BjergePreparationStrategy(PreparationStrategy):
         fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
         return ImageOps.expand(image, border=padding, fill=fill_color)
 
+    def _resize_and_crop_image(self, image: PILImage, target_size: int = 224) -> PILImage:
+        width, height = image.size
+        if min(width, height) >= target_size:
+            return image
+
+        # Resize while maintaining aspect ratio
+        if width < height:
+            new_width = target_size
+            new_height = int(target_size * height / width)
+        else:
+            new_height = target_size
+            new_width = int(target_size * width / height)
+
+        resized_image = image.resize(
+            (new_width, new_height),
+            Image.Resampling.LANCZOS,
+        )
+
+        # Center crop to target size
+        left = (new_width - target_size) // 2
+        top = (new_height - target_size) // 2
+        right = left + target_size
+        bottom = top + target_size
+
+        return resized_image.crop((left, top, right, bottom))
+
     def __len__(self) -> int:
         """Returns the length of the dataset."""
         return len(self.df)
@@ -399,7 +543,8 @@ class IP102PreparationStrategy(PreparationStrategy):
         image_dir_path: str | Path | None,
         hierarchy_path: str,
         prepared_data_path: str | Path | None = PREPARED_DATA_NAME_IP102,
-        imagenet_pretrained: bool = True
+        imagenet_pretrained: bool = True,
+        transform_strategy: str = "pad",
     ):
         self.df = pd.DataFrame(columns=["image_path", "label_id"])
         self.image_dir_path = (
@@ -417,6 +562,11 @@ class IP102PreparationStrategy(PreparationStrategy):
                     dtype={"label_id": int}
                 ).set_index("label_id")
         self.use_imagenet_mean = imagenet_pretrained
+        if transform_strategy not in {"pad", "resize_and_crop", "discard"}:
+            raise ValueError(
+                "transform_strategy must be 'pad', 'resize_and_crop', or 'discard'"
+            )
+        self.transform_strategy = transform_strategy
     
     def prepare(self, ext: str) -> None:
         if self.prepared_data_path is not None and self.prepared_data_path.is_file():
@@ -428,6 +578,7 @@ class IP102PreparationStrategy(PreparationStrategy):
                     f"{sorted(required_columns - set(self.df.columns))}"
                 )
             if not self.df.empty:
+                self._filter_undersized_images()
                 return
 
         if self.image_dir_path is None or not self.image_dir_path.is_dir():
@@ -460,14 +611,15 @@ class IP102PreparationStrategy(PreparationStrategy):
         if self.prepared_data_path is not None:
             self.prepared_data_path.parent.mkdir(parents=True, exist_ok=True)
             self.df.to_csv(self.prepared_data_path, index=False)
+        self._filter_undersized_images()
 
     def sample(self, idx: int) -> tuple[PILImage, Hierarchy, Bbox | None, str]:
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["label_id"].iloc[idx]
         image = Image.open(image_path).convert('RGB')
-        padded_image = self._pad_image(image, None, target_size=224, use_imagenet_mean=self.use_imagenet_mean)
-        return padded_image, self.get_hierarchy(label_id), None, image_path
+        prepared_image = self.prepare_image(image)
+        return prepared_image, self.get_hierarchy(label_id), None, image_path
 
     def get_hierarchy(self, label_id) -> Hierarchy:
         hierarchy_df = self.hierarchy_df
@@ -535,12 +687,23 @@ class IP102PreparationStrategy(PreparationStrategy):
                 return ImageOps.expand(image, padding, fill=fill_color)  # Pad with black or imagenet mean to get black after normalization
 
     def prepare_image(self, image: PILImage) -> PILImage:
-        return self._pad_image(
-            image,
-            None,
-            target_size=224,
-            use_imagenet_mean=self.use_imagenet_mean,
-        )
+        if self.transform_strategy == "pad":
+            return self._pad_image(
+                image,
+                None,
+                target_size=224,
+                use_imagenet_mean=self.use_imagenet_mean,
+            )
+        if self.transform_strategy == "resize_and_crop":
+            return self._resize_and_crop_image(image, target_size=224)
+        if self.transform_strategy == "discard":
+            if min(image.size) < 224:
+                raise ValueError(
+                    "Discard strategy received an undersized image that should "
+                    "have been filtered during prepare()."
+                )
+            return image
+        raise ValueError(f"Unknown transform strategy: {self.transform_strategy}")
         
     def __len__(self) -> int:
         """Returns the length of the dataset."""
@@ -773,6 +936,72 @@ class GBIFPreparationStrategy(PreparationStrategy):
                 json.dump(valid_paths, f)
 
             return valid_paths
+    
+    def get_parent_child_matrices(self, tree_file_path):
+        paths = self.get_prediction_tree(tree_file_path)
+
+        mappings = self.get_label_mappings()
+
+        matrices = []
+
+        for i in range(len(self.levels) - 1):
+            parent_level = self.levels[i]
+            child_level = self.levels[i + 1]
+
+            n_parents = len(mappings[parent_level])
+            n_children = len(mappings[child_level])
+
+            matrix = torch.zeros(
+                (n_parents, n_children),
+                dtype=torch.float32
+            )
+
+            for path in paths:
+                parent_idx = path[i]
+                child_idx = path[i + 1]
+
+                matrix[parent_idx, child_idx] = 1.0
+
+            matrices.append(matrix)
+
+        return tuple(matrices)
+
+    def get_sample_counts(self):
+        """
+        Calculates the number of samples per class for each hierarchical level
+        based strictly on the images present in the current dataframe (self.df).
+        """
+        mappings = self.get_label_mappings()
+        gbif_ids = self.df["gbifID"].astype(int)
+        # .loc will return a dataframe with one row per image, preserving the counts.
+        split_hierarchies = self.hierarchy_df.loc[gbif_ids]
+        
+        sample_counts = []
+        
+        for level in self.levels:
+            num_classes = len(mappings[level])
+            
+            # initialize counts with 1 (instead of 0) to avoid division by zero in loss calculations
+            counts = np.ones(num_classes, dtype=np.float32)
+            
+            # 3. Map the string labels to integer IDs for this level
+            level_labels = split_hierarchies[level]
+            mapped_ids = level_labels.map(mappings[level])
+            
+            # count occurrences
+            # Drop any unmapped/NaN values before counting
+            mapped_ids = mapped_ids.dropna().astype(int)
+            value_counts = mapped_ids.value_counts()
+            
+            # populate the array with actual counts
+            for class_idx, count in value_counts.items():
+                counts[class_idx] = count
+                
+            sample_counts.append(counts.tolist())
+            
+        return sample_counts    
+
+
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""

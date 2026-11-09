@@ -26,13 +26,23 @@ python -u src/modeling/runners/plot_results_runner.py \
   --run-ids vanilla_100_epochs spicy_100_epochs \
   --domain plants \
   --dataset_key val \
-  --gbif_reference_csv /home/gdx888/plants/train_moved.csv
+  --gbif_reference_csv /home/wzp568/insects/train_moved.csv \
+  --confusion_species "Agrotis segetum"
 
 python -u src/modeling/runners/plot_results_runner.py \
-  --results_dir /home/gdx888/plants/analysis_results \
-  --output_dir /home/gdx888/plants/analysis_results/plots \
-  --run-ids vanilla_100_epochs spicy_100_epochs \
-  --domain plants \
-  --dataset_key cnw_test \
-  --gbif_reference_csv /home/gdx888/plants/train_moved.csv
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots \
+  --run-ids 100_epochs spicy_100_epochs \
+  --domain insects \
+  --dataset_key ip102_test \
+  --gbif_reference_csv /home/wzp568/insects/train_moved.csv \
+  --confusion_species "Agrotis segetum"
 
+python -u src/modeling/runners/plot_results_runner.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots \
+  --run-ids 100_epochs spicy_100_epochs \
+  --domain insects \
+  --dataset_key bjerge_test \
+  --gbif_reference_csv /home/wzp568/insects/train_moved.csv \
+  --confusion_species "Bombus terrestris"

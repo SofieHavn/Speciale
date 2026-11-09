@@ -3,7 +3,9 @@ from pathlib import Path
 import sys
 
 import matplotlib.pyplot as plt
+from matplotlib.patches import Wedge
 from matplotlib.colors import LinearSegmentedColormap
+import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
@@ -13,6 +15,33 @@ if str(PROJECT_SRC) not in sys.path:
     sys.path.insert(0, str(PROJECT_SRC))
 
 from config import COLOR_PALETTE
+
+
+def _exclude_unknown_species(dataframe, columns, id_to_name=None):
+    filtered = dataframe
+    for column in columns:
+        if column in filtered.columns:
+            is_unknown = (
+                filtered[column]
+                .astype("string")
+                .str.strip()
+                .str.casefold()
+                .eq("<unk>")
+                .fillna(False)
+            )
+            filtered = filtered.loc[~is_unknown]
+    if id_to_name is not None:
+        for column in ("true_class_id", "predicted_class_id"):
+            if column not in filtered.columns:
+                continue
+            names = filtered[column].map(
+                lambda class_id: id_to_name.get(int(class_id), "")
+                if pd.notna(class_id)
+                else ""
+            )
+            is_unknown = names.astype("string").str.strip().str.casefold().eq("<unk>")
+            filtered = filtered.loc[~is_unknown]
+    return filtered
 
 
 class ModelPlotter:
@@ -67,7 +96,12 @@ class ModelPlotter:
         history_df.to_csv(self.output_dir / "loss_history.csv", index=False)
         return self.plot_loss_history(history_df, filename)
 
-    def plot_loss_history(self, history_df, filename="loss_curve.png"):
+    def plot_loss_history(
+        self,
+        history_df,
+        filename="loss_curve.png",
+        early_stop_epoch=None,
+    ):
         required_columns = {"epoch", "train_loss", "val_loss"}
         missing_columns = required_columns - set(history_df.columns)
         if missing_columns:
@@ -85,9 +119,27 @@ class ModelPlotter:
         ax.plot(
             history_df["epoch"],
             history_df["val_loss"],
-            color=self.colors["mid"],
+            color=self.colors["complementary"],
             label="Validation",
         )
+        if early_stop_epoch is not None:
+            selected_epoch = pd.to_numeric(
+                history_df["epoch"], errors="coerce"
+            )
+            selected_point = history_df.loc[
+                selected_epoch == float(early_stop_epoch)
+            ]
+            if not selected_point.empty:
+                ax.scatter(
+                    selected_point["epoch"],
+                    selected_point["val_loss"],
+                    s=100,
+                    facecolors="none",
+                    edgecolors=self.colors["dark"],
+                    linewidths=2,
+                    zorder=5,
+                    label=f"Selected epoch ({early_stop_epoch:g})",
+                )
         ax.set(xlabel="Epoch", ylabel="Loss", title="Training and validation loss")
         ax.legend()
         ax.grid(True, alpha=0.3)
@@ -145,7 +197,7 @@ class ModelPlotter:
         image = ax.imshow(
             quality_values,
             aspect="auto",
-            cmap="coolwarm",
+            cmap="PiYG",
             vmin=0.0,
             vmax=1.0,
         )
@@ -290,18 +342,27 @@ class ModelPlotter:
         if confusion is None:
             return None
 
-        values = confusion.to_numpy(dtype=int)
-        max_count = max(int(values.max()), 1)
+        counts = confusion.to_numpy(dtype=int)
+        supports = np.array(
+            [support_by_species.get(species, 0) for species in confusion.index],
+            dtype=float,
+        )
+        percentages = np.divide(
+            counts * 100.0,
+            supports[:, None],
+            out=np.zeros_like(counts, dtype=float),
+            where=supports[:, None] > 0,
+        )
         figure_size = (
             max(8, len(confusion.columns) * 0.9),
             max(6, len(confusion.index) * 0.7),
         )
         fig, ax = plt.subplots(figsize=figure_size)
         image = ax.imshow(
-            values,
+            percentages,
             cmap=self.confusion_cmap,
             vmin=0,
-            vmax=max_count,
+            vmax=100,
             aspect="auto",
         )
         ax.set_xticks(range(len(confusion.columns)))
@@ -317,21 +378,22 @@ class ModelPlotter:
         ax.set_ylabel("True species (support)")
         ax.set_title(f"Species Confusions for {target_species}")
 
-        for row_index in range(values.shape[0]):
-            for column_index in range(values.shape[1]):
-                count = values[row_index, column_index]
-                text_color = "white" if count > max_count * 0.55 else self.colors["dark"]
+        for row_index in range(counts.shape[0]):
+            for column_index in range(counts.shape[1]):
+                count = counts[row_index, column_index]
+                percentage = percentages[row_index, column_index]
+                text_color = "white" if percentage > 55 else self.colors["dark"]
                 ax.text(
                     column_index,
                     row_index,
-                    str(count),
+                    f"{count}\n{percentage:.1f}%",
                     ha="center",
                     va="center",
                     color=text_color,
                 )
 
         colorbar = fig.colorbar(image, ax=ax)
-        colorbar.set_label("Number of images")
+        colorbar.set_label("Percent of true-species support")
         fig.tight_layout()
 
         output_path = self.output_dir / filename
@@ -344,6 +406,7 @@ class ModelPlotter:
         prediction_counts,
         true_species,
         filename="species_prediction_distribution.png",
+        genus_accuracy=None,
     ):
         required_columns = {"predicted_species", "count"}
         missing_columns = required_columns - set(prediction_counts.columns)
@@ -357,7 +420,6 @@ class ModelPlotter:
         labels = prediction_counts["predicted_species"].astype(str).tolist()
         counts = prediction_counts["count"].astype(int).tolist()
         total = sum(counts)
-        green_palette = COLOR_PALETTE["plants"]
         species_colors = [
             color
             for palette_name, palette in COLOR_PALETTE.items()
@@ -368,7 +430,7 @@ class ModelPlotter:
         next_species_color = 0
         for label in labels:
             if label.startswith("Correct:"):
-                colors.append(green_palette["mid"])
+                colors.append(COLOR_PALETTE["eval"]["correct"])
             else:
                 colors.append(
                     species_colors[next_species_color % len(species_colors)]
@@ -383,15 +445,53 @@ class ModelPlotter:
             colors=colors,
             wedgeprops={"width": 0.42, "edgecolor": "white", "linewidth": 1.5},
         )
+        genus_accuracy_value: float | None = None
+        if genus_accuracy is not None and pd.notna(genus_accuracy):
+            accuracy_value = float(genus_accuracy)
+            if np.isfinite(accuracy_value):
+                genus_accuracy_value = float(np.clip(accuracy_value, 0.0, 1.0))
+        if genus_accuracy_value is not None:
+            ring_radius = 0.56
+            ring_width = 0.08
+            ax.add_patch(
+                Wedge(
+                    (0, 0),
+                    ring_radius,
+                    0,
+                    360,
+                    width=ring_width,
+                    facecolor="white",
+                    edgecolor="#D9D9D9",
+                    linewidth=0.7,
+                    zorder=3,
+                )
+            )
+            if genus_accuracy_value > 0:
+                ax.add_patch(
+                    Wedge(
+                        (0, 0),
+                        ring_radius,
+                        90 - 360 * genus_accuracy_value,
+                        90,
+                        width=ring_width,
+                        facecolor=COLOR_PALETTE["eval"]["muted_correct"],
+                        edgecolor="white",
+                        linewidth=0.5,
+                        zorder=4,
+                    )
+                )
+            genus_accuracy_label = f"Genus {genus_accuracy_value:.0%}"
+        else:
+            genus_accuracy_label = "Genus n/a"
         ax.text(
             0,
             0,
-            f"{total}\nimages",
+            f"{total} images\n{genus_accuracy_label}",
             ha="center",
             va="center",
-            fontsize=15,
-            fontweight="bold",
+            fontsize=10,
             color=self.colors["dark"],
+            zorder=5,
         )
         ax.set_title(f"Predictions for {true_species}", fontsize=18)
 
@@ -425,6 +525,11 @@ class ModelPlotter:
         hardest_class_ids=None,
         gbif_reference=None,
     ):
+        misclassifications = _exclude_unknown_species(
+            misclassifications,
+            ("true_species", "predicted_species"),
+            id_to_name,
+        )
         correct_by_class = {}
         if {"true_class_id", "image_path"}.issubset(correct_examples.columns):
             correct_by_class = (
@@ -433,7 +538,12 @@ class ModelPlotter:
                 .to_dict()
             )
         if hardest_class_ids is not None:
-            selected_class_ids = list(hardest_class_ids)[:max_examples]
+            selected_class_ids = [
+                class_id
+                for class_id in hardest_class_ids
+                if str(id_to_name.get(int(class_id), "")).strip().casefold()
+                != "<unk>"
+            ][:max_examples]
         elif misclassifications.empty:
             selected_class_ids = []
         else:
@@ -585,7 +695,7 @@ class ModelPlotter:
                     left_axis.imshow(self._prepare_plot_image(image))
                 left_axis.set_title(
                     f"Misclassified: {true_name} predicted as {predicted_name}",
-                    color=self.colors["dark"],
+                    color="#222222",
                     fontsize=12,
                     fontweight="normal",
                 )
@@ -607,7 +717,7 @@ class ModelPlotter:
                             right_axis.imshow(self._prepare_plot_image(image))
                         right_axis.set_title(
                             f"{predicted_name} (GBIF)",
-                            color=self.colors["dark"],
+                            color="#222222",
                             fontsize=12,
                             fontweight="normal",
                         )
@@ -642,7 +752,7 @@ class ModelPlotter:
                         right_axis.imshow(self._prepare_plot_image(image))
                     right_axis.set_title(
                         f"Example of {predicted_name}",
-                        color=self.colors["dark"],
+                        color="#222222",
                         fontsize=12,
                     )
                 except (OSError, TypeError, ValueError) as error:
@@ -695,10 +805,13 @@ class ModelPlotter:
             )
         if max_examples <= 0:
             raise ValueError("max_examples must be greater than zero")
-        if misclassifications.empty:
+        selected = _exclude_unknown_species(
+            misclassifications,
+            ("true_species", "predicted_species"),
+        ).copy()
+        if selected.empty:
             return None
 
-        selected = misclassifications.copy()
         selected["true_species"] = selected["true_species"].astype("string")
         selected["predicted_species"] = selected["predicted_species"].astype("string")
         selected = selected.drop_duplicates("true_species").head(max_examples)
@@ -767,16 +880,14 @@ class ModelPlotter:
             row_axes[1].set_title(
                 f"GBIF reference: {true_species}",
                 fontsize=10,
-                fontweight="bold",
             )
             row_axes[2].set_title(
                 f"GBIF reference: {predicted_species}",
                 fontsize=10,
-                fontweight="bold",
             )
             row_axes[0].set_title(
                 f"Misclassified: {true_species} predicted as {predicted_species}",
-                color=self.colors["dark"],
+                color="#222222",
                 fontsize=10,
             )
             image_specs = (

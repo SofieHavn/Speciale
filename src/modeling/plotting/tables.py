@@ -7,7 +7,13 @@ import pandas as pd
 CLASS_LEVELS = ("order", "family", "genus", "species")
 TEST_DATASET_LABELS = {
 	"bjerge": "Bjerge test",
+	"cnw": "CNW test",
+	"cnw_discard": "CNW discard test",
+	"cnw_resize": "CNW resize test",
+	"gbif": "GBIF test",
 	"ip102": "IP102 test",
+	"ip102_discard": "IP102 discard test",
+	"ip102_resize": "IP102 resize test",
 }
 VALIDATION_SUBSET_LABELS = {
 	"bjerge_species": "Validation subset: Bjerge species",
@@ -213,7 +219,8 @@ def create_evaluation_table(results_dir, output_dir):
 
 def create_comparison_table(run_directories, output_dir, domain):
 	rows = []
-	for model_name, run_id, results_dir in run_directories:
+	epochs = set()
+	for model_name, _, results_dir in run_directories:
 		history_files = [("Validation", results_dir / "val_history.csv")]
 		for csv_path in sorted(results_dir.glob("test_subset_history_*.csv")):
 			subset_key = csv_path.stem.removeprefix("test_subset_history_")
@@ -239,13 +246,19 @@ def create_comparison_table(run_directories, output_dir, domain):
 				continue
 			latest = dataframe.iloc[-1]
 			row = {
-				"Domain": domain,
 				"Model": model_name,
-				"Run ID": run_id,
 				"Dataset": dataset_name,
 			}
 			if "epoch" in dataframe.columns:
-				row["Epoch"] = latest["epoch"]
+				epoch = latest["epoch"]
+				if pd.notna(epoch):
+					epoch_number = float(epoch)
+					epoch = (
+						int(epoch_number)
+						if epoch_number.is_integer()
+						else epoch_number
+					)
+					epochs.add(epoch)
 			for metric in METRIC_COLUMNS:
 				if metric in dataframe.columns:
 					row[metric] = latest[metric]
@@ -268,10 +281,21 @@ def create_comparison_table(run_directories, output_dir, domain):
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
 	output_path = output_dir / "evaluation_comparison.tex"
+	epoch_labels = ", ".join(str(epoch) for epoch in sorted(epochs))
+	epoch_caption = (
+		f"epoch {epoch_labels}"
+		if len(epochs) == 1
+		else f"epochs {epoch_labels}"
+		if epochs
+		else "epoch unavailable"
+	)
 	_write_latex_table(
 		table,
 		output_path,
-		caption=f"{domain.title()} model evaluation metrics by dataset and run",
+		caption=(
+			f"{domain.title()} domain, {epoch_caption}: "
+			"model evaluation metrics by dataset"
+		),
 		label=f"tab:{domain}-evaluation-comparison",
 		float_format="%.3f".__mod__,
 	)
