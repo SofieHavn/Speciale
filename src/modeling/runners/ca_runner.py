@@ -22,7 +22,7 @@ from config import HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import GBIF, Bjerge, IP102, HierarchicalTrainingDataset, CropAndWeed
 from modeling.data_processing.preparation import GBIFPreparationStrategy, IP102PreparationStrategy, BjergePreparationStrategy, CropAndWeedPreparationStrategy
 from modeling.models.consistency_aware import ConsistencyAware
-from modeling.train.ca_trainer import ConsistencyAwareTrainer
+from modeling.train.ca_train import ConsistencyAwareTrainer
 from modeling.utils import (
     filter_ood_samples,
     filter_unseen_species,
@@ -195,6 +195,7 @@ prediction_tree = strategy_train.get_prediction_tree(tree_file_path)
 
 # matrices 
 hierarchy_matrices = strategy_train.get_parent_child_matrices(tree_file_path)
+sample_counts = strategy_train.get_sample_counts()
 
 strategy_val = GBIFPreparationStrategy(image_dir_path=str(val_image_dir_path), hierarchy_path=str(hierarchy_path), prepared_data_path=str(val_data_path))
 dataset_val = GBIF(strategy=strategy_val)
@@ -500,7 +501,8 @@ trainer = ConsistencyAwareTrainer(
     checkpoint_dir=checkpoint_dir,
     prediction_tree=prediction_tree,
     run_id=args.run_id,
-    hierarchy_matrices=hierarchy_matrices
+    hierarchy_matrices=hierarchy_matrices,
+    sample_counts=sample_counts,
 )
 
 training_history = []

@@ -125,6 +125,7 @@ class CAFL(nn.Module):
         self.cb_weights = []
         for counts in sample_counts:
             counts_tensor = torch.tensor(counts, dtype=torch.float32)
+            counts_tensor = counts_tensor.clamp_min(1)
             weights = (1.0 - cb_beta) / (1.0 - torch.pow(cb_beta, counts_tensor))
             # Normalize weights so they sum to the number of classes (standard practice)
             weights = weights / torch.sum(weights) * len(counts)

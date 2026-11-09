@@ -868,6 +868,41 @@ class GBIFPreparationStrategy(PreparationStrategy):
 
         return tuple(matrices)
 
+    def get_sample_counts(self):
+        """
+        Calculates the number of samples per class for each hierarchical level
+        based strictly on the images present in the current dataframe (self.df).
+        """
+        mappings = self.get_label_mappings()
+        gbif_ids = self.df["gbifID"].astype(int)
+        # .loc will return a dataframe with one row per image, preserving the counts.
+        split_hierarchies = self.hierarchy_df.loc[gbif_ids]
+        
+        sample_counts = []
+        
+        for level in self.levels:
+            num_classes = len(mappings[level])
+            
+            # initialize counts with 1 (instead of 0) to avoid division by zero in loss calculations
+            counts = np.ones(num_classes, dtype=np.float32)
+            
+            # 3. Map the string labels to integer IDs for this level
+            level_labels = split_hierarchies[level]
+            mapped_ids = level_labels.map(mappings[level])
+            
+            # count occurrences
+            # Drop any unmapped/NaN values before counting
+            mapped_ids = mapped_ids.dropna().astype(int)
+            value_counts = mapped_ids.value_counts()
+            
+            # populate the array with actual counts
+            for class_idx, count in value_counts.items():
+                counts[class_idx] = count
+                
+            sample_counts.append(counts.tolist())
+            
+        return sample_counts    
+
 
 
     def __len__(self) -> int:
