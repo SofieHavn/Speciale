@@ -19,7 +19,7 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --model spicy \
     --num_workers 4 \
     --skip_training \
-    --run-id spicy_100_epochs \
+    --run-id vanilla_100_epochs \
     --analyze \
     --test \
 
