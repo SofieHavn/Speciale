@@ -838,6 +838,37 @@ class GBIFPreparationStrategy(PreparationStrategy):
                 json.dump(valid_paths, f)
 
             return valid_paths
+    
+    def get_parent_child_matrices(self, tree_file_path):
+        paths = self.get_prediction_tree(tree_file_path)
+
+        mappings = self.get_label_mappings()
+
+        matrices = []
+
+        for i in range(len(self.levels) - 1):
+            parent_level = self.levels[i]
+            child_level = self.levels[i + 1]
+
+            n_parents = len(mappings[parent_level])
+            n_children = len(mappings[child_level])
+
+            matrix = torch.zeros(
+                (n_parents, n_children),
+                dtype=torch.float32
+            )
+
+            for path in paths:
+                parent_idx = path[i]
+                child_idx = path[i + 1]
+
+                matrix[parent_idx, child_idx] = 1.0
+
+            matrices.append(matrix)
+
+        return tuple(matrices)
+
+
 
     def __len__(self) -> int:
         """Returns the length of the dataset."""
