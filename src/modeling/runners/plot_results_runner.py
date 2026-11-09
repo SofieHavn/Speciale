@@ -238,19 +238,10 @@ def main():
                 / f"{args.dataset_key}_species_prediction_counts_{file_slug}.csv",
                 index=False,
             )
-            selected_species = hardest_species.loc[
-                hardest_species["class_name"] == species_name
-            ]
-            genus_accuracy = (
-                selected_species.iloc[0]["genus_accuracy"]
-                if "genus_accuracy" in selected_species.columns
-                else None
-            )
             plots.append(
                 plotter.plot_species_prediction_donut(
                     prediction_counts,
                     species_name,
-                    genus_accuracy=genus_accuracy,
                     filename=(
                         f"{args.dataset_key}_species_prediction_distribution_"
                         f"{file_slug}.png"
