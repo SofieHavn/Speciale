@@ -71,7 +71,7 @@ class ConsistencyAware(nn.Module):
             'species': nn.Linear(classifier_input_dim, class_count_dict['species'])
         })
         
-        # self.class_count_dict = class_count_dict
+        self.class_count_dict = class_count_dict
      
     def forward(self, x):
         x = self.features(x)
