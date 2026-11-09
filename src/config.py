@@ -63,13 +63,21 @@ COLOR_PALETTE = {
         "light": "#CAD593",
         "mid": "#5B804F",
         "dark": "#2A3C24",
+        "accent": "#006B3C",
+        "complementary": "#744B80",
     },
-
-    # orange
     "insects": {
         "light": "#FFD085",
         "mid": "#E5953A",
         "dark": "#BA5A1E",
+        "accent": "#A63D00",
+        "complementary": "#2E659B",
+    },
+    "eval": {
+        "correct": "#27CE6D",
+        "incorrect": "#D50000",
+        "muted_correct": "#7FAF8A",
+        "muted_incorrect": "#C98282",
     },
     
     "teal": {

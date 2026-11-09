@@ -478,11 +478,8 @@ output_dir.mkdir(parents=True, exist_ok=True)
 
 optimizer = optim.SGD(
     [
-        {"params": model.order_classifier.parameters(), "lr": 0.1},
-        {"params": model.family_classifier.parameters(), "lr": 0.1},
-        {"params": model.genus_classifier.parameters(), "lr": 0.1},
-        {"params": model.species_classifier.parameters(), "lr": 0.1},
-        {"params": model.feature_projection.parameters(), "lr": 0.1},
+        {"params": model.classifiers.parameters(), "lr": 0.1},
+        {"params": model.scad_modules.parameters(), "lr": 0.1},
         {"params": model.features.parameters(), "lr": 0.01},
     ],
     momentum=0.9,

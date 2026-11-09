@@ -168,6 +168,12 @@ def main():
             if is_validation_dataset
             else None
         )
+        selected_epoch = None
+        validation_history_path = results_dir / "val_history.csv"
+        if is_validation_dataset and validation_history_path.is_file():
+            validation_history = pd.read_csv(validation_history_path)
+            if not validation_history.empty and "epoch" in validation_history.columns:
+                selected_epoch = validation_history.iloc[-1]["epoch"]
         mistakes = pd.read_csv(
             results_dir / f"{args.dataset_key}_species_misclassifications.csv"
         )
@@ -197,6 +203,7 @@ def main():
                 plotter.plot_loss_history(
                     loss_history,
                     filename=f"{args.dataset_key}_loss_curve.png",
+                    early_stop_epoch=selected_epoch,
                 )
             )
         plots.append(
@@ -231,10 +238,19 @@ def main():
                 / f"{args.dataset_key}_species_prediction_counts_{file_slug}.csv",
                 index=False,
             )
+            selected_species = hardest_species.loc[
+                hardest_species["class_name"] == species_name
+            ]
+            genus_accuracy = (
+                selected_species.iloc[0]["genus_accuracy"]
+                if "genus_accuracy" in selected_species.columns
+                else None
+            )
             plots.append(
                 plotter.plot_species_prediction_donut(
                     prediction_counts,
                     species_name,
+                    genus_accuracy=genus_accuracy,
                     filename=(
                         f"{args.dataset_key}_species_prediction_distribution_"
                         f"{file_slug}.png"
