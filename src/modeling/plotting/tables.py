@@ -9,9 +9,11 @@ TEST_DATASET_LABELS = {
 	"bjerge": "Bjerge test",
 	"cnw": "CNW test",
 	"cnw_discard": "CNW discard test",
+	"cnw_resize": "CNW resize test",
 	"gbif": "GBIF test",
 	"ip102": "IP102 test",
 	"ip102_discard": "IP102 discard test",
+	"ip102_resize": "IP102 resize test",
 }
 VALIDATION_SUBSET_LABELS = {
 	"bjerge_species": "Validation subset: Bjerge species",

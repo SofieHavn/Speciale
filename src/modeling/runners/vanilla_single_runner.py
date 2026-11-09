@@ -215,6 +215,17 @@ if args.test:
         ip102_valid_idx = filter_unseen_species(dataset_ip102, mappings, "IP102")
         dataset_ip102_filtered = Subset(dataset_ip102, ip102_valid_idx)
 
+        strategy_ip102_resize = IP102PreparationStrategy(
+            str(ip102_path_images),
+            str(ip102_path_hierarchy),
+            transform_strategy="resize_and_crop",
+        )
+        dataset_ip102_resize = IP102(strategy_ip102_resize)
+        dataset_ip102_resize_filtered = Subset(
+            dataset_ip102_resize,
+            ip102_valid_idx,
+        )
+
         strategy_ip102_discard = IP102PreparationStrategy(
             str(ip102_path_images),
             str(ip102_path_hierarchy),
@@ -282,6 +293,18 @@ if args.test:
             cnw_valid_idx_df.to_csv(cnw_valid_idx_filepath)
 
         dataset_cnw_filtered = Subset(dataset_cnw, cnw_valid_idx)
+
+        strategy_cnw_resize = CropAndWeedPreparationStrategy(
+            str(cnw_path_bboxes),
+            str(cnw_path_images),
+            str(cnw_path_hierarchy),
+            transform_strategy="resize_and_crop",
+        )
+        dataset_cnw_resize = CropAndWeed(strategy_cnw_resize)
+        dataset_cnw_resize_filtered = Subset(
+            dataset_cnw_resize,
+            cnw_valid_idx,
+        )
 
         strategy_cnw_discard = CropAndWeedPreparationStrategy(
             str(cnw_path_bboxes),
@@ -388,6 +411,19 @@ if args.test:
             drop_last=False
         )
 
+        h_test_dataset_ip102_resize = HierarchicalTrainingDataset(
+            dataset_ip102_resize_filtered,
+            mappings,
+            transform=transform_val,
+        )
+        testloader_ip102_resize = DataLoader(
+            h_test_dataset_ip102_resize,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False,
+        )
+
         h_test_dataset_ip102_discard = HierarchicalTrainingDataset(
             dataset_ip102_discard_filtered,
             mappings,
@@ -412,6 +448,19 @@ if args.test:
             shuffle=False,
             num_workers=args.num_workers,
             drop_last=False
+        )
+
+        h_test_dataset_cnw_resize = HierarchicalTrainingDataset(
+            dataset_cnw_resize_filtered,
+            mappings,
+            transform=transform_val,
+        )
+        testloader_cnw_resize = DataLoader(
+            h_test_dataset_cnw_resize,
+            batch_size=BATCH_SIZE,
+            shuffle=False,
+            num_workers=args.num_workers,
+            drop_last=False,
         )
 
         h_test_dataset_cnw_discard = HierarchicalTrainingDataset(
@@ -526,6 +575,7 @@ if args.test:
     if args.domain == "insects":
         print("Size of test dataset (Bjerge): ", len(h_test_dataset_bjerge))
         print("Size of test dataset (IP102): ", len(h_test_dataset_ip102))
+        print("Size of test dataset (IP102 resize): ", len(h_test_dataset_ip102_resize))
         print("Size of test dataset (IP102 discard): ", len(h_test_dataset_ip102_discard))
         print("Size of test dataset (Bjerge resize): ", len(h_test_dataset_bjerge_resize))
         #print("Size of test dataset (Bjerge discard): ", len(h_test_dataset_bjerge_discard))
@@ -535,6 +585,7 @@ if args.test:
 
     if args.domain == "plants":
         print("Size of test dataset (cnw): ", len(h_test_dataset_cnw))
+        print("Size of test dataset (cnw resize): ", len(h_test_dataset_cnw_resize))
         print("Size of test dataset (cnw discard): ", len(h_test_dataset_cnw_discard))
         print("Size of GBIF test data (cnw species): ", len(test_cnw_species_dataset))
     
@@ -659,6 +710,13 @@ if args.analyze:
             #     "bjerge_discard_test",
             # )
             trainer.save_analysis(ip102_results, mappings, output_dir, "ip102_test")
+            ip102_resize_results = trainer.analyze(testloader_ip102_resize)
+            trainer.save_analysis(
+                ip102_resize_results,
+                mappings,
+                output_dir,
+                "ip102_resize_test",
+            )
             ip102_discard_results = trainer.analyze(testloader_ip102_discard)
             trainer.save_analysis(
                 ip102_discard_results,
@@ -669,6 +727,13 @@ if args.analyze:
         if args.domain == "plants":
             cnw_results = trainer.analyze(testloader_cnw)
             trainer.save_analysis(cnw_results, mappings, output_dir, "cnw_test")
+            cnw_resize_results = trainer.analyze(testloader_cnw_resize)
+            trainer.save_analysis(
+                cnw_resize_results,
+                mappings,
+                output_dir,
+                "cnw_resize_test",
+            )
             cnw_discard_results = trainer.analyze(testloader_cnw_discard)
             trainer.save_analysis(
                 cnw_discard_results,
@@ -689,12 +754,14 @@ if args.test:
             "bjerge_resize": testloader_bjerge_resize,
             # "bjerge_discard": testloader_bjerge_discard,
             "ip102": testloader_ip102,
+            "ip102_resize": testloader_ip102_resize,
             "ip102_discard": testloader_ip102_discard,
         }
     
     if args.domain == "plants":
         test_loaders = {
             "cnw": testloader_cnw,
+            "cnw_resize": testloader_cnw_resize,
             "cnw_discard": testloader_cnw_discard,
         }
 
