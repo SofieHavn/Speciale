@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=/home/wzp568/logs/vanilla_single
+#SBATCH --job-name=vanilla_single
 #SBATCH --output=/home/wzp568/logs/vanilla_single_%j.out
 #SBATCH --error=/home/wzp568/logs/vanilla_single_%j.err
 #SBATCH --time=48:00:00
@@ -18,8 +18,8 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --domain insects \
     --model spicy \
     --num_workers 4 \
-    --skip_training \
-    --run-id spicy_100_epochs \
+    --epochs 1 \
+    --run-id spicy_1_epochs \
     --analyze \
     --test \
 

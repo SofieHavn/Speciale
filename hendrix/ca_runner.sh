@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=/home/wzp568/logs/ca
+#SBATCH --job-name=ca
 #SBATCH --output=/home/wzp568/logs/ca_%j.out
 #SBATCH --error=/home/wzp568/logs/ca_%j.err
 #SBATCH --time=48:00:00
@@ -17,8 +17,8 @@ python -u src/modeling/runners/ca_runner.py \
     --environment hendrix \
     --domain insects \
     --num_workers 4 \
-    --epochs 1 \
-    --run-id ca_1_epochs \
+    --epochs 100 \
+    --run-id ca_100_epochs \
     --analyze \
     --test \
 
