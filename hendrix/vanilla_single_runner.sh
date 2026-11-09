@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=vanilla_single
-#SBATCH --output=vanilla_single_%j.out
-#SBATCH --error=vanilla_single_%j.err
+#SBATCH --output=/home/wzp568/logs/vanilla_single_%j.out
+#SBATCH --error=/home/wzp568/logs/vanilla_single_%j.err
 #SBATCH --time=48:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
@@ -18,8 +18,8 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --domain plants \
     --model vanilla \
     --num_workers 4 \
-    --skip_training \
-    --run-id vanilla_100_epochs \
+    --epochs 1 \
+    --run-id spicy_1_epochs \
     --analyze \
     --test \
 
