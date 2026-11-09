@@ -228,13 +228,15 @@ if args.test:
 
         dataset_bjerge_resize_filtered = Subset(dataset_bjerge_resize, bjerge_valid_idx)
 
-        # Discard strategy experiment, disabled for this run.
-        # strategy_bjerge_discard = BjergePreparationStrategy(
-        #     str(bjerge_path_images),
-        #     str(bjerge_path_hierarchy),
-        #     transform_strategy="discard",
-        # )
-        # dataset_bjerge_discard = Bjerge(strategy_bjerge_discard)
+        #Discard strategy experiment, disabled for this run.
+        strategy_bjerge_discard = BjergePreparationStrategy(
+            str(bjerge_path_images),
+            str(bjerge_path_hierarchy),
+            transform_strategy="discard",
+        )
+        dataset_bjerge_discard = Bjerge(strategy_bjerge_discard)
+        print("Size of Bjerge discard dataset: ", len(dataset_bjerge_discard), flush=True)
+        
         # bjerge_discard_valid_idx = filter_unseen_species(
         #     dataset_bjerge_discard,
         #     mappings,
