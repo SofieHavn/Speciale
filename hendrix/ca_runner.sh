@@ -17,8 +17,8 @@ python -u src/modeling/runners/ca_runner.py \
     --environment hendrix \
     --domain insects \
     --num_workers 4 \
-    --epochs 100 \
-    --run-id ca_100_epochs \
+    --epochs 1 \
+    --run-id ca_1_epochs \
     --analyze \
     --test \
 
