@@ -122,7 +122,7 @@ class CAFL(nn.Module):
         
         # 1. Calculate Class-Balanced Weights (Eq. 8)
         # \omega_j = (1 - \beta) / (1 - \beta^{N_j})
-        self.cb_weights = []
+        self.cb_weights = nn.ParameterList()
         for counts in sample_counts:
             counts_tensor = torch.tensor(counts, dtype=torch.float32)
             counts_tensor = counts_tensor.clamp_min(1)
@@ -132,8 +132,8 @@ class CAFL(nn.Module):
             self.cb_weights.append(nn.Parameter(weights, requires_grad=False))
             
         # 2. Build Hierarchy & Transition Matrices
-        self.H_matrices = []   # For Backward Induction
-        self.M_matrices = []   # For Forward Deduction
+        self.H_matrices = nn.ParameterList()   # For Backward Induction
+        self.M_matrices = nn.ParameterList()   # For Forward Deduction
         
         for H in hierarchy_matrices:
             self.H_matrices.append(nn.Parameter(H.float(), requires_grad=False))
