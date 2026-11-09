@@ -6,11 +6,11 @@ if [[ $# -gt 1 ]]; then
     exit 2
 fi
 
-remote_host="${1:-wzp568@hendrixgate02fl}"
-remote_dir="/home/wzp568/insects/analysis_results/plots/insects"
+remote_host="${1:-gdx888@hendrixgate02fl}"
+remote_dir="/home/gdx888/plants/analysis_results/plots/plants"
 repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
-image_files_dir="$repo_root/ThesisReport/plots/results/insects"
-tex_files_dir="$repo_root/ThesisReport/tables/results/insects"
+image_files_dir="$repo_root/ThesisReport/plots/results/plants"
+tex_files_dir="$repo_root/ThesisReport/tables/results/plants"
 
 mkdir -p "$image_files_dir"
 mkdir -p "$tex_files_dir"
