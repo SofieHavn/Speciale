@@ -15,7 +15,7 @@ source .venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
-    --domain insects \
+    --domain plants \
     --model vanilla \
     --num_workers 4 \
     --skip_training \
