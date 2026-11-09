@@ -6,20 +6,29 @@ if [[ $# -gt 1 ]]; then
     exit 2
 fi
 
-remote_host="${1:-gdx888@hendrixgate02fl}"
-remote_dir="/home/gdx888/plants/analysis_results/plots/plants"
+remote_host="${1:-wzp568@hendrixgate02fl}"
+remote_dir="/home/wzp568/insects/analysis_results/plots"
 repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
-image_files_dir="$repo_root/ThesisReport/plots/results/plants"
-tex_files_dir="$repo_root/ThesisReport/tables/results/plants"
 
-mkdir -p "$image_files_dir"
-mkdir -p "$tex_files_dir"
+for domain in insects plants; do
+    image_files_dir="$repo_root/ThesisReport/plots/results/$domain"
+    tex_files_dir="$repo_root/ThesisReport/tables/results/$domain"
 
-rsync -av --prune-empty-dirs \
-    --include='*/' --include='*.png' --exclude='*' \
-    "$remote_host:$remote_dir/" "$image_files_dir/"
-rsync -av --prune-empty-dirs \
-    --include='*/' --include='*.tex' --exclude='*' \
-    "$remote_host:$remote_dir/" "$tex_files_dir/"
+    if ! ssh "$remote_host" test -d "$remote_dir/$domain"; then
+        printf 'Skipping %s: remote plot directory does not exist\n' "$domain"
+        continue
+    fi
 
-printf 'Copied plot images and LaTeX tables to %s and %s\n' "$image_files_dir" "$tex_files_dir"
+    mkdir -p "$image_files_dir" "$tex_files_dir"
+
+    rsync -av --prune-empty-dirs \
+        --include='*/' --include='*.png' --exclude='*' \
+        "$remote_host:$remote_dir/$domain/" "$image_files_dir/"
+    rsync -av --prune-empty-dirs \
+        --include='*/' --include='*.tex' --exclude='*' \
+        "$remote_host:$remote_dir/$domain/" "$tex_files_dir/"
+
+    printf 'Copied %s plot images and LaTeX tables to %s and %s\n' \
+        "$domain" "$image_files_dir" "$tex_files_dir"
+done
+

@@ -18,8 +18,8 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --domain insects \
     --model spicy \
     --num_workers 4 \
-    --skip_training \
-    --run-id spicy_100_epochs \
+    --epochs 1 \
+    --run-id spicy_1_epochs \
     --analyze \
     --test \
 
