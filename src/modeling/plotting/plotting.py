@@ -54,7 +54,7 @@ class ModelPlotter:
         self.colors = COLOR_PALETTE[domain]
         self.confusion_cmap = LinearSegmentedColormap.from_list(
             f"{domain}_confusion",
-            ["#FFFFFF", self.colors["dark"]],
+            ["#FFFFFF", self.colors["mid"]],
         )
 
     @staticmethod
@@ -113,7 +113,7 @@ class ModelPlotter:
         ax.plot(
             history_df["epoch"],
             history_df["train_loss"],
-            color=self.colors["dark"],
+            color=self.colors["mid"],
             label="Train",
         )
         ax.plot(
@@ -133,10 +133,10 @@ class ModelPlotter:
                 ax.scatter(
                     selected_point["epoch"],
                     selected_point["val_loss"],
-                    s=100,
-                    facecolors="none",
+                    s=20,
+                    color=self.colors["accent"],
                     edgecolors=self.colors["dark"],
-                    linewidths=2,
+                    linewidths=0.5,
                     zorder=5,
                     label=f"Selected epoch ({early_stop_epoch:g})",
                 )
@@ -406,7 +406,6 @@ class ModelPlotter:
         prediction_counts,
         true_species,
         filename="species_prediction_distribution.png",
-        genus_accuracy=None,
     ):
         required_columns = {"predicted_species", "count"}
         missing_columns = required_columns - set(prediction_counts.columns)
@@ -417,14 +416,44 @@ class ModelPlotter:
         if prediction_counts.empty:
             return None
 
-        labels = prediction_counts["predicted_species"].astype(str).tolist()
-        counts = prediction_counts["count"].astype(int).tolist()
+        prediction_counts["predicted_species"] = prediction_counts[
+            "predicted_species"
+        ].astype(str)
+        count_by_label = (
+            prediction_counts.set_index("predicted_species")["count"]
+            .astype(int)
+            .to_dict()
+        )
+        target_genus = true_species.split()[0] if true_species.split() else ""
+
+        def _genus_of(label):
+            parts = str(label).removeprefix("Correct: ").split()
+            return parts[0] if parts else ""
+
+        def _is_correct_genus(label):
+            return bool(target_genus) and _genus_of(label) == target_genus
+
+        correct_labels = [
+            label
+            for label in prediction_counts["predicted_species"]
+            if label.startswith("Correct:")
+        ]
+        error_labels = sorted(
+            (
+                label
+                for label in prediction_counts["predicted_species"]
+                if not label.startswith("Correct:")
+            ),
+            key=_genus_of,
+        )
+        labels = correct_labels + error_labels
+        counts = [count_by_label[label] for label in labels]
         total = sum(counts)
         species_colors = [
             color
             for palette_name, palette in COLOR_PALETTE.items()
-            for color_name, color in palette.items()
-            if palette_name != "plants"
+            for color in palette.values()
+            if palette_name not in {"plants", "eval", self.domain}
         ]
         colors = []
         next_species_color = 0
@@ -438,51 +467,46 @@ class ModelPlotter:
                 next_species_color += 1
 
         fig, ax = plt.subplots(figsize=(10, 7))
+        outer_radius = 1.0
+        donut_width = 0.3
+        inner_ring_radius = outer_radius - donut_width
+        inner_ring_width = 0.12
         wedges, _ = ax.pie(
             counts,
             startangle=90,
             counterclock=False,
+            radius=outer_radius,
             colors=colors,
-            wedgeprops={"width": 0.42, "edgecolor": "white", "linewidth": 1.5},
+            wedgeprops={
+                "width": donut_width,
+                "edgecolor": "white",
+                "linewidth": 1.5,
+            },
         )
-        genus_accuracy_value: float | None = None
-        if genus_accuracy is not None and pd.notna(genus_accuracy):
-            accuracy_value = float(genus_accuracy)
-            if np.isfinite(accuracy_value):
-                genus_accuracy_value = float(np.clip(accuracy_value, 0.0, 1.0))
-        if genus_accuracy_value is not None:
-            ring_radius = 0.56
-            ring_width = 0.08
-            ax.add_patch(
-                Wedge(
-                    (0, 0),
-                    ring_radius,
-                    0,
-                    360,
-                    width=ring_width,
-                    facecolor="white",
-                    edgecolor="#D9D9D9",
-                    linewidth=0.7,
-                    zorder=3,
-                )
-            )
-            if genus_accuracy_value > 0:
+        start_angle = 90.0
+        for label, count in zip(labels, counts):
+            sweep = 360.0 * count / total
+            if _is_correct_genus(label):
                 ax.add_patch(
                     Wedge(
                         (0, 0),
-                        ring_radius,
-                        90 - 360 * genus_accuracy_value,
-                        90,
-                        width=ring_width,
+                        inner_ring_radius,
+                        start_angle - sweep,
+                        start_angle,
+                        width=inner_ring_width,
                         facecolor=COLOR_PALETTE["eval"]["muted_correct"],
                         edgecolor="white",
                         linewidth=0.5,
                         zorder=4,
                     )
                 )
-            genus_accuracy_label = f"Genus {genus_accuracy_value:.0%}"
-        else:
-            genus_accuracy_label = "Genus n/a"
+            start_angle -= sweep
+        correct_genus_count = sum(
+            count for label, count in zip(labels, counts) if _is_correct_genus(label)
+        )
+        genus_accuracy_label = (
+            f"Genus {correct_genus_count / total:.0%}" if total else "Genus n/a"
+        )
         ax.text(
             0,
             0,

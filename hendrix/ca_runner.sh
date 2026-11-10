@@ -18,6 +18,7 @@ python -u src/modeling/runners/ca_runner.py \
     --domain plants \
     --num_workers 4 \
     --epochs 100 \
+    --resume_epoch 33 \
     --run-id ca_100_epochs \
     --analyze \
     --test \

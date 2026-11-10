@@ -167,6 +167,7 @@ def load_model(checkpoint_path, class_counts, device, model_name):
 
     model_classes = {
         "vanilla_single": VanillaSingle,
+        "vanilla_single_small": VanillaSingle,
         "simple_hierarchical": SimpleHierarchical,
     }
     model_class = model_classes[model_name]
@@ -319,7 +320,7 @@ def main():
     parser.add_argument("--model-hierarchy", type=Path, default=None)
     parser.add_argument(
         "--model",
-        choices=["vanilla_single", "simple_hierarchical"],
+        choices=["vanilla_single", "vanilla_single_small", "simple_hierarchical"],
         default="vanilla_single",
     )
     parser.add_argument(

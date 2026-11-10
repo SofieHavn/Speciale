@@ -74,10 +74,10 @@ COLOR_PALETTE = {
         "complementary": "#2E659B",
     },
     "eval": {
-        "correct": "#27CE6D",
-        "incorrect": "#D50000",
-        "muted_correct": "#7FAF8A",
-        "muted_incorrect": "#C98282",
+        "correct": "#2E8B57",
+        "incorrect": "#C0392B",
+        "muted_correct": "#8FBC8F",
+        "muted_incorrect": "#D98880",
     },
     
     "teal": {
