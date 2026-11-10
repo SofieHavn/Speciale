@@ -55,8 +55,8 @@ def _image_transforms(low_res_prob=0.0):
     if low_res_prob > 0.0:
         low_res_simulation = transforms.Compose(
             [
-                transforms.Resize((50, 50)),
-                transforms.Resize((224, 224)),
+                transforms.Resize(50),
+                transforms.Resize(224),
             ]
         )
         training_steps.append(transforms.RandomApply([low_res_simulation], p=low_res_prob))
