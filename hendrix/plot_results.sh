@@ -72,10 +72,6 @@ plot_dataset() {
     --confusion_species "$confusion_species"
 }
 
-plot_dataset val "Agrotis segetum"
+plot_dataset gbif_test "Xylocopa iris"
 plot_dataset ip102_test "Agrotis segetum"
-plot_dataset ip102_resize_test "Agrotis segetum"
-plot_dataset ip102_discard_test "Agrotis segetum"
 plot_dataset bjerge_test "Bombus terrestris"
-plot_dataset bjerge_resize_test "Bombus terrestris"
-plot_dataset gbif_test "Agrotis segetum"

@@ -1,8 +1,9 @@
 from dataclasses import dataclass
 from pathlib import Path
-
+import random
 import pandas as pd
 import torchvision.transforms as transforms
+import torchvision.transforms.functional as TF
 from torch.utils.data import DataLoader, Subset
 
 from config import HENDRIX_USERS, LOCAL_USER_PATHS
@@ -43,28 +44,39 @@ class RunnerData:
     test_sizes: dict[str, int]
 
 
-def _image_transforms():
-    training_transform = transforms.Compose(
+_IMAGENET_MEAN = (0.485, 0.456, 0.406)
+_IMAGENET_STD = (0.229, 0.224, 0.225)
+
+class SimulateRealWorldLowRes:
+    def __call__(self, img):
+        # Triggered uniquely for every single image
+        target_size = random.randrange(60, 101, 4)
+        img = TF.resize(img, [target_size, target_size])
+        img = TF.resize(img, [224, 224])
+        return img
+
+def _image_transforms(low_res_prob=0.0):
+    training_steps = [
+        transforms.Resize(224),
+        transforms.RandomCrop(224, padding=4),
+    ]
+    if low_res_prob > 0.0:
+        training_steps.append(transforms.RandomApply([SimulateRealWorldLowRes()], p=low_res_prob))
+
+    training_steps.extend(
         [
-            transforms.Resize(224),
-            transforms.RandomCrop(224, padding=4),
             transforms.RandomHorizontalFlip(),
             transforms.ToTensor(),
-            transforms.Normalize(
-                (0.485, 0.456, 0.406),
-                (0.229, 0.224, 0.225),
-            ),
+            transforms.Normalize(_IMAGENET_MEAN, _IMAGENET_STD),
         ]
     )
+    training_transform = transforms.Compose(training_steps)
     evaluation_transform = transforms.Compose(
         [
             transforms.Resize(224),
             transforms.CenterCrop(224),
             transforms.ToTensor(),
-            transforms.Normalize(
-                (0.485, 0.456, 0.406),
-                (0.229, 0.224, 0.225),
-            ),
+            transforms.Normalize(_IMAGENET_MEAN, _IMAGENET_STD),
         ]
     )
     return training_transform, evaluation_transform
@@ -353,7 +365,13 @@ def load_runner_data(args, include_ca_metadata=False):
         test_datasets=test_datasets,
     )
 
-    training_transform, evaluation_transform = _image_transforms()
+    training_transform, evaluation_transform = _image_transforms(
+        low_res_prob=getattr(args, "low_res_prob", 0.0),
+    )
+    print(
+        f"Low-res simulation probability: {getattr(args, 'low_res_prob', 0.0)}",
+        flush=True,
+    )
     train_strategy = GBIFPreparationStrategy(
         image_dir_path=str(train_image_dir),
         hierarchy_path=str(hierarchy_path),

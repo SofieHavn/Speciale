@@ -44,8 +44,34 @@ class PreparationStrategy(ABC):
         """Returns the number of classes for each level."""
         pass
 
-    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def _pad_image(self, image: PILImage, bbox: Bbox | None = None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
         return image
+
+    @staticmethod
+    def _open_image_with_retry(
+        image_path: str, attempts: int = 5, base_delay: float = 1.0
+    ) -> PILImage:
+        """Opens an image, retrying transient filesystem errors (e.g. NFS hiccups)."""
+        last_error: OSError | None = None
+        for attempt in range(attempts):
+            try:
+                return Image.open(image_path).convert("RGB")
+            except OSError as error:
+                last_error = error
+                delay = base_delay * (attempt + 1)
+                print(
+                    f"{type(error).__name__} opening {image_path}; "
+                    f"retrying in {delay:.1f}s (attempt {attempt + 1}/{attempts})",
+                    flush=True,
+                )
+                time.sleep(delay)
+
+        if not os.path.exists(image_path):
+            raise FileNotFoundError(
+                f"Image still missing after {attempts} attempts: {image_path}"
+            ) from last_error
+        assert last_error is not None
+        raise last_error
 
     @staticmethod
     def _resize_and_crop_image(image: PILImage, target_size: int = 224) -> PILImage:
@@ -165,7 +191,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
     def _pad_image(
         self,
         image: PILImage,
-        bbox: Bbox | None,
+        bbox: Bbox | None = None,
         target_size: int = 224,
         use_imagenet_mean: bool = True,
     ) -> PILImage:
@@ -220,7 +246,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["hierarchy_id"].iloc[idx]
-        image = Image.open(image_path).convert('RGB')
+        image = self._open_image_with_retry(image_path)
         bbox = self.df.loc[
             idx, ["left", "top", "right", "bottom"]
         ].to_numpy(dtype=int)
@@ -388,7 +414,7 @@ class BjergePreparationStrategy(PreparationStrategy):
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         species_name = self.df["species_name"].iloc[idx]
-        image = Image.open(image_path).convert('RGB')
+        image = self._open_image_with_retry(image_path)
         padded_image = self.prepare_image(image)
         return padded_image, self.get_hierarchy(species_name), None, image_path
 
@@ -485,7 +511,7 @@ class BjergePreparationStrategy(PreparationStrategy):
     def _pad_image(
         self,
         image: PILImage,
-        bbox: Bbox | None,
+        bbox: Bbox | None = None,
         target_size: int = 224,
         use_imagenet_mean: bool = True,
     ) -> PILImage:
@@ -617,7 +643,7 @@ class IP102PreparationStrategy(PreparationStrategy):
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         label_id = self.df["label_id"].iloc[idx]
-        image = Image.open(image_path).convert('RGB')
+        image = self._open_image_with_retry(image_path)
         prepared_image = self.prepare_image(image)
         return prepared_image, self.get_hierarchy(label_id), None, image_path
 
@@ -673,7 +699,7 @@ class IP102PreparationStrategy(PreparationStrategy):
         
         return counts
 
-    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def _pad_image(self, image: PILImage, bbox: Bbox | None = None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
             width, height = image.size
             smallest_side = min(width, height)
             if smallest_side >= target_size:
@@ -857,7 +883,7 @@ class GBIFPreparationStrategy(PreparationStrategy):
         """Samples an image and its corresponding hierarchy and bounding box."""
         image_path = self.df["image_path"].iloc[idx]
         gbif_id = int(self.df["gbifID"].iloc[idx])
-        image = Image.open(image_path).convert('RGB')
+        image = self._open_image_with_retry(image_path)
         #tensor = torch.from_numpy(np.array(image)).permute(2, 0, 1).float() / 255.0
         return image, self.get_hierarchy(gbif_id), None, image_path
 
