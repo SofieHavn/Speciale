@@ -9,4 +9,4 @@ from modeling.runners.training_runner import run_training_runner
 
 
 if __name__ == "__main__":
-    run_training_runner(model_choices=("vanilla", "spicy"))
+    run_training_runner(model_choices=("vanilla", "spicy", "vanilla_small"))

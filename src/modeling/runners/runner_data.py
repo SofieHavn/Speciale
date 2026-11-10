@@ -43,28 +43,37 @@ class RunnerData:
     test_sizes: dict[str, int]
 
 
-def _image_transforms():
-    training_transform = transforms.Compose(
+_IMAGENET_MEAN = (0.485, 0.456, 0.406)
+_IMAGENET_STD = (0.229, 0.224, 0.225)
+
+
+def _image_transforms(low_res_prob=0.0):
+    training_steps = [
+        transforms.Resize(224),
+        transforms.RandomCrop(224, padding=4),
+    ]
+    if low_res_prob > 0.0:
+        low_res_simulation = transforms.Compose(
+            [
+                transforms.Resize((50, 50)),
+                transforms.Resize((224, 224)),
+            ]
+        )
+        training_steps.append(transforms.RandomApply([low_res_simulation], p=low_res_prob))
+    training_steps.extend(
         [
-            transforms.Resize(224),
-            transforms.RandomCrop(224, padding=4),
             transforms.RandomHorizontalFlip(),
             transforms.ToTensor(),
-            transforms.Normalize(
-                (0.485, 0.456, 0.406),
-                (0.229, 0.224, 0.225),
-            ),
+            transforms.Normalize(_IMAGENET_MEAN, _IMAGENET_STD),
         ]
     )
+    training_transform = transforms.Compose(training_steps)
     evaluation_transform = transforms.Compose(
         [
             transforms.Resize(224),
             transforms.CenterCrop(224),
             transforms.ToTensor(),
-            transforms.Normalize(
-                (0.485, 0.456, 0.406),
-                (0.229, 0.224, 0.225),
-            ),
+            transforms.Normalize(_IMAGENET_MEAN, _IMAGENET_STD),
         ]
     )
     return training_transform, evaluation_transform
@@ -353,7 +362,13 @@ def load_runner_data(args, include_ca_metadata=False):
         test_datasets=test_datasets,
     )
 
-    training_transform, evaluation_transform = _image_transforms()
+    training_transform, evaluation_transform = _image_transforms(
+        low_res_prob=getattr(args, "low_res_prob", 0.0),
+    )
+    print(
+        f"Low-res simulation probability: {getattr(args, 'low_res_prob', 0.0)}",
+        flush=True,
+    )
     train_strategy = GBIFPreparationStrategy(
         image_dir_path=str(train_image_dir),
         hierarchy_path=str(hierarchy_path),

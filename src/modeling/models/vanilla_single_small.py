@@ -6,10 +6,13 @@ class VanillaSingleSmall(nn.Module):
 
         super(VanillaSingleSmall, self).__init__() 
 
+        # overwrite first two layers for smaller image resolution
+        model.conv1 = nn.Conv2d(3, 64, kernel_size=3, stride=1, padding=1, bias=False)
+        model.maxpool = nn.Identity()
+
         self.features =  nn.Sequential(*list(model.children())[:-2])
         self.pool = nn.MaxPool2d(kernel_size=7, stride=7)
-        self.conv1
-
+        
         #self.num_ftrs = 2048 * 1 * 1
         self.num_ftrs = model.fc.in_features
 

@@ -10,6 +10,7 @@ from config import HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.models.consistency_aware import ConsistencyAware
 from modeling.models.simple_hierarchical import SimpleHierarchical
 from modeling.models.vanilla_single import VanillaSingle
+from modeling.models.vanilla_single_small import VanillaSingleSmall
 from modeling.runners.runner_data import load_runner_data
 from modeling.train.ca_train import ConsistencyAwareTrainer
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
@@ -86,6 +87,9 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
     if model_type == "vanilla":
         model = VanillaSingle(backbone, data.class_counts).to(device)
         model_name = "vanilla_single"
+    elif model_type == "vanilla_small":
+        model = VanillaSingleSmall(backbone, data.class_counts).to(device)
+        model_name = "vanilla_single_small"
     elif model_type == "spicy":
         model = SimpleHierarchical(
             backbone,
@@ -122,6 +126,7 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
 def run_training_runner(model_choices=None):
     args = _build_parser(model_choices).parse_args()
     model_type = args.model if model_choices else "ca"
+    args.low_res_prob = 0.3 if model_type == "vanilla_small" else 0.0 # this downsamples some of the images before upsampling them to simulate low-resolution images
     data = load_runner_data(
         args,
         include_ca_metadata=model_type == "ca",
