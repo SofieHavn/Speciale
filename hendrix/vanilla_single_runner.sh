@@ -16,7 +16,7 @@ source .venv/bin/activate
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
     --domain plants \
-    --model ca \
+    --model vanilla \
     --num_workers 4 \
     --epochs 100 \
     --run-id ca_100_epochs \
