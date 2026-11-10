@@ -44,7 +44,7 @@ class PreparationStrategy(ABC):
         """Returns the number of classes for each level."""
         pass
 
-    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def _pad_image(self, image: PILImage, bbox: Bbox | None = None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
         return image
 
     @staticmethod
@@ -191,7 +191,7 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
     def _pad_image(
         self,
         image: PILImage,
-        bbox: Bbox | None,
+        bbox: Bbox | None = None,
         target_size: int = 224,
         use_imagenet_mean: bool = True,
     ) -> PILImage:
@@ -511,7 +511,7 @@ class BjergePreparationStrategy(PreparationStrategy):
     def _pad_image(
         self,
         image: PILImage,
-        bbox: Bbox | None,
+        bbox: Bbox | None = None,
         target_size: int = 224,
         use_imagenet_mean: bool = True,
     ) -> PILImage:
@@ -699,7 +699,7 @@ class IP102PreparationStrategy(PreparationStrategy):
         
         return counts
 
-    def _pad_image(self, image: PILImage, bbox: Bbox | None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    def _pad_image(self, image: PILImage, bbox: Bbox | None = None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
             width, height = image.size
             smallest_side = min(width, height)
             if smallest_side >= target_size:
