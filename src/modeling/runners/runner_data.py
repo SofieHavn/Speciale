@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from pathlib import Path
+import random
 
 import pandas as pd
 import torchvision.transforms as transforms
@@ -53,9 +54,10 @@ def _image_transforms(low_res_prob=0.0):
         transforms.RandomCrop(224, padding=4),
     ]
     if low_res_prob > 0.0:
+        target_size = random.randrange(60, 101, 4)
         low_res_simulation = transforms.Compose(
             [
-                transforms.Resize(50),
+                transforms.Resize(target_size),
                 transforms.Resize(224),
             ]
         )

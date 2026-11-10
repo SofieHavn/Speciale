@@ -10,7 +10,6 @@ from config import HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.models.consistency_aware import ConsistencyAware
 from modeling.models.simple_hierarchical import SimpleHierarchical
 from modeling.models.vanilla_single import VanillaSingle
-from modeling.models.vanilla_single_small import VanillaSingleSmall
 from modeling.runners.runner_data import load_runner_data
 from modeling.train.ca_train import ConsistencyAwareTrainer
 from modeling.train.vanilla_single_train import VanillaSingleTrainer
@@ -88,7 +87,7 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
         model = VanillaSingle(backbone, data.class_counts).to(device)
         model_name = "vanilla_single"
     elif model_type == "vanilla_small":
-        model = VanillaSingleSmall(backbone, data.class_counts).to(device)
+        model = VanillaSingle(backbone, data.class_counts).to(device)
         model_name = "vanilla_single_small"
     elif model_type == "spicy":
         model = SimpleHierarchical(
