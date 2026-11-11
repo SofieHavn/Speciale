@@ -18,7 +18,7 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --epochs 100 \
-    --resume_epoch 33 \
+    --resume_epoch 45 \
     --run-id ca_100_epochs \
     --analyze \
     --test \
