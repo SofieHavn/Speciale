@@ -84,4 +84,7 @@ class HierarchicalTrainingDataset(Dataset):
                 self.normalized_mappings[level]["<UNK>"],
             )
 
-        return image, targets, image_path
+        return image, targets, {
+            "image_path": image_path,
+            "bbox": bbox,
+        }
