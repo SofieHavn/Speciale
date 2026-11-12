@@ -1,6 +1,6 @@
 #!/bin/bash
 #SBATCH --job-name=plot_results
-#SBATCH --output=/plot_results_%j.out
+#SBATCH --output=plot_results_%j.out
 #SBATCH --error=plot_results_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
