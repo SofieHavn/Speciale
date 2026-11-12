@@ -20,6 +20,6 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --skip_training \
     --run-id vanilla_100_epochs \
     --analyze \
-    --test \
+    --test 
 
 
