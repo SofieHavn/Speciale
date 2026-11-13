@@ -6,14 +6,15 @@ import pandas as pd
 
 CLASS_LEVELS = ("order", "family", "genus", "species")
 TEST_DATASET_LABELS = {
-	"bjerge": "Bjerge test",
-	"cnw": "CNW test",
-	"cnw_discard": "CNW discard test",
-	"cnw_resize": "CNW resize test",
+	"bjerge_pad": "Bjerge (pad)",
+	"bjerge_resize": "Bjerge (resize)",
+	"cnw_pad": "CNW (pad)",
+	"cnw_discard": "CNW (discard)",
+	"cnw_resize": "CNW (resize)",
 	"gbif": "GBIF test",
-	"ip102": "IP102 test",
-	"ip102_discard": "IP102 discard test",
-	"ip102_resize": "IP102 resize test",
+	"ip102_pad": "IP102 (pad)",
+	"ip102_discard": "IP102 (discard)",
+	"ip102_resize": "IP102 (resize)",
 }
 VALIDATION_SUBSET_LABELS = {
 	"bjerge_species": "Validation subset: Bjerge species",
