@@ -1,12 +1,12 @@
 #!/bin/bash
-#SBATCH --job-name=vanilla_single
-#SBATCH --output=vanilla_single_small_%j.out
-#SBATCH --error=vanilla_single_small_%j.err
+#SBATCH --job-name=vanilla_small
+#SBATCH --output=/home/wzp568/logs/vanilla_small_%j.out
+#SBATCH --error=/home/wzp568/logs/vanilla_small_%j.err
 #SBATCH --time=48:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:titanrtx:1
+#SBATCH --gres=gpu:a100:1
 
 cd /home/gdx888/Speciale
 
@@ -18,6 +18,7 @@ python -u src/modeling/runners/vanilla_single_runner.py \
     --domain plants \
     --model vanilla_small \
     --num_workers 4 \
+    --resume_epoch 20 \
     --epochs 100 \
     --run-id small_100_epochs \
     --analyze \

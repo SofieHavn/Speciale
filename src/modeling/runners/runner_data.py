@@ -189,7 +189,7 @@ def _build_test_datasets(
         )
         bjerge_key_columns, bjerge_keys = _row_keys(bjerge_dataset)
         bjerge_valid_keys = {bjerge_keys[index] for index in bjerge_indices}
-        add_variant("bjerge", bjerge_dataset, bjerge_indices)
+        add_variant("bjerge_pad", bjerge_dataset, bjerge_indices)
 
         bjerge_resize = Bjerge(
             BjergePreparationStrategy(
@@ -214,7 +214,7 @@ def _build_test_datasets(
         ip102_indices = filter_unseen_species(ip102_dataset, mappings, "IP102")
         ip102_key_columns, ip102_keys = _row_keys(ip102_dataset)
         ip102_valid_keys = {ip102_keys[index] for index in ip102_indices}
-        add_variant("ip102", ip102_dataset, ip102_indices)
+        add_variant("ip102_pad", ip102_dataset, ip102_indices)
 
         for variant, strategy_name in (
             ("ip102_resize", "resize_and_crop"),
@@ -249,7 +249,7 @@ def _build_test_datasets(
             pd.DataFrame(cnw_indices).to_csv(cnw_cache)
         cnw_key_columns, cnw_keys = _row_keys(cnw_dataset)
         cnw_valid_keys = {cnw_keys[index] for index in cnw_indices}
-        add_variant("cnw", cnw_dataset, cnw_indices)
+        add_variant("cnw_pad", cnw_dataset, cnw_indices)
 
         for variant, strategy_name in (
             ("cnw_resize", "resize_and_crop"),
