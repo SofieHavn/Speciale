@@ -42,6 +42,11 @@ def _build_parser(model_choices):
     parser.add_argument("--analyze", action="store_true", default=False)
     parser.add_argument("--test", action="store_true")
     parser.add_argument(
+        "--compare-ca-predictions",
+        action="store_true",
+        help="Compare raw and ensembled CA metrics on the GBIF test set, without training.",
+    )
+    parser.add_argument(
         "--run-id",
         type=str,
         required=True,
@@ -125,6 +130,13 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
 def run_training_runner(model_choices=None):
     args = _build_parser(model_choices).parse_args()
     model_type = args.model if model_choices else "ca"
+    if args.compare_ca_predictions:
+        if model_type != "ca":
+            raise ValueError("--compare-ca-predictions is only supported for CA.")
+        if not args.skip_training or not args.test:
+            raise ValueError(
+                "--compare-ca-predictions requires both --skip_training and --test."
+            )
     args.low_res_prob = 0.3 if model_type == "vanilla_small" else 0.0 # this downsamples some of the images before upsampling them to simulate low-resolution images
     data = load_runner_data(
         args,
@@ -175,6 +187,25 @@ def run_training_runner(model_choices=None):
         evaluate_at, training_history = trainer.load_for_evaluation(
             args.evaluate_at_epoch
         )
+
+    if args.compare_ca_predictions:
+        if "gbif" not in data.test_loaders:
+            raise ValueError("GBIF test loader was not created.")
+        comparison = trainer.compare_prediction_modes(data.test_loaders["gbif"])
+        metric_names = (
+            "order_acc",
+            "family_acc",
+            "genus_acc",
+            "species_acc",
+            "fpa",
+            "tice",
+            "wap",
+        )
+        for mode, metrics in comparison.items():
+            print(f"\nGBIF metrics using {mode} predictions (checkpoint epoch {evaluate_at})")
+            for name in metric_names:
+                print(f"{name:<12} {metrics[name].item():.4f}")
+        return
 
     print("Evaluating on validation set")
     val_history = trainer.evaluate(data.valloader, evaluate_at)

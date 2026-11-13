@@ -8,6 +8,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from modeling.models.consistency_aware import CAFL
+from modeling.metrics.metrics import HierarchicalMetricSuite
 from modeling.train.abstract_trainer import AbstractTrainer
 
 class ConsistencyAwareTrainer(AbstractTrainer):
@@ -54,11 +55,40 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         return self._apply_test_time_ensemble(preds, temperature=2.0)
 
     @torch.no_grad()
+    def compare_prediction_modes(self, dataloader):
+        """Return raw and ensembled metrics on the same evaluation batches."""
+        self.model.eval()
+        raw_metrics = HierarchicalMetricSuite(
+            self.device,
+            dict(self.model.class_count_dict),
+            self.metrics.prediction_tree_tensor,
+        )
+        ensemble_metrics = HierarchicalMetricSuite(
+            self.device,
+            dict(self.model.class_count_dict),
+            self.metrics.prediction_tree_tensor,
+        )
+
+        for inputs, targets, _ in dataloader:
+            inputs = inputs.to(self.device)
+            targets = {
+                level: target.to(self.device)
+                for level, target in targets.items()
+            }
+            predictions = self.model(inputs)
+            loss = self._compute_loss(predictions, targets)
+            raw_metrics.update(predictions, targets, loss)
+            ensemble_predictions = self._apply_test_time_ensemble(predictions)
+            ensemble_metrics.update(ensemble_predictions, targets, loss)
+
+        return {
+            "raw": raw_metrics.compute(),
+            "ensemble": ensemble_metrics.compute(),
+        }
+
+    @torch.no_grad()
     def _apply_test_time_ensemble(self, preds_dict, temperature=2.0):
-        """
-        Applies Eq. 11 from the paper. 
-        Converts logits to probabilities and ensembles parent predictions with induced child predictions.
-        """
+        """Apply Eq. 11 by averaging parent and temperature-scaled induced probabilities."""
         ensembled_preds = {}
         
         # Logits for the 4 levels
@@ -79,19 +109,15 @@ class ConsistencyAwareTrainer(AbstractTrainer):
             # Shape: (Num_Parent_Classes, Num_Child_Classes)
             H = self.cafl_criterion.H_matrices[k]
             
-            # 1. Standard Parent Probabilities (First half of Eq. 11)
-            P_parent = F.softmax(parent_logits, dim=-1)
-            
-            # 2. Induced Parent Probabilities (Second half of Eq. 11)
-            # child_logits @ H.T sums the child logits into the parent's shape
-            induced_logits = child_logits @ H.T
-            P_induced = F.softmax(induced_logits / temperature, dim=-1)
-            # diff ensemble version: Aggregate temperature-scaled child probabilities by parent.
-            #P_child = F.softmax(child_logits / temperature, dim=-1)
-            #P_induced = P_child @ H.T
-            
-            # 3. Final Ensemble (Eq. 11)
-            ensembled_preds[level_name] = 0.5 * (P_parent + P_induced)
+            parent_probabilities = F.softmax(parent_logits, dim=-1)
+            induced_parent_logits = child_logits @ H.T
+            induced_probabilities = F.softmax(
+                induced_parent_logits / temperature,
+                dim=-1,
+            )
+            ensembled_preds[level_name] = 0.5 * (
+                parent_probabilities + induced_probabilities
+            )
             
         # For the final level (Species), we just apply standard Softmax since it has no children
         ensembled_preds['species'] = F.softmax(logits[3], dim=-1)
