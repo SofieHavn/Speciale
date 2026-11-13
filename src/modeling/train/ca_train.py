@@ -8,6 +8,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from modeling.models.consistency_aware import CAFL
+from modeling.metrics.metrics import HierarchicalMetricSuite
 from modeling.train.abstract_trainer import AbstractTrainer
 
 class ConsistencyAwareTrainer(AbstractTrainer):
@@ -52,6 +53,38 @@ class ConsistencyAwareTrainer(AbstractTrainer):
 
     def _prepare_predictions_for_metrics(self, preds):
         return self._apply_test_time_ensemble(preds, temperature=2.0)
+
+    @torch.no_grad()
+    def compare_prediction_modes(self, dataloader):
+        """Return raw and ensembled metrics on the same evaluation batches."""
+        self.model.eval()
+        raw_metrics = HierarchicalMetricSuite(
+            self.device,
+            dict(self.model.class_count_dict),
+            self.metrics.prediction_tree_tensor,
+        )
+        ensemble_metrics = HierarchicalMetricSuite(
+            self.device,
+            dict(self.model.class_count_dict),
+            self.metrics.prediction_tree_tensor,
+        )
+
+        for inputs, targets, _ in dataloader:
+            inputs = inputs.to(self.device)
+            targets = {
+                level: target.to(self.device)
+                for level, target in targets.items()
+            }
+            predictions = self.model(inputs)
+            loss = self._compute_loss(predictions, targets)
+            raw_metrics.update(predictions, targets, loss)
+            ensemble_predictions = self._apply_test_time_ensemble(predictions)
+            ensemble_metrics.update(ensemble_predictions, targets, loss)
+
+        return {
+            "raw": raw_metrics.compute(),
+            "ensemble": ensemble_metrics.compute(),
+        }
 
     @torch.no_grad()
     def _apply_test_time_ensemble(self, preds_dict, temperature=2.0):
