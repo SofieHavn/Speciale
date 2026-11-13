@@ -7,7 +7,11 @@ import pandas as pd
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from modeling.plotting.plotting import ModelPlotter
-from modeling.plotting.tables import create_comparison_table, generate_latex_tables
+from modeling.plotting.tables import (
+    create_comparison_table,
+    create_gbif_model_comparison_table,
+    generate_latex_tables,
+)
 
 
 def find_run_directories(results_root, run_ids):
@@ -305,6 +309,14 @@ def main():
         print(f"Saved {comparison_table}")
     else:
         print("No evaluation history CSVs found for the requested runs.")
+
+    gbif_comparison_table = create_gbif_model_comparison_table(
+        run_directories,
+        output_root,
+        domain=args.domain,
+    )
+    if gbif_comparison_table is not None:
+        print(f"Saved {gbif_comparison_table}")
 
 
 if __name__ == "__main__":

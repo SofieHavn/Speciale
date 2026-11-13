@@ -471,8 +471,8 @@ class DatasetDescriber:
         print("\n=== Dataset Summary ===")
         print(pd.Series(self.dataset_summary()).to_string())
 
-        print("\n=== Image Size Distribution (pixels) before padding no bins ===")
-        print(self.image_size_distribution(before_padding=True, bin=False).to_string(index=False))
+        #print("\n=== Image Size Distribution (pixels) before padding no bins ===")
+        #print(self.image_size_distribution(before_padding=True, bin=False).to_string(index=False))
 
         print("\n=== Image Size Distribution (pixels) before padding ===")
         print(self.image_size_distribution(before_padding=True, bin=True).to_string(index=False))

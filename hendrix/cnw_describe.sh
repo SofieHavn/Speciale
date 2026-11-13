@@ -14,6 +14,14 @@ cd "$SLURM_SUBMIT_DIR"
 module load python/3.10.18
 source .venv/bin/activate
 
+echo "Starting GBIF description"
+echo "Job ID: $SLURM_JOB_ID"
+echo "Node: $(hostname)"
+
+python -u src/dataset_creation/scripts/data_description/gbif_describer.py --environment hendrix --domain plants
+
+echo "GBIF description completed"
+
 echo "Starting CropAndWeed description"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"

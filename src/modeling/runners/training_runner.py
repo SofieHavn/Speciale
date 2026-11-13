@@ -178,10 +178,10 @@ def run_training_runner(model_choices=None):
 
     print("Evaluating on validation set")
     val_history = trainer.evaluate(data.valloader, evaluate_at)
-    test_subset_histories = {
-        name: trainer.evaluate(loader, evaluate_at)
-        for name, loader in data.subset_test_loaders.items()
-    }
+    test_subset_histories = {}
+    for name, loader in data.subset_test_loaders.items():
+        print(f"Evaluating on shared-species subset: {name}")
+        test_subset_histories[name] = trainer.evaluate(loader, evaluate_at)
 
     if args.analyze:
         print("\nRunning model analysis...")
@@ -196,10 +196,10 @@ def run_training_runner(model_choices=None):
                 f"{dataset_key}_test",
             )
 
-    test_histories = {
-        dataset_key: trainer.evaluate(loader, evaluate_at)
-        for dataset_key, loader in data.test_loaders.items()
-    }
+    test_histories = {}
+    for dataset_key, loader in data.test_loaders.items():
+        print(f"Evaluating on test set: {dataset_key}")
+        test_histories[dataset_key] = trainer.evaluate(loader, evaluate_at)
     trainer.save_evaluation_histories(
         val_history,
         training_history,

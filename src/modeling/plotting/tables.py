@@ -6,14 +6,15 @@ import pandas as pd
 
 CLASS_LEVELS = ("order", "family", "genus", "species")
 TEST_DATASET_LABELS = {
-	"bjerge": "Bjerge test",
-	"cnw": "CNW test",
-	"cnw_discard": "CNW discard test",
-	"cnw_resize": "CNW resize test",
+	"bjerge_pad": "Bjerge (pad)",
+	"bjerge_resize": "Bjerge (resize)",
+	"cnw_pad": "CNW (pad)",
+	"cnw_discard": "CNW (discard)",
+	"cnw_resize": "CNW (resize)",
 	"gbif": "GBIF test",
-	"ip102": "IP102 test",
-	"ip102_discard": "IP102 discard test",
-	"ip102_resize": "IP102 resize test",
+	"ip102_pad": "IP102 (pad)",
+	"ip102_discard": "IP102 (discard)",
+	"ip102_resize": "IP102 (resize)",
 }
 VALIDATION_SUBSET_LABELS = {
 	"bjerge_species": "Validation subset: Bjerge species",
@@ -26,6 +27,12 @@ METRIC_COLUMNS = (
 	"fpa",
 	"tice",
 	"wap",
+)
+GBIF_MODEL_LABELS = (
+	("vanilla_single", "Vanilla single"),
+	("vanilla_single_small", "Vanilla small"),
+	("simple_hierarchical", "Simple hierarchical"),
+	("consistency_aware", "Context aware"),
 )
 
 
@@ -302,6 +309,65 @@ def create_comparison_table(run_directories, output_dir, domain):
 	return output_path
 
 
+def create_gbif_model_comparison_table(run_directories, output_dir, domain):
+	model_runs = {}
+	for model_name, run_id, results_dir in run_directories:
+		if model_name not in dict(GBIF_MODEL_LABELS):
+			continue
+		if model_name in model_runs:
+			raise ValueError(
+				f"Multiple runs selected for {model_name}; select one run per model."
+			)
+		model_runs[model_name] = (run_id, Path(results_dir))
+
+	if any(model_name not in model_runs for model_name, _ in GBIF_MODEL_LABELS):
+		return None
+
+	rows = []
+	for model_name, display_name in GBIF_MODEL_LABELS:
+		run_id, results_dir = model_runs[model_name]
+		csv_path = results_dir / "test_history_gbif.csv"
+		if not csv_path.is_file():
+			raise FileNotFoundError(
+				f"GBIF test metrics missing for {display_name} run {run_id}: {csv_path}"
+			)
+		dataframe = pd.read_csv(csv_path)
+		if dataframe.empty:
+			raise ValueError(f"GBIF test metrics are empty: {csv_path}")
+
+		latest = dataframe.iloc[-1]
+		rows.append({
+			"Model": display_name,
+			**{
+				metric: latest[metric] if metric in dataframe.columns else pd.NA
+				for metric in METRIC_COLUMNS
+			},
+		})
+
+	table = pd.DataFrame(rows).rename(
+		columns={
+			"order_acc": "Order Acc.",
+			"family_acc": "Family Acc.",
+			"genus_acc": "Genus Acc.",
+			"species_acc": "Species Acc.",
+			"fpa": "FPA",
+			"tice": "TICE",
+			"wap": "wAP",
+		}
+	)
+	output_dir = Path(output_dir)
+	output_dir.mkdir(parents=True, exist_ok=True)
+	output_path = output_dir / "gbif_test_model_comparison.tex"
+	_write_latex_table(
+		table,
+		output_path,
+		caption=f"{domain.title()} domain: model evaluation metrics on the GBIF test set",
+		label=f"tab:{domain}-gbif-test-model-comparison",
+		float_format="%.3f".__mod__,
+	)
+	return output_path
+
+
 def generate_latex_tables(results_dir, output_dir=None, top_n=20, dataset_key="val"):
 	results_dir = Path(results_dir)
 	output_dir = Path(output_dir) if output_dir else results_dir
@@ -334,7 +400,43 @@ def main():
 	parser.add_argument("--results_dir", type=Path, required=True)
 	parser.add_argument("--output_dir", type=Path, default=None)
 	parser.add_argument("--top_n", type=int, default=20)
+	parser.add_argument(
+		"--gbif-model-run-ids",
+		nargs=4,
+		metavar=("VANILLA", "VANILLA_SMALL", "SIMPLE_HIERARCHICAL", "CONTEXT_AWARE"),
+		help=(
+			"Generate only the GBIF test comparison table, using one run ID for "
+			"each model in the displayed order."
+		),
+	)
+	parser.add_argument(
+		"--domain",
+		choices=["plants", "insects"],
+		default="insects",
+		help="Domain used in the table caption and label.",
+	)
 	args = parser.parse_args()
+
+	if args.gbif_model_run_ids:
+		model_runs = [
+			(
+				model_name,
+				run_id,
+				args.results_dir / model_name / run_id,
+			)
+			for (model_name, _), run_id in zip(
+				GBIF_MODEL_LABELS,
+				args.gbif_model_run_ids,
+			)
+		]
+		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
+		output_path = create_gbif_model_comparison_table(
+			model_runs,
+			output_dir,
+			args.domain,
+		)
+		print(f"Saved {output_path}")
+		return
 
 	for output_path in generate_latex_tables(
 		args.results_dir,
