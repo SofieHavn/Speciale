@@ -35,6 +35,18 @@ GBIF_MODEL_LABELS = (
 	("consistency_aware", "Context aware"),
 )
 
+# TODO: unsure about current names
+TEST_HISTORY_KEYS = {
+	"gbif_test": "gbif",
+	"bjerge_test": "bjerge_pad",
+	"ip102_pad_test": "ip102_pad",
+	"ip102_discard_test": "ip102_discard",
+	"ip102_resize_test": "ip102_resize",
+	"cnw_pad_test": "cnw_pad",
+	"cnw_discard_test": "cnw_discard",
+	"cnw_resize_test": "cnw_resize",
+}
+
 
 def _write_latex_table(dataframe, output_path, caption, label, float_format):
 	def escape_latex(value):
@@ -309,7 +321,12 @@ def create_comparison_table(run_directories, output_dir, domain):
 	return output_path
 
 
-def create_gbif_model_comparison_table(run_directories, output_dir, domain):
+def create_gbif_model_comparison_table(
+	run_directories,
+	output_dir,
+	domain,
+	dataset="gbif_test",
+):
 	model_runs = {}
 	for model_name, run_id, results_dir in run_directories:
 		if model_name not in dict(GBIF_MODEL_LABELS):
@@ -324,9 +341,19 @@ def create_gbif_model_comparison_table(run_directories, output_dir, domain):
 		return None
 
 	rows = []
+	history_key = TEST_HISTORY_KEYS.get(dataset, dataset.removesuffix("_test"))
+	dataset_label = TEST_DATASET_LABELS.get(
+		history_key,
+		f"{history_key.replace('_', ' ').title()} test",
+	)
+	dataset_set_label = (
+		dataset_label
+		if dataset_label.lower().endswith("test")
+		else f"{dataset_label} test"
+	)
 	for model_name, display_name in GBIF_MODEL_LABELS:
 		run_id, results_dir = model_runs[model_name]
-		csv_path = results_dir / "test_history_gbif.csv"
+		csv_path = results_dir / f"test_history_{history_key}.csv"
 		if not csv_path.is_file():
 			raise FileNotFoundError(
 				f"GBIF test metrics missing for {display_name} run {run_id}: {csv_path}"
@@ -357,12 +384,15 @@ def create_gbif_model_comparison_table(run_directories, output_dir, domain):
 	)
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
-	output_path = output_dir / "gbif_test_model_comparison.tex"
+	output_path = output_dir / f"{dataset}_model_comparison.tex"
 	_write_latex_table(
 		table,
 		output_path,
-		caption=f"{domain.title()} domain: model evaluation metrics on the GBIF test set",
-		label=f"tab:{domain}-gbif-test-model-comparison",
+		caption=(
+			f"{domain.title()} domain: model evaluation metrics on the "
+			f"{dataset_set_label} set"
+		),
+		label=f"tab:{domain}-{dataset}-model-comparison",
 		float_format="%.3f".__mod__,
 	)
 	return output_path
@@ -415,6 +445,11 @@ def main():
 		default="insects",
 		help="Domain used in the table caption and label.",
 	)
+	parser.add_argument(
+		"--dataset",
+		default="gbif_test",
+		help="Test dataset to compare (default: gbif_test).",
+	)
 	args = parser.parse_args()
 
 	if args.gbif_model_run_ids:
@@ -434,6 +469,7 @@ def main():
 			model_runs,
 			output_dir,
 			args.domain,
+			dataset=args.dataset,
 		)
 		print(f"Saved {output_path}")
 		return

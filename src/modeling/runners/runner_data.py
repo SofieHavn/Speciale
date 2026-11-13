@@ -156,6 +156,7 @@ def _build_test_datasets(
     batch_size,
     num_workers,
     evaluation_transform,
+    gbif_only=False,
 ):
     raw_datasets = {}
     test_loaders = {}
@@ -175,7 +176,7 @@ def _build_test_datasets(
             len(indices) if indices is not None else len(dataset.strategy.df)
         )
 
-    if domain == "insects":
+    if not gbif_only and domain == "insects":
         bjerge_strategy = BjergePreparationStrategy(
             str(paths["bjerge_images"]),
             str(paths["bjerge_hierarchy"]),
@@ -232,7 +233,7 @@ def _build_test_datasets(
                 dataset,
                 _variant_indices(dataset, ip102_key_columns, ip102_valid_keys),
             )
-    else:
+    elif not gbif_only:
         cnw_dataset = CropAndWeed(
             CropAndWeedPreparationStrategy(
                 str(paths["cnw_bboxes"]),
@@ -341,7 +342,9 @@ def load_runner_data(args, include_ca_metadata=False):
     paths = _dataset_paths(args.domain, external_dir)
     test_datasets = {}
     if args.test:
-        if args.domain == "insects":
+        if getattr(args, "compare_ca_predictions", False):
+            test_datasets = {}
+        elif args.domain == "insects":
             test_datasets = {
                 "Bjerge": {
                     "image_dir": paths["bjerge_images"],
@@ -444,6 +447,7 @@ def load_runner_data(args, include_ca_metadata=False):
             batch_size,
             args.num_workers,
             evaluation_transform,
+            gbif_only=getattr(args, "compare_ca_predictions", False),
         )
 
     return RunnerData(
