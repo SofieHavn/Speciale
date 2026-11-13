@@ -1,29 +1,28 @@
 #!/bin/bash
 #SBATCH --job-name=plot_results
-#SBATCH --output=/home/wzp568/logs/plot_results_%j.out
-#SBATCH --error=/home/wzp568/logs/plot_results_%j.err
+#SBATCH --output=plot_results_%j.out
+#SBATCH --error=plot_results_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
-#SBATCH --gres=gpu:a100:1
 
 
 set -euo pipefail
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 
-export XDG_CACHE_HOME=/tmp/wzp568_cache
-mkdir -p /tmp/wzp568_cache
+export XDG_CACHE_HOME=/tmp/gdx888_cache
+mkdir -p /tmp/gdx888_cache
 export MPLBACKEND=Agg
 
-RESULTS_DIR=/home/wzp568/insects/analysis_results
+RESULTS_DIR=/home/gdx888/plants/analysis_results
 OUTPUT_DIR="$RESULTS_DIR/plots"
-GBIF_REFERENCE=/home/wzp568/insects/train_moved.csv
-RUN_IDS=(100_epochs spicy_100_epochs)
+GBIF_REFERENCE=/home/gdx888/plants/train_moved.csv
+RUN_IDS=(vanilla_100_epochs)
 
 dataset_inputs_exist() {
   local dataset_key="$1"
@@ -66,12 +65,13 @@ plot_dataset() {
     --results_dir "$RESULTS_DIR" \
     --output_dir "$OUTPUT_DIR" \
     --run-ids "${RUN_IDS[@]}" \
-    --domain insects \
+    --domain plants \
     --dataset_key "$dataset_key" \
     --gbif_reference_csv "$GBIF_REFERENCE" \
     --confusion_species "$confusion_species"
 }
 
-plot_dataset gbif_test "Xylocopa iris"
-plot_dataset ip102_test "Agrotis segetum"
-plot_dataset bjerge_test "Bombus terrestris"
+plot_dataset cnw_test "Avena fatua"
+plot_dataset gbif_test "Avena fatua"
+#plot_dataset ip102_test "Agrotis segetum"
+#plot_dataset bjerge_test "Bombus terrestris"

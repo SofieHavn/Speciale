@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=lifestage_distribution
-#SBATCH --output=/home/%u/logs/lifestage_distribution_%j.out
-#SBATCH --error=/home/%u/logs/lifestage_distribution_%j.err
+#SBATCH --output=lifestage_distribution_%j.out
+#SBATCH --error=lifestage_distribution_%j.err
 #SBATCH --time=00:30:00
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=2G
