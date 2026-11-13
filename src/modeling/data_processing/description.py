@@ -474,12 +474,6 @@ class DatasetDescriber:
         #print("\n=== Image Size Distribution (pixels) before padding no bins ===")
         #print(self.image_size_distribution(before_padding=True, bin=False).to_string(index=False))
 
-        print("\n=== Image Size Distribution (pixels) before padding ===")
-        print(self.image_size_distribution(before_padding=True, bin=True).to_string(index=False))
-
-        print("\n=== Image Size Distribution (pixels) after padding ===")
-        print(self.image_size_distribution(before_padding=False, bin=True).to_string(index=False))
-
         print("\n=== Taxonomic Coverage ===")
         print(self.taxonomy_summary().to_string())
 
@@ -494,6 +488,13 @@ class DatasetDescriber:
 
         print("\n=== Per-Class Counts ===")
         self.sample_count()
+
+        print("\n=== Image Size Distribution (pixels) before padding ===")
+        print(self.image_size_distribution(before_padding=True, bin=True).to_string(index=False))
+
+        print("\n=== Image Size Distribution (pixels) after padding ===")
+        print(self.image_size_distribution(before_padding=False, bin=True).to_string(index=False))
+
 
 
 
