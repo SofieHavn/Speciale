@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #SBATCH --job-name=combine_grad_cam
-#SBATCH --output=/home/%u/logs/combine_grad_cam_%j.out
-#SBATCH --error=/home/%u/logs/combine_grad_cam_%j.err
+#SBATCH --output=combine_grad_cam_%j.out
+#SBATCH --error=combine_grad_cam_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G

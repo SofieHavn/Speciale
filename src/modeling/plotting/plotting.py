@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 import torch
 from PIL import Image
+import re
 
 PROJECT_SRC = Path(__file__).resolve().parents[2]
 if str(PROJECT_SRC) not in sys.path:
@@ -79,6 +80,31 @@ class ModelPlotter:
             (224, 224),
             resample=Image.Resampling.BILINEAR,
         )
+    @staticmethod
+    def _load_plot_image(image_path, bbox=None):
+        with Image.open(image_path) as image:
+            image = image.convert("RGB")
+
+            if isinstance(bbox, str) and bbox.startswith("Bbox("):
+                coordinates = {
+                    key: int(value)
+                    for key, value in re.findall(
+                        r"(left|top|right|bottom)=(-?\d+)",
+                        bbox
+                    )
+                }
+
+                if set(coordinates) != {"left", "top", "right", "bottom"}:
+                    raise ValueError(f"Invalid bbox: {bbox}")
+
+                image = image.crop((
+                    coordinates["left"],
+                    coordinates["top"],
+                    coordinates["right"],
+                    coordinates["bottom"],
+                ))
+
+            return ModelPlotter._prepare_plot_image(image)
 
     def plot_training_history(self, history, filename="loss_curve.png"):
         if not history:
@@ -556,10 +582,15 @@ class ModelPlotter:
         )
         correct_by_class = {}
         if {"true_class_id", "image_path"}.issubset(correct_examples.columns):
+            columns = ["image_path"]
+
+            if "bbox" in correct_examples.columns:
+                columns.append("bbox")
+
             correct_by_class = (
                 correct_examples.drop_duplicates("true_class_id")
-                .set_index("true_class_id")["image_path"]
-                .to_dict()
+                .set_index("true_class_id")[columns]
+                .to_dict("index")
             )
         if hardest_class_ids is not None:
             selected_class_ids = [
@@ -715,8 +746,13 @@ class ModelPlotter:
                 )
 
             try:
-                with Image.open(mistake["image_path"]) as image:
-                    left_axis.imshow(self._prepare_plot_image(image))
+                left_axis.imshow(
+                    self._load_plot_image(
+                        mistake["image_path"],
+                        mistake.get("bbox"),
+                    )
+                )
+                
                 left_axis.set_title(
                     f"Misclassified: {true_name} predicted as {predicted_name}",
                     color="#222222",
@@ -732,8 +768,9 @@ class ModelPlotter:
                 left_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             left_axis.axis("off")
 
-            correct_image_path = correct_by_class.get(predicted_class_id)
-            if correct_image_path is None:
+            correct_example = correct_by_class.get(predicted_class_id)
+
+            if correct_example is None:
                 gbif_image_path = gbif_paths.get(str(predicted_name).strip())
                 if gbif_image_path is not None:
                     try:
@@ -772,13 +809,14 @@ class ModelPlotter:
                     )
             else:
                 try:
-                    with Image.open(correct_image_path) as image:
-                        right_axis.imshow(self._prepare_plot_image(image))
-                    right_axis.set_title(
-                        f"Example of {predicted_name}",
-                        color="#222222",
-                        fontsize=12,
+                    right_axis.imshow(
+                        self._load_plot_image(
+                            correct_example["image_path"],
+                            correct_example.get("bbox"),
+                        )
                     )
+                    
+                    
                 except (OSError, TypeError, ValueError) as error:
                     right_axis.text(0.5, 0.5, f"Could not load image\n{error}", ha="center", va="center")
             right_axis.axis("off")
@@ -915,18 +953,20 @@ class ModelPlotter:
                 fontsize=10,
             )
             image_specs = (
-                (mistake["image_path"], None),
+                (mistake["image_path"], None, mistake.get("bbox")),
                 (
                     reference_paths.get(true_species),
                     f"GBIF: {true_species}",
+                    None,
                 ),
                 (
                     reference_paths.get(predicted_species),
                     f"GBIF prediction: {predicted_species}",
+                    None,
                 ),
             )
 
-            for axis, (image_path, title) in zip(row_axes, image_specs):
+            for axis, (image_path, title, bbox) in zip(row_axes, image_specs):
                 axis.axis("off")
                 if title is not None:
                     axis.set_xlabel(title, fontsize=9, labelpad=5)
@@ -941,8 +981,9 @@ class ModelPlotter:
                     )
                     continue
                 try:
-                    with Image.open(image_path) as image:
-                        axis.imshow(self._prepare_plot_image(image))
+                    axis.imshow(
+                        self._load_plot_image(image_path, bbox)
+                    )
                 except (OSError, TypeError, ValueError) as error:
                     axis.text(
                         0.5,

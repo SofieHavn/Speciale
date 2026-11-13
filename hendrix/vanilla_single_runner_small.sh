@@ -8,14 +8,14 @@
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:a100:1
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
-    --domain insects \
+    --domain plants \
     --model vanilla_small \
     --num_workers 4 \
     --resume_epoch 20 \
