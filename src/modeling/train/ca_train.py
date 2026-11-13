@@ -86,6 +86,9 @@ class ConsistencyAwareTrainer(AbstractTrainer):
             # child_logits @ H.T sums the child logits into the parent's shape
             induced_logits = child_logits @ H.T
             P_induced = F.softmax(induced_logits / temperature, dim=-1)
+            # diff ensemble version: Aggregate temperature-scaled child probabilities by parent.
+            #P_child = F.softmax(child_logits / temperature, dim=-1)
+            #P_induced = P_child @ H.T
             
             # 3. Final Ensemble (Eq. 11)
             ensembled_preds[level_name] = 0.5 * (P_parent + P_induced)
