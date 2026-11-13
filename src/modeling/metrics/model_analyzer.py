@@ -13,12 +13,19 @@ class ModelAnalyzer:
 
     def reset(self):
         self.image_paths = []
+        self.bboxes = []
         self.predictions = {level: [] for level in self.levels}
         self.targets = {level: [] for level in self.levels}
 
     @torch.no_grad()
-    def update(self, preds, targets, image_paths):
-        self.image_paths.extend(image_paths)
+    def update(self, preds, targets, metadata):
+        self.image_paths.extend(
+            item["image_path"] for item in metadata
+        )
+        self.bboxes.extend(
+            item["bbox"] for item in metadata
+        )
+
         for level in self.levels:
             predicted = preds[level].argmax(dim=1)
 
@@ -129,6 +136,7 @@ class ModelAnalyzer:
         return pd.DataFrame({
             "dataset_index": range(len(y_true)),
             "image_path": self.image_paths,
+            "bbox": self.bboxes,
             "true_class_id": y_true,
             "predicted_class_id": y_pred
         }).query("true_class_id != predicted_class_id")
@@ -140,6 +148,7 @@ class ModelAnalyzer:
         return pd.DataFrame({
             "dataset_index": range(len(y_true)),
             "image_path": self.image_paths,
+            "bbox": self.bboxes,
             "true_class_id": y_true,
         }).loc[y_true == y_pred]
 

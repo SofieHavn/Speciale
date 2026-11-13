@@ -5,6 +5,7 @@ import pandas as pd
 import torchvision.transforms as transforms
 import torchvision.transforms.functional as TF
 from torch.utils.data import DataLoader, Subset
+from torch.utils.data._utils.collate import default_collate
 
 from config import HENDRIX_USERS, LOCAL_USER_PATHS
 from modeling.data_processing.datasets import (
@@ -80,6 +81,14 @@ def _image_transforms(low_res_prob=0.0):
         ]
     )
     return training_transform, evaluation_transform
+def collate_fn(batch):
+    images, targets, metadata = zip(*batch)
+
+    return (
+        default_collate(images),
+        default_collate(targets),
+        list(metadata),
+    )
 
 
 def _make_loader(dataset, mappings, transform, batch_size, num_workers, shuffle=False):
@@ -94,6 +103,8 @@ def _make_loader(dataset, mappings, transform, batch_size, num_workers, shuffle=
         shuffle=shuffle,
         num_workers=num_workers,
         drop_last=shuffle,
+        collate_fn=collate_fn,
+
     )
 
 
@@ -276,6 +287,7 @@ def _build_test_datasets(
         shuffle=False,
         num_workers=num_workers,
         drop_last=False,
+        collate_fn=collate_fn
     )
     test_loaders["gbif"] = gbif_loader
     test_sizes["gbif"] = len(gbif_strategy.df)
@@ -302,6 +314,7 @@ def _build_test_datasets(
             shuffle=False,
             num_workers=num_workers,
             drop_last=False,
+            collate_fn=collate_fn
         )
         subset_test_sizes[subset_name] = len(indices)
 

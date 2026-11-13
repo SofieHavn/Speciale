@@ -128,8 +128,8 @@ module load python/3.10.18
 source "$VENV_PATH"
 
 GBIF_ROOT="${GBIF_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
-CNW_ROOT="${CNW_ROOT:-/home/${HENDRIX_USER}/cnw}"
-CNW_BBOX_ROOT="${CNW_BBOX_ROOT:-$CNW_ROOT/bboxes/Scientific}"
+CNW_ROOT="${CNW_ROOT:-/home/${HENDRIX_USER}/cnw2}"
+CNW_BBOX_ROOT="${CNW_BBOX_ROOT:-/home/${HENDRIX_USER}/cnw/bboxes/Scientific}"
 IP102_ROOT="${IP102_ROOT:-/home/${HENDRIX_USER}/ip102}"
 BJERGE_ROOT="${BJERGE_ROOT:-/home/${HENDRIX_USER}/bjerge}"
 MODEL_ROOT="${GRADCAM_MODEL_ROOT:-/home/${HENDRIX_USER}/${DOMAIN}}"
@@ -146,9 +146,10 @@ case "$DATASET" in
         HIERARCHY_PATH="$GBIF_ROOT/occurrences.csv"
         ;;
     cnw)
-        DATA_ROOT="$CNW_ROOT"
-        IMAGE_DIR="${CNW_IMAGE_ROOT:-$CNW_ROOT/split_images/val}/$SPECIES_DIR"
-        HIERARCHY_PATH="$CNW_ROOT/cnw_hierarchy_label.csv"
+        DATA_ROOT="/home/gdx888/cnw2"
+        IMAGE_DIR="/home/gdx888/cnw2"
+        HIERARCHY_PATH="/home/gdx888/Speciale/data/cnw/cnw_hierarchy_label_crop_or_weed.csv"
+        CNW_PREPARED_CSV="/home/gdx888/Speciale/data/cnw/prepared_data_cnw.csv"
         ;;
     ip102)
         DATA_ROOT="$IP102_ROOT"
@@ -227,14 +228,70 @@ else
     IMAGE_SEARCH_COMMAND=(find "$IMAGE_DIR" -maxdepth 1 -type f)
 fi
 
+# IMAGE_PATHS=()
+# while IFS= read -r candidate_path; do
+#     IMAGE_PATHS+=("$candidate_path")
+# done < <(
+#     "${IMAGE_SEARCH_COMMAND[@]}" \
+#         \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+#         -print | LC_ALL=C sort
+# )
 IMAGE_PATHS=()
-while IFS= read -r candidate_path; do
-    IMAGE_PATHS+=("$candidate_path")
-done < <(
-    "${IMAGE_SEARCH_COMMAND[@]}" \
-        \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
-        -print | LC_ALL=C sort
-)
+
+if [[ "$DATASET" == "cnw" ]]; then
+
+    mapfile -t IMAGE_PATHS < <(
+        python - "$SPECIES_NAME" "$HIERARCHY_PATH" \
+            "$CNW_PREPARED_CSV" "$IMAGE_DIR" <<'PY'
+import csv
+import os
+import sys
+
+species_name, hierarchy_path, prepared_path, image_dir = sys.argv[1:]
+
+# Find artens hierarchy ID
+with open(hierarchy_path, newline="") as f:
+    reader = csv.DictReader(f)
+    matches = [
+        row for row in reader
+        if row["species"].strip().casefold() == species_name.casefold()
+    ]
+
+if not matches:
+    sys.exit(f"Species not found in hierarchy: {species_name}")
+
+species_id = matches[0]["scientific_label_id"].strip()
+
+# Find billeder med bounding boxes for arten
+image_names = set()
+
+with open(prepared_path, newline="") as f:
+    reader = csv.DictReader(f)
+
+    for row in reader:
+        if row["hierarchy_id"].strip() == species_id:
+            image_names.add(os.path.basename(row["image_path"]))
+
+# Find billederne i CNW-mappen
+for name in sorted(image_names):
+    path = os.path.join(image_dir, name)
+
+    if os.path.isfile(path):
+        print(path)
+PY
+    )
+
+else
+
+    while IFS= read -r candidate_path; do
+        IMAGE_PATHS+=("$candidate_path")
+    done < <(
+        "${IMAGE_SEARCH_COMMAND[@]}" \
+            \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) \
+            -print | LC_ALL=C sort
+    )
+
+fi
 
 if (( IMAGE_INDEX_NUMBER >= ${#IMAGE_PATHS[@]} )); then
     echo "Image index $IMAGE_INDEX_NUMBER is out of range; found ${#IMAGE_PATHS[@]} supported image(s) in $IMAGE_DIR" >&2

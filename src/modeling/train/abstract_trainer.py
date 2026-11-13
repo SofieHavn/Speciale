@@ -127,7 +127,7 @@ class AbstractTrainer(ABC):
         if analyze:
             self.analyzer.reset()
 
-        for inputs, targets, image_paths in valloader:
+        for inputs, targets, metadata in valloader:
             inputs = inputs.to(self.device)
             targets = {
                 level: target.to(self.device)
@@ -138,7 +138,7 @@ class AbstractTrainer(ABC):
             metric_preds = self._prepare_predictions_for_metrics(preds)
             self.metrics.update(metric_preds, targets, loss)
             if analyze:
-                self.analyzer.update(metric_preds, targets, image_paths)
+                self.analyzer.update(metric_preds, targets, metadata)
 
         metrics = self.metrics.compute()
         if analyze:
