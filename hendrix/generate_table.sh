@@ -34,13 +34,6 @@ python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
   --domain insects \
-  --dataset ip102_resize \
-  --gbif-model-run-ids 100_epochs small_100_epochs spicy_100_epochs ca_100_epochs
-
-python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
-  --domain insects \
   --dataset ip102_discard \
   --gbif-model-run-ids 100_epochs small_100_epochs spicy_100_epochs ca_100_epochs
 
@@ -56,4 +49,11 @@ python -u src/modeling/plotting/tables.py \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
   --domain insects \
   --dataset bjerge_resize \
+  --gbif-model-run-ids 100_epochs small_100_epochs spicy_100_epochs ca_100_epochs
+
+python -u src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --domain insects \
+  --dataset ip102_resize \
   --gbif-model-run-ids 100_epochs small_100_epochs spicy_100_epochs ca_100_epochs
