@@ -22,7 +22,11 @@ export MPLBACKEND=Agg
 RESULTS_DIR=/home/gdx888/plants/analysis_results
 OUTPUT_DIR="$RESULTS_DIR/plots"
 GBIF_REFERENCE=/home/gdx888/plants/train_moved.csv
-RUN_IDS=(vanilla_100_epochs)
+if [[ $# -gt 0 ]]; then
+  RUN_IDS=("$@")
+else
+  RUN_IDS=(vanilla_100_epochs)
+fi
 
 dataset_inputs_exist() {
   local dataset_key="$1"
@@ -72,5 +76,5 @@ plot_dataset() {
 }
 
 plot_dataset gbif_test "Xylocopa iris"
-plot_dataset ip102_pad_test "Agrotis segetum"
-plot_dataset bjerge_test "Bombus terrestris"
+#plot_dataset ip102_pad_test "Agrotis segetum"
+#plot_dataset bjerge_test "Bombus terrestris"
