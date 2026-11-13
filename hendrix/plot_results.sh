@@ -13,7 +13,7 @@ set -euo pipefail
 cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/gdx888/.venv/bin/activate
+source .venv/bin/activate
 
 
 export XDG_CACHE_HOME=/tmp/gdx888_cache
