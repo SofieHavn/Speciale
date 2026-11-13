@@ -5,7 +5,6 @@
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
-#SBATCH --gres=gpu:a100:1
 
 
 set -euo pipefail
@@ -72,6 +71,7 @@ plot_dataset() {
     --confusion_species "$confusion_species"
 }
 
-plot_dataset gbif_test "Xylocopa iris"
-plot_dataset ip102_test "Agrotis segetum"
-plot_dataset bjerge_test "Bombus terrestris"
+plot_dataset cnw_test "Avena fatua"
+plot_dataset gbif_test "Avena fatua"
+#plot_dataset ip102_test "Agrotis segetum"
+#plot_dataset bjerge_test "Bombus terrestris"
