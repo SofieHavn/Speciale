@@ -20,4 +20,9 @@ python -u src/modeling/plotting/tables.py \
   --results_dir /home/gdx888/plants/analysis_results \
   --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --domain plants \
-  --gbif-model-run-ids ca_100_epochs vanilla_100_epochs small_100_epochs spicy_100_epochs
+  --gbif-model-run-ids vanilla_100_epochs small_100_epochs spicy_100_epochs ca_100_epochs
+
+
+FileNotFoundError: GBIF test metrics missing for Vanilla single run 
+
+ca_100_epochs: /home/gdx888/plants/analysis_results/vanilla_single/ca_100_epochs/test_history_gbif.csv
