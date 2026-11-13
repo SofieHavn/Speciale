@@ -76,5 +76,7 @@ plot_dataset() {
 }
 
 plot_dataset gbif_test "Xylocopa iris"
+plot_dataset gbif_test "Avena fatua"
+plot_dataset cnw_test "Avena fatua"
 #plot_dataset ip102_pad_test "Agrotis segetum"
 #plot_dataset bjerge_test "Bombus terrestris"
