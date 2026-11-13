@@ -47,6 +47,11 @@ def _build_parser(model_choices):
         help="Compare raw and ensembled CA metrics on the GBIF test set, without training.",
     )
     parser.add_argument(
+        "--disable-test-time-ensemble",
+        action="store_true",
+        help="Use raw CA predictions for validation, test metrics, and analysis.",
+    )
+    parser.add_argument(
         "--run-id",
         type=str,
         required=True,
@@ -85,6 +90,7 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
             run_id=args.run_id,
             hierarchy_matrices=data.hierarchy_matrices,
             sample_counts=data.sample_counts,
+            use_test_time_ensemble=not args.disable_test_time_ensemble,
         )
         return model_name, trainer
 
@@ -137,6 +143,8 @@ def run_training_runner(model_choices=None):
             raise ValueError(
                 "--compare-ca-predictions requires both --skip_training and --test."
             )
+    if args.disable_test_time_ensemble and model_type != "ca":
+        raise ValueError("--disable-test-time-ensemble is only supported for CA.")
     args.low_res_prob = 0.3 if model_type == "vanilla_small" else 0.0 # this downsamples some of the images before upsampling them to simulate low-resolution images
     data = load_runner_data(
         args,

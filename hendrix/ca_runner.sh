@@ -20,7 +20,7 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip_training \
-    --compare-ca-predictions \
+    --disable-test-time-ensemble \
     --run-id ca_100_epochs \
     --test
 

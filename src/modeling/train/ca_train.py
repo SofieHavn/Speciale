@@ -24,6 +24,7 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         sample_counts,
         patience: int = 10,
         min_delta: float = 0.01,
+        use_test_time_ensemble: bool = True,
     ):
         super().__init__(
             model,
@@ -39,6 +40,7 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         self.cafl_criterion = CAFL(hierarchy_matrices, sample_counts).to(self.device)
         self.alpha_de = 0.5
         self.beta_in = 0.5
+        self.use_test_time_ensemble = use_test_time_ensemble
 
     def _compute_loss(self, preds, targets) -> torch.Tensor:
         ce_losses = {
@@ -52,6 +54,8 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         return ce_loss_total + cafl_loss
 
     def _prepare_predictions_for_metrics(self, preds):
+        if not self.use_test_time_ensemble:
+            return preds
         return self._apply_test_time_ensemble(preds, temperature=2.0)
 
     @torch.no_grad()
