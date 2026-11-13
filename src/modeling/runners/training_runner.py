@@ -191,6 +191,8 @@ def run_training_runner(model_choices=None):
     if args.compare_ca_predictions:
         if "gbif" not in data.test_loaders:
             raise ValueError("GBIF test loader was not created.")
+        if not isinstance(trainer, ConsistencyAwareTrainer):
+            raise TypeError("CA prediction comparison requires the CA trainer.")
         comparison = trainer.compare_prediction_modes(data.test_loaders["gbif"])
         metric_names = (
             "order_acc",
