@@ -24,6 +24,9 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         sample_counts,
         patience: int = 10,
         min_delta: float = 0.01,
+        use_test_time_ensemble: bool = True,
+        alpha_de: float = 0.5,
+        beta_in: float = 0.5,
     ):
         super().__init__(
             model,
@@ -37,8 +40,10 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         )
         self.ce_criterion = nn.CrossEntropyLoss()
         self.cafl_criterion = CAFL(hierarchy_matrices, sample_counts).to(self.device)
-        self.alpha_de = 0.5
-        self.beta_in = 0.5
+        self.alpha_de = alpha_de
+        self.beta_in = beta_in
+        self.use_test_time_ensemble = use_test_time_ensemble
+        self.last_loss_components = None
 
     def _compute_loss(self, preds, targets) -> torch.Tensor:
         ce_losses = {
@@ -48,10 +53,33 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         ce_loss_total = torch.stack(list(ce_losses.values())).sum()
         logits = [preds[level] for level in self.levels]
         cafl_in, cafl_de = self.cafl_criterion(logits)
-        cafl_loss = self.alpha_de * cafl_de + self.beta_in * cafl_in
-        return ce_loss_total + cafl_loss
+        
+        weighted_loss_de = self.alpha_de * cafl_de
+        weighted_loss_in = self.beta_in * cafl_in
+        cafl_loss = weighted_loss_de + weighted_loss_in
+        
+        total_loss = ce_loss_total + cafl_loss
+        
+        self.last_loss_components = {
+            'loss_ce': self._to_number(ce_loss_total),
+            'loss_de': self._to_number(cafl_de),
+            'loss_in': self._to_number(cafl_in),
+            'weighted_loss_de': self._to_number(weighted_loss_de),
+            'weighted_loss_in': self._to_number(weighted_loss_in),
+            'loss_total': self._to_number(total_loss),
+        }
+        
+        return total_loss
+
+    @staticmethod
+    def _to_number(value):
+        if isinstance(value, torch.Tensor):
+            return value.detach().cpu().item()
+        return float(value)
 
     def _prepare_predictions_for_metrics(self, preds):
+        if not self.use_test_time_ensemble:
+            return preds
         return self._apply_test_time_ensemble(preds, temperature=2.0)
 
     @torch.no_grad()
@@ -123,3 +151,27 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         ensembled_preds['species'] = F.softmax(logits[3], dim=-1)
         
         return ensembled_preds
+
+    def _save_checkpoint(self, epoch, val_loss, is_best=False):
+        """Save checkpoint with loss components and hyperparameters."""
+        checkpoint = {
+            "epoch": epoch,
+            "model_state_dict": self.model.state_dict(),
+            "optimizer_state_dict": self.optimizer.state_dict(),
+            "scheduler_state_dict": self.scheduler.state_dict(),
+            "best_val_loss": self.best_val_loss,
+            "current_val_loss": val_loss,
+            "history": self.history,
+            "epochs_without_improvement": self.epochs_without_improvement,
+            "hyperparameters": {
+                "alpha_de": self.alpha_de,
+                "beta_in": self.beta_in,
+            },
+            "loss_components": self.last_loss_components,
+        }
+        prefix = "best_checkpoint" if is_best else "checkpoint"
+        checkpoint_path = self.checkpoint_dir / f"{prefix}_epoch_{epoch + 1}.pt"
+        torch.save(checkpoint, checkpoint_path)
+        label = "Best checkpoint" if is_best else "Checkpoint"
+        print(f"{label} saved at epoch {epoch + 1}")
+
