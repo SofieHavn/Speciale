@@ -35,6 +35,6 @@ for config in "${configs[@]}"; do
         --disable-test-time-ensemble \
         --alpha-de "$alpha" \
         --beta-in "$beta" \
-        --run-id "$run_id" \
+        --run-id "$run_id"
 done
 
