@@ -36,7 +36,5 @@ for config in "${configs[@]}"; do
         --alpha-de "$alpha" \
         --beta-in "$beta" \
         --run-id "$run_id" \
-        --analyze \
-        --test 
 done
 
