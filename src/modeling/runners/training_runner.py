@@ -52,6 +52,18 @@ def _build_parser(model_choices):
         help="Use raw CA predictions for validation, test metrics, and analysis.",
     )
     parser.add_argument(
+        "--alpha-de",
+        type=float,
+        default=0.5,
+        help="Weight for direct evaluation (DE) loss component in CA model",
+    )
+    parser.add_argument(
+        "--beta-in",
+        type=float,
+        default=0.5,
+        help="Weight for induced consistency loss component in CA model",
+    )
+    parser.add_argument(
         "--run-id",
         type=str,
         required=True,
@@ -91,6 +103,8 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
             hierarchy_matrices=data.hierarchy_matrices,
             sample_counts=data.sample_counts,
             use_test_time_ensemble=not args.disable_test_time_ensemble,
+            alpha_de=args.alpha_de,
+            beta_in=args.beta_in,
         )
         return model_name, trainer
 
