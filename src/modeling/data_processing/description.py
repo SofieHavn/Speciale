@@ -8,6 +8,8 @@ from pathlib import Path
 import pandas as pd
 from PIL import Image
 
+from modeling.entities.bbox import Bbox
+
 
 @dataclass
 class DatasetDescriber:
@@ -246,96 +248,139 @@ class DatasetDescriber:
 
         return summary
 
-    def image_size_distribution(self, before_padding: bool = True, bin: bool = True) -> pd.DataFrame:
-        """Count images by pixel dimensions; unreadable paths are reported as unknown."""
+    def image_size_distribution(self, before_padding: bool = True) -> pd.DataFrame:
+        """Return binned image or bounding-box dimensions; unreadable sizes are unknown."""
         size_counts: Counter[tuple[int | None, int | None]] = Counter()
+        bbox_columns = ("left", "top", "right", "bottom")
+        has_bounding_boxes = all(column in self.df for column in bbox_columns)
+        strategy = getattr(self.dataset, "strategy", self.dataset)
 
-        if before_padding:
-            for path in self.df["image_path"]:
-                if pd.isna(path):
+        for _, row in self.df.iterrows():
+            path = row["image_path"]
+            if pd.isna(path):
+                size_counts[(None, None)] += 1
+                continue
+
+            bbox = None
+            if has_bounding_boxes:
+                coordinates = pd.to_numeric(
+                    row[list(bbox_columns)],
+                    errors="coerce",
+                )
+                if coordinates.isna().any():
                     size_counts[(None, None)] += 1
                     continue
+                left, top, right, bottom = (int(value) for value in coordinates)
+                width, height = right - left, bottom - top
+                if width <= 0 or height <= 0:
+                    size_counts[(None, None)] += 1
+                    continue
+                bbox = Bbox(left=left, top=top, right=right, bottom=bottom)
+                if before_padding:
+                    size_counts[(width, height)] += 1
+                    continue
 
-                try:
-                    with Image.open(str(path)) as image:
+            try:
+                with Image.open(str(path)) as image:
+                    if before_padding:
                         size_counts[image.size] += 1
-                except (OSError, ValueError):
-                    size_counts[(None, None)] += 1
-        else:
-            for path in self.df["image_path"]:
-                if pd.isna(path):
-                    size_counts[(None, None)] += 1
-                    continue
-
-                try:
-                    with Image.open(str(path)) as image:
-                        strategy = getattr(self.dataset, "strategy", self.dataset)
+                    else:
                         pad_image = getattr(strategy, "_pad_image", None)
                         padded_image = (
-                            pad_image(image, target_size=224)
+                            pad_image(image, bbox=bbox, target_size=224)
                             if callable(pad_image)
                             else image
                         )
                         size_counts[getattr(padded_image, "size", image.size)] += 1
-                except (OSError, ValueError):
-                    size_counts[(None, None)] += 1
+            except (OSError, ValueError):
+                size_counts[(None, None)] += 1
 
         total = len(self.df)
-        if bin:
-            side_counts: Counter[str] = Counter()
-            for (width, height), count in size_counts.items():
-                if width is None or height is None:
-                    side_counts["unknown"] += count
-                    continue
+        side_counts: Counter[str] = Counter()
+        boundaries = (50, 100, 150, 200, 224, 250, 300, 350, 400, 450, 500)
+        for (width, height), count in size_counts.items():
+            if width is None or height is None:
+                side_counts["unknown"] += count
+                continue
 
-                smallest_side = min(width, height)
-                if smallest_side < 50:
-                    size_bin = "<50"
-                elif smallest_side >= 500:
-                    size_bin = ">=500"
-                else:
-                    lower_bound = (smallest_side // 50) * 50
-                    size_bin = f"{lower_bound}-<{lower_bound + 50}"
-                side_counts[size_bin] += count
+            smallest_side = min(width, height)
+            if smallest_side < 50:
+                size_bin = "<50"
+            elif smallest_side >= 500:
+                size_bin = ">=500"
+            else:
+                lower_bound = max(
+                    boundary for boundary in boundaries if boundary <= smallest_side
+                )
+                upper_bound = next(
+                    boundary for boundary in boundaries if boundary > smallest_side
+                )
+                size_bin = f"{lower_bound}-<{upper_bound}"
+            side_counts[size_bin] += count
 
-            ordered_bins = ["<50"] + [
-                f"{lower_bound}-<{lower_bound + 50}"
-                for lower_bound in range(50, 500, 50)
-            ] + [">=500", "unknown"]
-            rows = [
-                {
-                    "smallest_side_bin": size_bin,
-                    "num_images": side_counts[size_bin],
-                    "percent": 100 * side_counts[size_bin] / total if total else 0.0,
-                }
-                for size_bin in ordered_bins
-                if side_counts[size_bin]
-            ]
-            return pd.DataFrame(
-                rows,
-                columns=["smallest_side_bin", "num_images", "percent"],
-            )
-
+        ordered_bins = ["<50"] + [
+            f"{lower_bound}-<{upper_bound}"
+            for lower_bound, upper_bound in zip(boundaries, boundaries[1:])
+        ] + [">=500", "unknown"]
         rows = [
             {
-                "width": width,
-                "height": height,
-                "num_images": count,
-                "percent": 100 * count / total if total else 0.0,
+                "smallest_side_bin": size_bin,
+                "num_images": side_counts[size_bin],
+                "percent": 100 * side_counts[size_bin] / total if total else 0.0,
             }
-            for (width, height), count in sorted(
-                size_counts.items(),
-                key=lambda item: (
-                    item[0][0] is None,
-                    item[0][0] or 0,
-                    item[0][1] or 0,
-                ),
-            )
+            for size_bin in ordered_bins
+            if side_counts[size_bin]
         ]
         return pd.DataFrame(
             rows,
-            columns=["width", "height", "num_images", "percent"],
+            columns=["smallest_side_bin", "num_images", "percent"],
         )
+
+    def average_image_size(self) -> dict[str, str | float | None]:
+        """Return mean width, height, and area for images or bounding boxes."""
+        bbox_columns = ("left", "top", "right", "bottom")
+        if all(column in self.df for column in bbox_columns):
+            coordinates = self.df.loc[:, bbox_columns].apply(
+                pd.to_numeric,
+                errors="coerce",
+            )
+            widths = coordinates["right"] - coordinates["left"]
+            heights = coordinates["bottom"] - coordinates["top"]
+            valid = (widths > 0) & (heights > 0)
+            widths = widths[valid]
+            heights = heights[valid]
+            areas = widths * heights
+            source = "bounding box"
+        else:
+            widths = []
+            heights = []
+            for path in self.df["image_path"]:
+                if pd.isna(path):
+                    continue
+                try:
+                    with Image.open(str(path)) as image:
+                        width, height = image.size
+                        widths.append(width)
+                        heights.append(height)
+                except (OSError, ValueError):
+                    continue
+            areas = [width * height for width, height in zip(widths, heights)]
+            source = "image"
+
+        if len(widths) == 0:
+            return {
+                "size_source": source,
+                "average_width_px": None,
+                "average_height_px": None,
+                "average_area_px2": None,
+            }
+
+        return {
+            "size_source": source,
+            "average_width_px": float(pd.Series(widths).mean()),
+            "average_height_px": float(pd.Series(heights).mean()),
+            "average_area_px2": float(pd.Series(areas).mean()),
+        }
 
     def taxonomy_summary(self) -> pd.DataFrame:
         """Summarize unique labels and missing taxonomy per rank."""
@@ -385,6 +430,7 @@ class DatasetDescriber:
                 "min_images": int(counts.min()) if not counts.empty else None,
                 "median_images": float(counts.median()) if not counts.empty else None,
                 "mean_images": float(counts.mean()) if not counts.empty else None,
+                "std_images": float(counts.std(ddof=0)) if not counts.empty else None,
                 "max_images": int(counts.max()) if not counts.empty else None,
                 "singleton_classes": int((counts == 1).sum()),
                 "classes_below_5_images": int((counts < 5).sum()),
@@ -471,8 +517,8 @@ class DatasetDescriber:
         print("\n=== Dataset Summary ===")
         print(pd.Series(self.dataset_summary()).to_string())
 
-        #print("\n=== Image Size Distribution (pixels) before padding no bins ===")
-        #print(self.image_size_distribution(before_padding=True, bin=False).to_string(index=False))
+        print("\n=== Average Size ===")
+        print(pd.Series(self.average_image_size()).to_string())
 
         print("\n=== Taxonomic Coverage ===")
         print(self.taxonomy_summary().to_string())
@@ -490,13 +536,7 @@ class DatasetDescriber:
         self.sample_count()
 
         print("\n=== Image Size Distribution (pixels) before padding ===")
-        print(self.image_size_distribution(before_padding=True, bin=True).to_string(index=False))
-
-        print("\n=== Image Size Distribution (pixels) after padding ===")
-        print(self.image_size_distribution(before_padding=False, bin=True).to_string(index=False))
-
-
-
+        print(self.image_size_distribution(before_padding=True).to_string(index=False))
 
     def bbox_padding_summary(self, size=224) -> pd.DataFrame:
         """Summarize bounding boxes requiring padding."""
