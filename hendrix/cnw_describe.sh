@@ -2,7 +2,7 @@
 #SBATCH --job-name=describe_cnw
 #SBATCH --output=describe_cnw_%j.out
 #SBATCH --error=describe_cnw_%j.err
-#SBATCH --time=00:30:00
+#SBATCH --time=03:30:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 
