@@ -12,19 +12,15 @@ cd /home/wzp568/Speciale
 module load python/3.10.18
 source /home/wzp568/.venv/bin/activate
 
-echo "Starting GBIF description"
-echo "Job ID: $SLURM_JOB_ID"
-echo "Node: $(hostname)"
-
-python -u src/dataset_creation/scripts/data_description/gbif_describer.py --environment hendrix --domain insects
-
-echo "GBIF description completed"
-
 echo "Starting Bjerge description"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
 python -u src/dataset_creation/scripts/data_description/bjerge_description.py --environment hendrix
+
+echo "\n Filtered"
+python -u src/dataset_creation/scripts/data_description/bjerge_description.py --environment hendrix --filter-unseen
+
 
 echo "Bjerge description completed"
 
@@ -34,5 +30,16 @@ echo "Node: $(hostname)"
 
 python -u src/dataset_creation/scripts/data_description/ip102_description.py --environment hendrix
 
+echo "\n Filtered"
+python -u src/dataset_creation/scripts/data_description/ip102_description.py --environment hendrix --filter-unseen
+
 echo "IP102 description completed"
 
+
+echo "Starting GBIF description"
+echo "Job ID: $SLURM_JOB_ID"
+echo "Node: $(hostname)"
+
+python -u src/dataset_creation/scripts/data_description/gbif_describer.py --environment hendrix --domain insects
+
+echo "GBIF description completed"
