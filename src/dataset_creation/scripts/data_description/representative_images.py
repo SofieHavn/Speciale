@@ -131,6 +131,9 @@ def _hierarchy_label(hierarchy):
 
 
 def _taxonomy_labels(hierarchy_df):
+    hierarchy_df = hierarchy_df.loc[
+        ~hierarchy_df.index.duplicated(keep="first")
+    ]
     labels = pd.Series(pd.NA, index=hierarchy_df.index, dtype="string")
     for level in ("species", "genus", "family", "order"):
         values = hierarchy_df[level].astype("string").str.strip()
@@ -184,12 +187,10 @@ def _row_taxon_labels(strategy, dataframe):
             f"Taxonomy table has no index or column for {hierarchy_key}."
         )
 
-    return (
-        dataframe[row_key]
-        .map(_taxonomy_labels(hierarchy_df))
-        .fillna("Unknown species")
-        .tolist()
-    )
+    row_ids = pd.to_numeric(dataframe[row_key], errors="coerce")
+    return row_ids.map(_taxonomy_labels(hierarchy_df)).fillna(
+        "Unknown species"
+    ).tolist()
 
 
 def _select_balanced_rows(labels, sample_count, rng):
