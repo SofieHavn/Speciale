@@ -12,6 +12,15 @@ cd /home/gdx888/Speciale
 module load python/3.10.18
 source .venv/bin/activate
 
+echo "Starting GBIF description"
+echo "Job ID: $SLURM_JOB_ID"
+echo "Node: $(hostname)"
+
+python -u src/dataset_creation/scripts/data_description/gbif_describer.py --environment hendrix --domain plants
+
+echo "GBIF description completed"
+
+
 echo "Starting CropAndWeed description"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
@@ -22,14 +31,3 @@ echo "Filtered"
 python -u src/dataset_creation/scripts/data_description/cnw_description.py --environment hendrix --filter-unseen
 
 echo "CropAndWeed description completed"
-
-
-echo "Starting GBIF description"
-echo "Job ID: $SLURM_JOB_ID"
-echo "Node: $(hostname)"
-
-python -u src/dataset_creation/scripts/data_description/gbif_describer.py --environment hendrix --domain plants
-
-echo "GBIF description completed"
-
-
