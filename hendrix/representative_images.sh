@@ -17,10 +17,15 @@ export MPLBACKEND=Agg
 export XDG_CACHE_HOME=/tmp/wzp568_cache
 mkdir -p "$XDG_CACHE_HOME"
 
+# datasets=(
+#     "bjerge insects"
+#     "ip102 insects"
+#     "gbif insects"
+# )
+
 datasets=(
-    "bjerge insects"
-    "ip102 insects"
-    "gbif insects"
+    "cnw plants"
+    "gbif plants"
 )
 
 for dataset_config in "${datasets[@]}"; do

@@ -9,7 +9,7 @@ fi
 remote_host="${1:-wzp568@hendrixgate02fl}"
 repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 
-for domain in insects; do
+for domain in plants; do
     if [[ "$domain" == "insects" ]]; then
         remote_dir="/home/wzp568/insects/analysis_results/representative_images"
     else

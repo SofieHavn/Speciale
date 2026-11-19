@@ -535,8 +535,8 @@ class DatasetDescriber:
         print("\n=== Per-Class Counts ===")
         self.sample_count()
 
-        print("\n=== Image Size Distribution (pixels) before padding ===")
-        print(self.image_size_distribution(before_padding=True).to_string(index=False))
+        #print("\n=== Image Size Distribution (pixels) before padding ===")
+        #print(self.image_size_distribution(before_padding=True).to_string(index=False))
 
     def bbox_padding_summary(self, size=224) -> pd.DataFrame:
         """Summarize bounding boxes requiring padding."""
