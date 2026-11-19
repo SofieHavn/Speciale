@@ -125,6 +125,24 @@ def _gbif_training_mappings(domain):
     return strategy.get_label_mappings()
 
 
+def _species_level_indices(dataset, indices, identifier_column, dataset_name):
+    species_by_identifier = {}
+    species_indices = []
+    for index in indices:
+        identifier = dataset.strategy.df[identifier_column].iloc[index]
+        if identifier not in species_by_identifier:
+            species = dataset.strategy.get_hierarchy(identifier).species
+            species_by_identifier[identifier] = _valid_taxon(species) is not None
+        if species_by_identifier[identifier]:
+            species_indices.append(index)
+
+    print(
+        f"{dataset_name} species-level samples: kept {len(species_indices)} / "
+        f"{len(indices)} unseen-filtered samples."
+    )
+    return species_indices
+
+
 def _valid_taxon(value):
     if pd.isna(value):
         return None
@@ -314,6 +332,16 @@ def main():
             mappings,
             args.dataset.upper(),
         )
+        if args.dataset in {"bjerge", "ip102"}:
+            identifier_column = (
+                "species_name" if args.dataset == "bjerge" else "label_id"
+            )
+            eligible_indices = _species_level_indices(
+                dataset,
+                eligible_indices,
+                identifier_column,
+                args.dataset.upper(),
+            )
     else:
         print(
             "Using all GBIF test samples; the test runner does not apply "
