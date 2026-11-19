@@ -36,7 +36,7 @@ from modeling.runners.runner_data import (
 )
 
 ROWS = 3
-COLUMNS = 15
+COLUMNS = 12
 SAMPLE_COUNT = ROWS * COLUMNS
 
 
@@ -263,11 +263,7 @@ def create_figure(dataset_name, domain, dataset, prep_label, output_path, seed):
     for axis in axes.flat[len(selected_positions):]:
         axis.axis("off")
 
-    figure.suptitle(
-        f"{dataset_name.upper()} ({domain}) - {prep_label} + validation transform",
-        fontsize=14,
-    )
-    figure.tight_layout(rect=(0, 0, 1, 0.96))
+    figure.tight_layout(rect=(0, 0, 1, 1))
     output_path.parent.mkdir(parents=True, exist_ok=True)
     figure.savefig(output_path, dpi=250, bbox_inches="tight")
     plt.close(figure)
