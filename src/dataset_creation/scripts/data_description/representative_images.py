@@ -34,6 +34,7 @@ from modeling.runners.runner_data import (
     _IMAGENET_STD,
     _image_transforms,
 )
+from modeling.utils import filter_unseen_species
 
 ROWS = 3
 COLUMNS = 12
@@ -111,6 +112,17 @@ def _make_dataset(dataset_name, domain):
         prepared_data_path=str(domain_dir / "test_moved.csv"),
     )
     return GBIF(strategy), "validation_transform_only"
+
+
+def _gbif_training_mappings(domain):
+    domain_dir = Path("/home") / HENDRIX_USERS[domain] / domain
+    strategy = GBIFPreparationStrategy(
+        image_dir_path=str(domain_dir / "split_images" / "train"),
+        hierarchy_path=str(domain_dir / "occurrences.csv"),
+        prepared_data_path=str(domain_dir / "train_moved.csv"),
+    )
+    GBIF(strategy)
+    return strategy.get_label_mappings()
 
 
 def _valid_taxon(value):
@@ -227,15 +239,31 @@ def _to_display_image(image_tensor):
     return (image * std + mean).clip(0, 1)
 
 
-def create_figure(dataset_name, domain, dataset, prep_label, output_path, seed):
+def create_figure(
+    dataset_name,
+    domain,
+    dataset,
+    prep_label,
+    output_path,
+    seed,
+    eligible_indices=None,
+):
     dataframe = dataset.strategy.df.reset_index(drop=True)
+    candidate_positions = (
+        range(len(dataframe))
+        if eligible_indices is None
+        else eligible_indices
+    )
     available_positions = [
-        row_index
-        for row_index, image_path in enumerate(dataframe["image_path"])
-        if pd.notna(image_path) and Path(str(image_path)).is_file()
+        row_index for row_index in candidate_positions
+        if pd.notna(dataframe.at[row_index, "image_path"])
+        and Path(str(dataframe.at[row_index, "image_path"])).is_file()
     ]
     if not available_positions:
-        raise RuntimeError(f"No existing image files found for {dataset_name}.")
+        raise RuntimeError(
+            f"No existing image files remain for {dataset_name} "
+            "after filtering."
+        )
 
     available_df = dataframe.iloc[available_positions].reset_index(drop=True)
     labels = _row_taxon_labels(dataset.strategy, available_df)
@@ -278,6 +306,20 @@ def main():
     args = parse_args()
     domain = _validate_domain(args.dataset, args.domain)
     dataset, prep_label = _make_dataset(args.dataset, domain)
+    eligible_indices = None
+    if args.dataset != "gbif":
+        mappings = _gbif_training_mappings(domain)
+        eligible_indices = filter_unseen_species(
+            dataset,
+            mappings,
+            args.dataset.upper(),
+        )
+    else:
+        print(
+            "Using all GBIF test samples; the test runner does not apply "
+            "filter_unseen_species to GBIF."
+        )
+
     output_dir = args.output_dir or (
         Path("/home")
         / HENDRIX_USERS[domain]
@@ -293,6 +335,7 @@ def main():
         prep_label,
         output_path,
         args.seed,
+        eligible_indices,
     )
 
 
