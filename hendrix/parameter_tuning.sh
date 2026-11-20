@@ -16,11 +16,11 @@ module load python/3.10.18
 source .venv/bin/activate
 
 configs=(
-    "0.5 0.5"
-    "1.0 0.0"
-    "0.0 1.0"
-    "0.75 0.25"
-    "0.25 0.75"
+    #"0.5 0.5"
+    #"1.0 0.0"
+    #"0.0 1.0"
+    #"0.75 0.25"
+    #"0.25 0.75"
 )
 
 for config in "${configs[@]}"; do
