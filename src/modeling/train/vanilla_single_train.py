@@ -20,6 +20,7 @@ class VanillaSingleTrainer(AbstractTrainer):
         run_id: str,
         patience: int = 10,
         min_delta: float = 0.01,
+        early_stopping_metric: str = "loss",
     ):
         super().__init__(
             model,
@@ -30,6 +31,7 @@ class VanillaSingleTrainer(AbstractTrainer):
             run_id,
             patience,
             min_delta,
+            early_stopping_metric,
         )
         self.criterion = nn.CrossEntropyLoss()
 

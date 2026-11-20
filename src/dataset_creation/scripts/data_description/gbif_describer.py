@@ -340,9 +340,6 @@ def main():
 
     full_describer = DatasetDescriber(dataset)
 
-    print("FULL DATASET")
-    full_describer.describe()
-
     sampled_describer = DatasetDescriber(
         dataset,
         splits=split_dfs,
@@ -355,6 +352,9 @@ def main():
         subset_describer = DatasetDescriber(dataset, manifest_df=subset_df)
         print(f"\nSUBSET DATASET: {name}")
         subset_describer.describe()
+
+    print("\nFULL DATASET")
+    full_describer.describe()
 
 if __name__ == "__main__":
     main()
