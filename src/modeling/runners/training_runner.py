@@ -38,6 +38,15 @@ def _build_parser(model_choices):
         default=False,
     )
     parser.add_argument("--resume_epoch", type=int, default=None)
+    parser.add_argument(
+        "--early-stopping-metric",
+        choices=("loss", "hier_macro_f1"),
+        default="loss",
+        help=(
+            "Validation metric used for early stopping and best-checkpoint "
+            "selection. The learning-rate scheduler still monitors loss."
+        ),
+    )
     parser.add_argument("--evaluate_at_epoch", type=int, default=None)
     parser.add_argument("--analyze", action="store_true", default=False)
     parser.add_argument("--test", action="store_true")
@@ -105,6 +114,7 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
             use_test_time_ensemble=not args.disable_test_time_ensemble,
             alpha_de=args.alpha_de,
             beta_in=args.beta_in,
+            early_stopping_metric=args.early_stopping_metric,
         )
         return model_name, trainer
 
@@ -143,6 +153,7 @@ def _build_model_and_trainer(model_type, args, data, device, checkpoint_dir):
         checkpoint_dir=checkpoint_dir / model_name,
         prediction_tree=data.prediction_tree,
         run_id=args.run_id,
+        early_stopping_metric=args.early_stopping_metric,
     )
     return model_name, trainer
 

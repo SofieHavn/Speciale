@@ -27,6 +27,7 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         use_test_time_ensemble: bool = True,
         alpha_de: float = 0.5,
         beta_in: float = 0.5,
+        early_stopping_metric: str = "loss",
     ):
         super().__init__(
             model,
@@ -37,6 +38,7 @@ class ConsistencyAwareTrainer(AbstractTrainer):
             run_id,
             patience,
             min_delta,
+            early_stopping_metric,
         )
         self.ce_criterion = nn.CrossEntropyLoss()
         self.cafl_criterion = CAFL(hierarchy_matrices, sample_counts).to(self.device)
@@ -160,6 +162,8 @@ class ConsistencyAwareTrainer(AbstractTrainer):
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict(),
             "best_val_loss": self.best_val_loss,
+            "early_stopping_metric": self.early_stopping_metric,
+            "best_early_stopping_value": self.best_early_stopping_value,
             "current_val_loss": val_loss,
             "history": self.history,
             "epochs_without_improvement": self.epochs_without_improvement,
