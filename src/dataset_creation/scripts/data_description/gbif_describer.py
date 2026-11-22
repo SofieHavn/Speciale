@@ -144,7 +144,11 @@ def _print_sampled_path_diagnostics(full_df, sampled_df, image_dir):
     missing_samples = ~diagnostics["sample_path_exists"]
     existing_alternatives = diagnostics["existing_full_paths"].fillna(0)
 
-    print("\n=== Sampled Image Path Diagnostics ===")
+    print("\n=== Original Sampled Source-Path Diagnostics ===")
+    print(
+        "These are pre-move image paths; their absence does not mean the "
+        "images are absent from split_images."
+    )
     print(f"Current working directory: {Path.cwd()}")
     print(f"Image directory exists: {image_dir.is_dir()} ({image_dir})")
     print(
@@ -152,24 +156,24 @@ def _print_sampled_path_diagnostics(full_df, sampled_df, image_dir):
         f"{len(full_df):,}"
     )
     print(
-        f"Sampled manifest paths found: {int(sampled_exists.sum()):,} / "
+        f"Original sampled source paths found: {int(sampled_exists.sum()):,} / "
         f"{len(sampled_df):,}"
     )
     print(
-        "Sampled paths exactly present in full manifest: "
+        "Original sampled paths exactly present in full manifest: "
         f"{int(exact_path_matches.sum()):,} / {len(sampled_df):,}"
     )
     print(
-        "Sampled IDs present in full manifest: "
+        "Original sampled IDs present in full manifest: "
         f"{int(diagnostics['full_rows'].notna().sum()):,} / "
         f"{len(sampled_df):,}"
     )
     print(
-        "Missing sampled paths whose GBIF ID has another existing full-manifest "
+        "Missing original paths whose GBIF ID has another existing full-manifest "
         f"path: {int((missing_samples & (existing_alternatives > 0)).sum()):,}"
     )
     print(
-        "Missing sampled paths whose GBIF ID has no existing full-manifest "
+        "Missing original paths whose GBIF ID has no existing full-manifest "
         f"path: {int((missing_samples & (existing_alternatives == 0)).sum()):,}"
     )
 
@@ -207,6 +211,71 @@ def _print_sampled_path_diagnostics(full_df, sampled_df, image_dir):
         )
         for alternate_path in alternatives:
             print(f"    existing alternate: {alternate_path}")
+
+
+def _load_moved_splits(data_dir):
+    split_dfs = {}
+    for split_name in ("train", "val", "test"):
+        split_path = data_dir / f"{split_name}_moved.csv"
+        if not split_path.is_file():
+            raise FileNotFoundError(
+                f"Moved split manifest not found: {split_path}"
+            )
+        split_df = pd.read_csv(split_path)
+        missing_columns = {"gbifID", "image_path"} - set(split_df.columns)
+        if missing_columns:
+            raise ValueError(
+                f"Moved split manifest {split_path} is missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+        split_dfs[split_name] = split_df
+        print(f"Loaded {split_path}: {len(split_df):,} rows")
+    return split_dfs
+
+
+def _print_moved_split_diagnostics(source_sampled_df, split_dfs, data_dir):
+    sampled_ids = _normalized_gbif_ids(source_sampled_df["gbifID"])
+    split_ids = []
+    combined_rows = 0
+
+    print("\n=== Moved Sampled-Split Diagnostics ===")
+    for split_name, split_df in split_dfs.items():
+        exists = split_df["image_path"].map(_path_exists)
+        split_ids.append(_normalized_gbif_ids(split_df["gbifID"]))
+        combined_rows += len(split_df)
+
+        split_root = (data_dir / "split_images" / split_name).resolve()
+        paths_in_split = split_df["image_path"].map(
+            lambda path: (
+                pd.notna(path)
+                and Path(str(path)).resolve().is_relative_to(split_root)
+            )
+        )
+        print(
+            f"{split_name}: {int(exists.sum()):,} / {len(split_df):,} "
+            f"paths exist; {int(paths_in_split.sum()):,} are under {split_root}"
+        )
+
+        missing_rows = split_df.loc[~exists].head(3)
+        for row in missing_rows.itertuples(index=False):
+            print(
+                f"  missing moved file: gbifID={row.gbifID}, "
+                f"path={row.image_path}"
+            )
+
+    combined_ids = pd.concat(split_ids, ignore_index=True).dropna()
+    sampled_id_set = set(sampled_ids.dropna())
+    combined_id_set = set(combined_ids)
+    print(f"Combined moved split rows: {combined_rows:,}")
+    print(
+        "One-per-occurrence IDs represented in moved splits: "
+        f"{len(sampled_id_set & combined_id_set):,} / "
+        f"{len(sampled_id_set):,}"
+    )
+    print(
+        "Moved split IDs not in one-per-occurrence manifest: "
+        f"{len(combined_id_set - sampled_id_set):,}"
+    )
 
 
 
@@ -261,32 +330,31 @@ def main():
         sampled_df,
         image_dir,
     )
+    split_dfs = _load_moved_splits(sampled_prepared_data_path.parent)
+    _print_moved_split_diagnostics(
+        sampled_df,
+        split_dfs,
+        sampled_prepared_data_path.parent,
+    )
+    sampled_moved_df = pd.concat(split_dfs.values(), ignore_index=True)
 
     full_describer = DatasetDescriber(dataset)
-
-    print("FULL DATASET")
-    full_describer.describe()
-
-    split_dfs = {
-        name: pd.read_csv(sampled_prepared_data_path.parent / f"{name}.csv")
-        for name in ["train", "val", "test"]
-    }
 
     sampled_describer = DatasetDescriber(
         dataset,
         splits=split_dfs,
-        manifest_df=sampled_df,
+        manifest_df=sampled_moved_df,
     )
-    print("\nSAMPLED DATASET")
+    print("\nSAMPLED DATASET (combined moved train/val/test manifests)")
     sampled_describer.describe()
 
-    for name in ["train", "val", "test"]:
-        ext = Path(name + ".csv")
-        subset_df = pd.read_csv(sampled_prepared_data_path.parent / ext )
-
+    for name, subset_df in split_dfs.items():
         subset_describer = DatasetDescriber(dataset, manifest_df=subset_df)
         print(f"\nSUBSET DATASET: {name}")
         subset_describer.describe()
+
+    print("\nFULL DATASET")
+    full_describer.describe()
 
 if __name__ == "__main__":
     main()

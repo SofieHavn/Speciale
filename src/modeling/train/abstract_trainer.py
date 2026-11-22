@@ -1,6 +1,7 @@
 
 
 from abc import ABC, abstractmethod
+import math
 from pathlib import Path
 from typing import cast
 
@@ -24,7 +25,13 @@ class AbstractTrainer(ABC):
         run_id: str,
         patience: int = 10,
         min_delta: float = 0.01,
+        early_stopping_metric: str = "loss",
     ):
+        if early_stopping_metric not in {"loss", "hier_macro_f1"}:
+            raise ValueError(
+                "early_stopping_metric must be 'loss' or 'hier_macro_f1'"
+            )
+
         self.model = model
         self.optimizer = optimizer
         self.num_epochs = num_epochs
@@ -34,6 +41,9 @@ class AbstractTrainer(ABC):
         self.run_id = run_id
         self.start_epoch = 0
         self.best_val_loss = float("inf")
+        self.early_stopping_metric = early_stopping_metric
+        self.best_early_stopping_value = self._initial_monitor_value()
+        self.loaded_checkpoint_early_stopping_metric = None
         self.patience = patience
         self.min_delta = min_delta
         self.epochs_without_improvement = 0
@@ -58,8 +68,20 @@ class AbstractTrainer(ABC):
         self.analyzer = ModelAnalyzer(class_counts, prediction_tree_tensor)
 
     def fit(self, trainloader, valloader, resume_epoch=None):
-        if resume_epoch is not None and not self._check_checkpoint(resume_epoch - 1):
-            raise FileNotFoundError(f"No checkpoint found for epoch {resume_epoch}")
+        if resume_epoch is not None:
+            if not self._check_checkpoint(resume_epoch - 1):
+                raise FileNotFoundError(
+                    f"No checkpoint found for epoch {resume_epoch}"
+                )
+            if (
+                self.loaded_checkpoint_early_stopping_metric
+                != self.early_stopping_metric
+            ):
+                raise ValueError(
+                    "Cannot resume with early-stopping metric "
+                    f"{self.early_stopping_metric!r}; checkpoint was saved "
+                    f"with {self.loaded_checkpoint_early_stopping_metric!r}."
+                )
 
         self.metrics.reset()
         for epoch in range(self.start_epoch, self.num_epochs):
@@ -73,14 +95,32 @@ class AbstractTrainer(ABC):
             self.history.append(epoch_metrics)
             self._print_epoch_metrics(epoch_metrics)
 
-            self.scheduler.step(val_metrics["loss"])
+            if self.early_stopping_metric not in val_metrics:
+                raise KeyError(
+                    "Validation metrics do not contain the configured "
+                    f"early-stopping metric {self.early_stopping_metric!r}."
+                )
+            current_monitor_value = float(
+                self._to_number(val_metrics[self.early_stopping_metric])
+            )
+            if not math.isfinite(current_monitor_value):
+                raise ValueError(
+                    f"Validation metric {self.early_stopping_metric!r} is "
+                    f"not finite at epoch {epoch + 1}: {current_monitor_value}"
+                )
+
+            current_val_loss = float(self._to_number(val_metrics["loss"]))
+            self.best_val_loss = min(self.best_val_loss, current_val_loss)
+            self.scheduler.step(current_val_loss)
             current_lr = self.optimizer.param_groups[0]["lr"]
             print(f"Learning rate: {current_lr:.8f}")
 
-            current_val_loss = val_metrics["loss"]
-            is_best = current_val_loss < self.best_val_loss - self.min_delta
+            is_best = self._is_monitor_improved(
+                current_monitor_value,
+                self.best_early_stopping_value,
+            )
             if is_best:
-                self.best_val_loss = current_val_loss
+                self.best_early_stopping_value = current_monitor_value
                 self.epochs_without_improvement = 0
                 self._save_checkpoint(epoch, current_val_loss, is_best=True)
             else:
@@ -93,13 +133,26 @@ class AbstractTrainer(ABC):
                 print(
                     f"\nEarly stopping at epoch {epoch + 1}. "
                     f"No improvement for {self.patience} epochs. "
-                    f"Best validation loss: {self.best_val_loss:.4f}"
+                    f"Best validation {self.early_stopping_metric}: "
+                    f"{self.best_early_stopping_value:.4f}"
                 )
                 if (epoch + 1) % 5 != 0 and (epoch + 1) != self.num_epochs:
                     self._save_checkpoint(epoch, val_metrics["loss"])
                 break
 
         return self.history
+
+    def _initial_monitor_value(self):
+        return (
+            float("inf")
+            if self.early_stopping_metric == "loss"
+            else float("-inf")
+        )
+
+    def _is_monitor_improved(self, current_value, best_value):
+        if self.early_stopping_metric == "loss":
+            return current_value < best_value - self.min_delta
+        return current_value > best_value + self.min_delta
 
     def train_epoch(self, trainloader):
         self.model.train()
@@ -159,6 +212,8 @@ class AbstractTrainer(ABC):
             "optimizer_state_dict": self.optimizer.state_dict(),
             "scheduler_state_dict": self.scheduler.state_dict(),
             "best_val_loss": self.best_val_loss,
+            "early_stopping_metric": self.early_stopping_metric,
+            "best_early_stopping_value": self.best_early_stopping_value,
             "current_val_loss": val_loss,
             "history": self.history,
             "epochs_without_improvement": self.epochs_without_improvement,
@@ -184,6 +239,14 @@ class AbstractTrainer(ABC):
         self.scheduler.load_state_dict(checkpoint["scheduler_state_dict"])
         self.start_epoch = checkpoint["epoch"] + 1
         self.best_val_loss = checkpoint["best_val_loss"]
+        self.loaded_checkpoint_early_stopping_metric = checkpoint.get(
+            "early_stopping_metric",
+            "loss",
+        )
+        self.best_early_stopping_value = checkpoint.get(
+            "best_early_stopping_value",
+            self.best_val_loss,
+        )
         self.history = checkpoint["history"]
         self.epochs_without_improvement = checkpoint.get(
             "epochs_without_improvement", 0
