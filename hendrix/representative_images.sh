@@ -1,20 +1,20 @@
 #!/bin/bash
 #SBATCH --job-name=representative_images
-#SBATCH --output=/home/wzp568/logs/representative_images_%j.out
-#SBATCH --error=/home/wzp568/logs/representative_images_%j.err
+#SBATCH --output=representative_images_%j.out
+#SBATCH --error=representative_images_%j.err
 #SBATCH --time=02:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=12G
 
 set -euo pipefail
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 export MPLBACKEND=Agg
-export XDG_CACHE_HOME=/tmp/wzp568_cache
+export XDG_CACHE_HOME=/tmp/gdx888_cache
 mkdir -p "$XDG_CACHE_HOME"
 
 # datasets=(

@@ -6,7 +6,7 @@ if [[ $# -gt 1 ]]; then
     exit 2
 fi
 
-remote_host="${1:-wzp568@hendrixgate02fl}"
+remote_host="${1:-gdx888@hendrixgate02fl}"
 repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 
 for domain in plants; do

@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=ca_parameter_tuning
-#SBATCH --output=/home/%u/logs/ca_parameter_tuning_%j.out
-#SBATCH --error=/home/%u/logs/ca_parameter_tuning_%j.err
+#SBATCH --output=ca_parameter_tuning_%j.out
+#SBATCH --error=ca_parameter_tuning_%j.err
 #SBATCH --time=48:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
@@ -10,16 +10,16 @@
 
 set -euo pipefail
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 configs=(
-    "0.5 0.5"
-    "1.0 0.0"
-    "0.0 1.0"
-    "0.75 0.25"
+    #"0.5 0.5"
+    #"1.0 0.0"
+    #"0.0 1.0"
+    #"0.75 0.25"
     "0.25 0.75"
 )
 
@@ -30,7 +30,7 @@ for config in "${configs[@]}"; do
 
     python src/modeling/runners/ca_runner.py \
         --environment hendrix \
-        --domain insects \
+        --domain plants \
         --epochs 100 \
         --disable-test-time-ensemble \
         --alpha-de "$alpha" \
