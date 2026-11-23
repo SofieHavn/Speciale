@@ -29,7 +29,7 @@ METRIC_COLUMNS = (
 	"wap",
 )
 GBIF_MODEL_LABELS = (
-	("vanilla_Single", "Vanilla single"),
+	("vanilla_single", "Vanilla single"),
 	("vanilla_single_small", "Vanilla single*"),
 	("simple_hierarchical", "Simple hierarchical"),
 	("consistency_aware", "Consistency-aware"),
