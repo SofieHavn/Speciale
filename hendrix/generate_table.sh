@@ -22,5 +22,5 @@ python -u src/modeling/plotting/tables.py \
   --domain insects \
   --dataset val \
   --gbif-model-run-ids 100_epochs spicy_100_epochs ca_100_epochs \
-  --gbif-models vanilla spicy ca
+  --gbif-models vanilla_single simple_hierarchical consistency_aware
 
