@@ -20,7 +20,7 @@ python -u src/modeling/runners/ca_runner.py \
     --domain plants \
     --num_workers 4 \
     --epochs 100 \
-    --early_stopping_metric hier_macro_f1 \
+    --early-stopping-metric hier_macro_f1 \
     --alpha-de 0.5 \
     --beta-in 0.5 \
     --disable-test-time-ensemble \
