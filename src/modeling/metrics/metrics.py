@@ -4,7 +4,7 @@ sys.path.append(str(Path(__file__).resolve().parents[3]))
 import torch
 from torchmetrics import Metric, Accuracy, F1Score
 from torchmetrics import MetricCollection
-from torchmetrics import MulticlassCalibrationError
+from torchmetrics.classification import MulticlassCalibrationError
 from torchmetrics import MeanMetric
 from modeling.metrics.fpa import FPA
 from modeling.metrics.tice import TICE
@@ -82,6 +82,7 @@ class HierarchicalMetricSuite:
     def compute(self):
         results = self.collection.compute()
         hier_macro_f1 = 0.0
+        hier_macro_f1_custom = 0.0
 
         self.hier_weights = {
             'order': 0.1,
@@ -99,10 +100,12 @@ class HierarchicalMetricSuite:
             wap += weight * results[acc_key]
 
             # hierarchical macro f1 with custom weights
-            hier_macro_f1 += self.hier_weights[level] * results[f'{level}_macro_f1']
-            
+            hier_macro_f1_custom += self.hier_weights[level] * results[f'{level}_macro_f1']
+            hier_macro_f1 += weight * results[f'{level}_macro_f1']
+
         results['wap'] = wap
         results['hier_macro_f1'] = hier_macro_f1
+        results['hier_macro_f1_custom'] = hier_macro_f1_custom
         return results
 
     def reset(self):
