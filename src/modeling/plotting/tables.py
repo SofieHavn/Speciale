@@ -29,10 +29,10 @@ METRIC_COLUMNS = (
 	"wap",
 )
 GBIF_MODEL_LABELS = (
-	("vanilla_single", "Vanilla single"),
-	("vanilla_single_small", "Vanilla small"),
+	("vanilla_Single", "Vanilla single"),
+	("vanilla_single_small", "Vanilla single*"),
 	("simple_hierarchical", "Simple hierarchical"),
-	("consistency_aware", "Context aware"),
+	("consistency_aware", "Consistency-aware"),
 )
 
 # TODO: unsure about current names
@@ -341,24 +341,36 @@ def create_gbif_model_comparison_table(
 		return None
 
 	rows = []
-	history_key = TEST_HISTORY_KEYS.get(dataset, dataset.removesuffix("_test"))
-	dataset_label = TEST_DATASET_LABELS.get(
-		history_key,
-		f"{history_key.replace('_', ' ').title()} test",
-	)
-	dataset_set_label = (
-		dataset_label
-		if dataset_label.lower().endswith("test")
-		else f"{dataset_label} test"
-	)
+	is_validation = dataset == "val"
+	if is_validation:
+		history_filename = "val_history.csv"
+		dataset_set_label = "validation"
+	else:
+		history_key = TEST_HISTORY_KEYS.get(
+			dataset,
+			dataset.removesuffix("_test"),
+		)
+		dataset_label = TEST_DATASET_LABELS.get(
+			history_key,
+			f"{history_key.replace('_', ' ').title()} test",
+		)
+		dataset_set_label = (
+			dataset_label
+			if dataset_label.lower().endswith("test")
+			else f"{dataset_label} test"
+		)
+		history_filename = f"test_history_{history_key}.csv"
+
 	for model_name, display_name in GBIF_MODEL_LABELS:
 		if model_name not in model_runs:
 			continue
 		run_id, results_dir = model_runs[model_name]
-		csv_path = results_dir / f"test_history_{history_key}.csv"
+		csv_path = results_dir / history_filename
 		if not csv_path.is_file():
+			metrics_kind = "validation" if is_validation else "test"
 			raise FileNotFoundError(
-				f"GBIF test metrics missing for {display_name} run {run_id}: {csv_path}"
+				f"{metrics_kind.title()} metrics missing for "
+				f"{display_name} run {run_id}: {csv_path}"
 			)
 		dataframe = pd.read_csv(csv_path)
 		if dataframe.empty:
