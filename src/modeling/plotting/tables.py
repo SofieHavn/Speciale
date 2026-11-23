@@ -30,9 +30,9 @@ METRIC_COLUMNS = (
 )
 GBIF_MODEL_LABELS = (
 	("vanilla_single", "Vanilla single"),
-	("vanilla_single_small", "Vanilla small"),
+	("vanilla_single_small", "Vanilla single*"),
 	("simple_hierarchical", "Simple hierarchical"),
-	("consistency_aware", "Context aware"),
+	("consistency_aware", "Consistency-aware"),
 )
 
 # TODO: unsure about current names
@@ -337,26 +337,40 @@ def create_gbif_model_comparison_table(
 			)
 		model_runs[model_name] = (run_id, Path(results_dir))
 
-	if any(model_name not in model_runs for model_name, _ in GBIF_MODEL_LABELS):
+	if not model_runs:
 		return None
 
 	rows = []
-	history_key = TEST_HISTORY_KEYS.get(dataset, dataset.removesuffix("_test"))
-	dataset_label = TEST_DATASET_LABELS.get(
-		history_key,
-		f"{history_key.replace('_', ' ').title()} test",
-	)
-	dataset_set_label = (
-		dataset_label
-		if dataset_label.lower().endswith("test")
-		else f"{dataset_label} test"
-	)
+	is_validation = dataset == "val"
+	if is_validation:
+		history_filename = "val_history.csv"
+		dataset_set_label = "validation"
+	else:
+		history_key = TEST_HISTORY_KEYS.get(
+			dataset,
+			dataset.removesuffix("_test"),
+		)
+		dataset_label = TEST_DATASET_LABELS.get(
+			history_key,
+			f"{history_key.replace('_', ' ').title()} test",
+		)
+		dataset_set_label = (
+			dataset_label
+			if dataset_label.lower().endswith("test")
+			else f"{dataset_label} test"
+		)
+		history_filename = f"test_history_{history_key}.csv"
+
 	for model_name, display_name in GBIF_MODEL_LABELS:
+		if model_name not in model_runs:
+			continue
 		run_id, results_dir = model_runs[model_name]
-		csv_path = results_dir / f"test_history_{history_key}.csv"
+		csv_path = results_dir / history_filename
 		if not csv_path.is_file():
+			metrics_kind = "validation" if is_validation else "test"
 			raise FileNotFoundError(
-				f"GBIF test metrics missing for {display_name} run {run_id}: {csv_path}"
+				f"{metrics_kind.title()} metrics missing for "
+				f"{display_name} run {run_id}: {csv_path}"
 			)
 		dataframe = pd.read_csv(csv_path)
 		if dataframe.empty:
@@ -432,11 +446,22 @@ def main():
 	parser.add_argument("--top_n", type=int, default=20)
 	parser.add_argument(
 		"--gbif-model-run-ids",
-		nargs=4,
-		metavar=("VANILLA", "VANILLA_SMALL", "SIMPLE_HIERARCHICAL", "CONTEXT_AWARE"),
+		nargs="+",
+		metavar="RUN_ID",
 		help=(
-			"Generate only the GBIF test comparison table, using one run ID for "
-			"each model in the displayed order."
+			"Generate only the GBIF test comparison table using one or more run "
+			"IDs. Pair these with --gbif-models in the same order."
+		),
+	)
+	parser.add_argument(
+		"--gbif-models",
+		nargs="+",
+		choices=[model_name for model_name, _ in GBIF_MODEL_LABELS],
+		default=None,
+		metavar="MODEL",
+		help=(
+			"Model folders paired with --gbif-model-run-ids. Defaults to all "
+			"models in display order; specify a subset to omit models."
 		),
 	)
 	parser.add_argument(
@@ -453,16 +478,21 @@ def main():
 	args = parser.parse_args()
 
 	if args.gbif_model_run_ids:
+		model_names = args.gbif_models or [
+			model_name for model_name, _ in GBIF_MODEL_LABELS
+		]
+		if len(model_names) != len(args.gbif_model_run_ids):
+			parser.error(
+				"--gbif-models and --gbif-model-run-ids must contain the same "
+				"number of values; specify --gbif-models when selecting a subset."
+			)
 		model_runs = [
 			(
 				model_name,
 				run_id,
 				args.results_dir / model_name / run_id,
 			)
-			for (model_name, _), run_id in zip(
-				GBIF_MODEL_LABELS,
-				args.gbif_model_run_ids,
-			)
+			for model_name, run_id in zip(model_names, args.gbif_model_run_ids)
 		]
 		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
 		output_path = create_gbif_model_comparison_table(
@@ -473,6 +503,9 @@ def main():
 		)
 		print(f"Saved {output_path}")
 		return
+
+	if args.gbif_models is not None:
+		parser.error("--gbif-models requires --gbif-model-run-ids")
 
 	for output_path in generate_latex_tables(
 		args.results_dir,
