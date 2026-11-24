@@ -324,9 +324,12 @@ class AbstractTrainer(ABC):
         metrics, analysis = self.evaluate_epoch(dataloader, analyze=True)
         return {"metrics": metrics, "analysis": analysis}
 
+    def _results_dir(self, output_dir):
+        return Path(output_dir) / self.run_id
+
     def save_analysis(self, results, mappings, output_dir, dataset_key):
         analysis = results.get("analysis", results)
-        output_dir = Path(output_dir) / self.run_id
+        output_dir = self._results_dir(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         self.analyzer.save(analysis, mappings, output_dir, dataset_key)
 
@@ -346,7 +349,7 @@ class AbstractTrainer(ABC):
         test_histories=None,
         test_subset_histories=None,
     ):
-        output_dir = Path(output_dir) / self.run_id
+        output_dir = self._results_dir(output_dir)
         output_dir.mkdir(parents=True, exist_ok=True)
         test_histories = test_histories or {}
         test_subset_histories = test_subset_histories or {}

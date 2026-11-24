@@ -12,9 +12,10 @@ from modeling.plotting.tables import (
     create_gbif_model_comparison_table,
     generate_latex_tables,
 )
+from modeling.result_paths import add_ca_prediction_mode_argument, resolve_ca_results_dir
 
 
-def find_run_directories(results_root, run_ids):
+def find_run_directories(results_root, run_ids, disable_test_time_ensemble=None):
     results_root = Path(results_root)
     if not results_root.is_dir():
         raise FileNotFoundError(f"Results directory does not exist: {results_root}")
@@ -25,7 +26,13 @@ def find_run_directories(results_root, run_ids):
         if Path(run_id).name != run_id or run_id in {".", ".."}:
             raise ValueError(f"Run ID must be a directory name: {run_id}")
         matches = sorted(
-            (model_dir.name, run_id, model_dir / run_id)
+            (
+                model_dir.name,
+                run_id,
+                resolve_ca_results_dir(model_dir / run_id, disable_test_time_ensemble)
+                if model_dir.name == "consistency_aware"
+                else model_dir / run_id,
+            )
             for model_dir in results_root.iterdir()
             if model_dir.is_dir() and (model_dir / run_id).is_dir()
         )
@@ -127,10 +134,13 @@ def main():
         default=None,
         help="Optional GBIF manifest CSV containing image_path and species columns.",
     )
+    add_ca_prediction_mode_argument(parser)
 
     args = parser.parse_args()
 
-    run_directories = find_run_directories(args.results_dir, args.run_ids)
+    run_directories = find_run_directories(
+        args.results_dir, args.run_ids, args.disable_test_time_ensemble
+    )
     output_root = (args.output_dir or args.results_dir / "plot_results") / args.domain
     print(f"Domain: {args.domain}")
     is_validation_dataset = args.dataset_key.lower().startswith("val")
@@ -154,6 +164,10 @@ def main():
 
     for model_name, run_id, results_dir in run_directories:
         output_dir = output_root / model_name / run_id
+        if model_name == "consistency_aware" and results_dir != (
+            args.results_dir / model_name / run_id
+        ):
+            output_dir /= results_dir.name
         print(f"Processing model={model_name}, run_id={run_id}")
         missing_files = [
             name for name in required_files if not (results_dir / name).is_file()
@@ -314,6 +328,15 @@ def main():
         run_directories,
         output_root,
         domain=args.domain,
+        ca_prediction_mode=next(
+            (
+                results_dir.name
+                for model_name, run_id, results_dir in run_directories
+                if model_name == "consistency_aware"
+                and results_dir != args.results_dir / model_name / run_id
+            ),
+            None,
+        ),
     )
     if gbif_comparison_table is not None:
         print(f"Saved {gbif_comparison_table}")
