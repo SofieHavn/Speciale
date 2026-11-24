@@ -26,7 +26,7 @@ python -u src/modeling/runners/ca_runner.py \
 
 python -u src/modeling/runners/ca_runner.py \
     --environment hendrix \
-    --domain insects \
+    --domain plants \
     --num_workers 4 \
     --skip-training \
     --run-id ca_100_epochs  \
