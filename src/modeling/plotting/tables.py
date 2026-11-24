@@ -24,6 +24,7 @@ VALIDATION_SUBSET_LABELS = {
 	"bjerge_species": "Validation subset: Bjerge species",
 }
 METRIC_COLUMNS = (
+	"loss",
 	"order_acc",
 	"family_acc",
 	"genus_acc",
@@ -117,7 +118,9 @@ def _write_latex_table(dataframe, output_path, caption, label, float_format):
 	output_path.write_text(latex, encoding="utf-8")
 
 
-def create_hardest_class_tables(results_dir, output_dir, top_n=20, dataset_key="val"):
+def create_hardest_class_tables(
+	results_dir, output_dir, top_n=20, dataset_key="val", save_name=None
+):
 	created = []
 	for level in CLASS_LEVELS:
 		csv_path = results_dir / f"{dataset_key}_{level}_hard_classes.csv"
@@ -168,7 +171,8 @@ def create_hardest_class_tables(results_dir, output_dir, top_n=20, dataset_key="
 			if len(dataframe) == top_n
 			else f"Hardest {level} classes by F1 score"
 		)
-		output_path = output_dir / f"{dataset_key}_{level}_hardest_classes.tex"
+		prefix = f"{save_name}_" if save_name else ""
+		output_path = output_dir / f"{prefix}{dataset_key}_{level}_hardest_classes.tex"
 		_write_latex_table(
 			table,
 			output_path,
@@ -181,7 +185,7 @@ def create_hardest_class_tables(results_dir, output_dir, top_n=20, dataset_key="
 	return created
 
 
-def create_evaluation_table(results_dir, output_dir):
+def create_evaluation_table(results_dir, output_dir, save_name=None):
 	rows = []
 	history_files = [("Validation", results_dir / "val_history.csv")]
 	for csv_path in sorted(results_dir.glob("val_subset_history_*.csv")):
@@ -229,7 +233,8 @@ def create_evaluation_table(results_dir, output_dir):
 			"wap": "wAP",
 		}
 	)
-	output_path = output_dir / "evaluation_results.tex"
+	prefix = f"{save_name}_" if save_name else ""
+	output_path = output_dir / f"{prefix}evaluation_results.tex"
 	_write_latex_table(
 		table,
 		output_path,
@@ -292,6 +297,7 @@ def create_comparison_table(run_directories, output_dir, domain):
 
 	table = pd.DataFrame(rows).rename(
 		columns={
+			"loss": "Loss",
 			"order_acc": "Order Acc.",
 			"family_acc": "Family Acc.",
 			"genus_acc": "Genus Acc.",
@@ -354,6 +360,7 @@ def create_gbif_model_comparison_table(
 	domain,
 	dataset="gbif_test",
 	ca_prediction_mode=None,
+	save_name=None,
 ):
 	model_runs = {}
 	for model_name, run_id, results_dir in run_directories:
@@ -398,6 +405,7 @@ def create_gbif_model_comparison_table(
 
 	table = pd.DataFrame(rows).rename(
 		columns={
+			"loss": "Loss",
 			"order_acc": "Order Acc.",
 			"family_acc": "Family Acc.",
 			"genus_acc": "Genus Acc.",
@@ -409,7 +417,9 @@ def create_gbif_model_comparison_table(
 	)
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
-	output_path = output_dir / f"{dataset}_model_comparison.tex"
+	output_path = output_dir / (
+		f"{save_name}.tex" if save_name else f"{dataset}_model_comparison.tex"
+	)
 	_write_latex_table(
 		table,
 		output_path,
@@ -428,7 +438,9 @@ def create_gbif_model_comparison_table(
 	return output_path
 
 
-def create_ca_prediction_mode_comparison_table(run_dir, output_dir, domain, dataset):
+def create_ca_prediction_mode_comparison_table(
+	run_dir, output_dir, domain, dataset, save_name=None
+):
 	history_filename, dataset_label = _dataset_history(dataset)
 	rows = []
 	for disabled, label in ((True, "Raw"), (False, "Ensemble")):
@@ -438,7 +450,7 @@ def create_ca_prediction_mode_comparison_table(run_dir, output_dir, domain, data
 		dataframe = pd.read_csv(csv_path)
 		if dataframe.empty:
 			raise ValueError(f"CA {label.lower()} metrics are empty: {csv_path}")
-		missing = set(METRIC_COLUMNS) - set(dataframe.columns)
+		missing = set(METRIC_COLUMNS) - {"loss"} - set(dataframe.columns)
 		if missing:
 			raise ValueError(f"Metrics missing from {csv_path}: {sorted(missing)}")
 		latest = dataframe.iloc[-1]
@@ -447,9 +459,13 @@ def create_ca_prediction_mode_comparison_table(run_dir, output_dir, domain, data
 		rows.append({
 			"Prediction mode": label,
 			"Epoch": latest["epoch"],
-			**{metric: latest[metric] for metric in METRIC_COLUMNS},
+			**{
+				metric: latest[metric] if metric in dataframe.columns else pd.NA
+				for metric in METRIC_COLUMNS
+			},
 		})
 	table = pd.DataFrame(rows).rename(columns={
+		"loss": "Loss",
 		"order_acc": "Order Acc.",
 		"family_acc": "Family Acc.",
 		"genus_acc": "Genus Acc.",
@@ -460,7 +476,11 @@ def create_ca_prediction_mode_comparison_table(run_dir, output_dir, domain, data
 	})
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
-	output_path = output_dir / f"{dataset}_ca_prediction_mode_comparison.tex"
+	output_path = output_dir / (
+		f"{save_name}.tex"
+		if save_name
+		else f"{dataset}_ca_prediction_mode_comparison.tex"
+	)
 	_write_latex_table(
 		table,
 		output_path,
@@ -474,7 +494,9 @@ def create_ca_prediction_mode_comparison_table(run_dir, output_dir, domain, data
 	return output_path
 
 
-def generate_latex_tables(results_dir, output_dir=None, top_n=20, dataset_key="val"):
+def generate_latex_tables(
+	results_dir, output_dir=None, top_n=20, dataset_key="val", save_name=None
+):
 	results_dir = Path(results_dir)
 	output_dir = Path(output_dir) if output_dir else results_dir
 	if top_n <= 0:
@@ -488,8 +510,9 @@ def generate_latex_tables(results_dir, output_dir=None, top_n=20, dataset_key="v
 		output_dir,
 		top_n,
 		dataset_key,
+		save_name,
 	)
-	evaluation_table = create_evaluation_table(results_dir, output_dir)
+	evaluation_table = create_evaluation_table(results_dir, output_dir, save_name)
 	if evaluation_table is not None:
 		created.append(evaluation_table)
 	if not created:
@@ -499,12 +522,27 @@ def generate_latex_tables(results_dir, output_dir=None, top_n=20, dataset_key="v
 	return created
 
 
+def _parse_save_name(value):
+	if value.endswith(".tex"):
+		value = value[:-4]
+	if not value or value in {".", ".."} or "/" in value or "\\" in value:
+		raise argparse.ArgumentTypeError("save name must be a filename, not a path")
+	return value
+
+
 def main():
 	parser = argparse.ArgumentParser(
 		description="Generate LaTeX tables from saved model evaluation CSV files."
 	)
 	parser.add_argument("--results_dir", type=Path, required=True)
 	parser.add_argument("--output_dir", type=Path, default=None)
+	parser.add_argument(
+		"--save_name", "--save-name", type=_parse_save_name, default=None,
+		help=(
+			"Output filename without .tex for comparison tables; for multiple "
+			"tables, prefix each filename with this name."
+		),
+	)
 	parser.add_argument("--top_n", type=int, default=20)
 	comparison_group = parser.add_mutually_exclusive_group()
 	comparison_group.add_argument(
@@ -554,7 +592,7 @@ def main():
 		run_dir = args.results_dir / "consistency_aware" / args.ca_mode_comparison_run_id
 		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
 		output_path = create_ca_prediction_mode_comparison_table(
-			run_dir, output_dir, args.domain, args.dataset
+			run_dir, output_dir, args.domain, args.dataset, save_name=args.save_name
 		)
 		print(f"Saved {output_path}")
 		return
@@ -592,6 +630,7 @@ def main():
 			args.domain,
 			dataset=args.dataset,
 			ca_prediction_mode=ca_mode,
+			save_name=args.save_name,
 		)
 		print(f"Saved {output_path}")
 		return
@@ -606,6 +645,7 @@ def main():
 		results_dir,
 		args.output_dir,
 		args.top_n,
+		save_name=args.save_name,
 	):
 		print(f"Saved {output_path}")
 

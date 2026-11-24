@@ -17,12 +17,15 @@ echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
 # True selects raw CA results; False selects test-time ensemble results.
+# Change the save name when generating a different table.
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --save_name val_model_comparison_ensemble \
   --domain insects \
   --dataset val \
   --gbif-model-run-ids 100_epochs spicy_100_epochs ca_100_epochs \
   --gbif-models vanilla_single simple_hierarchical consistency_aware \
-  --disable-test-time-ensemble False
+  --disable-test-time-ensemble False \
+  --save_name val_model_comparison_archs
 
