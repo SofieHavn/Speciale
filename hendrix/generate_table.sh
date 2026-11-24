@@ -21,7 +21,6 @@ echo "Node: $(hostname)"
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
-  --save_name val_model_comparison_ensemble \
   --domain insects \
   --dataset val \
   --gbif-model-run-ids 100_epochs spicy_100_epochs ca_100_epochs \
@@ -29,3 +28,12 @@ python -u src/modeling/plotting/tables.py \
   --disable-test-time-ensemble False \
   --save_name val_model_comparison_archs
 
+python -u src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --domain insects \
+  --dataset val \
+  --gbif-model-run-ids vanilla_100_epochs small_100_epochs \
+  --gbif-models vanilla_single vanilla_single_small \
+  --disable-test-time-ensemble False \
+  --save_name low_res_model_comparison
