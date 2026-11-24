@@ -1,7 +1,11 @@
 import argparse
 from pathlib import Path
+import sys
 
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from modeling.result_paths import add_ca_prediction_mode_argument, resolve_ca_results_dir
 
 
 CLASS_LEVELS = ("order", "family", "genus", "species")
@@ -321,26 +325,7 @@ def create_comparison_table(run_directories, output_dir, domain):
 	return output_path
 
 
-def create_gbif_model_comparison_table(
-	run_directories,
-	output_dir,
-	domain,
-	dataset="gbif_test",
-):
-	model_runs = {}
-	for model_name, run_id, results_dir in run_directories:
-		if model_name not in dict(GBIF_MODEL_LABELS):
-			continue
-		if model_name in model_runs:
-			raise ValueError(
-				f"Multiple runs selected for {model_name}; select one run per model."
-			)
-		model_runs[model_name] = (run_id, Path(results_dir))
-
-	if not model_runs:
-		return None
-
-	rows = []
+def _dataset_history(dataset):
 	is_validation = dataset == "val"
 	if is_validation:
 		history_filename = "val_history.csv"
@@ -360,6 +345,32 @@ def create_gbif_model_comparison_table(
 			else f"{dataset_label} test"
 		)
 		history_filename = f"test_history_{history_key}.csv"
+	return history_filename, dataset_set_label
+
+
+def create_gbif_model_comparison_table(
+	run_directories,
+	output_dir,
+	domain,
+	dataset="gbif_test",
+	ca_prediction_mode=None,
+):
+	model_runs = {}
+	for model_name, run_id, results_dir in run_directories:
+		if model_name not in dict(GBIF_MODEL_LABELS):
+			continue
+		if model_name in model_runs:
+			raise ValueError(
+				f"Multiple runs selected for {model_name}; select one run per model."
+			)
+		model_runs[model_name] = (run_id, Path(results_dir))
+
+	if not model_runs:
+		return None
+
+	rows = []
+	is_validation = dataset == "val"
+	history_filename, dataset_set_label = _dataset_history(dataset)
 
 	for model_name, display_name in GBIF_MODEL_LABELS:
 		if model_name not in model_runs:
@@ -405,8 +416,59 @@ def create_gbif_model_comparison_table(
 		caption=(
 			f"{domain.title()} domain: model evaluation metrics on the "
 			f"{dataset_set_label} set"
+			+ (
+				f" (CA: {ca_prediction_mode} predictions)"
+				if ca_prediction_mode and "consistency_aware" in model_runs
+				else ""
+			)
 		),
 		label=f"tab:{domain}-{dataset}-model-comparison",
+		float_format="%.3f".__mod__,
+	)
+	return output_path
+
+
+def create_ca_prediction_mode_comparison_table(run_dir, output_dir, domain, dataset):
+	history_filename, dataset_label = _dataset_history(dataset)
+	rows = []
+	for disabled, label in ((True, "Raw"), (False, "Ensemble")):
+		csv_path = resolve_ca_results_dir(run_dir, disabled) / history_filename
+		if not csv_path.is_file():
+			raise FileNotFoundError(f"CA {label.lower()} metrics missing: {csv_path}")
+		dataframe = pd.read_csv(csv_path)
+		if dataframe.empty:
+			raise ValueError(f"CA {label.lower()} metrics are empty: {csv_path}")
+		missing = set(METRIC_COLUMNS) - set(dataframe.columns)
+		if missing:
+			raise ValueError(f"Metrics missing from {csv_path}: {sorted(missing)}")
+		latest = dataframe.iloc[-1]
+		if "epoch" not in dataframe.columns or pd.isna(latest["epoch"]):
+			raise ValueError(f"Evaluation epoch missing from {csv_path}")
+		rows.append({
+			"Prediction mode": label,
+			"Epoch": latest["epoch"],
+			**{metric: latest[metric] for metric in METRIC_COLUMNS},
+		})
+	table = pd.DataFrame(rows).rename(columns={
+		"order_acc": "Order Acc.",
+		"family_acc": "Family Acc.",
+		"genus_acc": "Genus Acc.",
+		"species_acc": "Species Acc.",
+		"fpa": "FPA",
+		"tice": "TICE",
+		"wap": "wAP",
+	})
+	output_dir = Path(output_dir)
+	output_dir.mkdir(parents=True, exist_ok=True)
+	output_path = output_dir / f"{dataset}_ca_prediction_mode_comparison.tex"
+	_write_latex_table(
+		table,
+		output_path,
+		caption=(
+			f"{domain.title()} domain: CA prediction modes on the "
+			f"{dataset_label} set (run {Path(run_dir).name})"
+		),
+		label=f"tab:{domain}-{dataset}-ca-prediction-modes",
 		float_format="%.3f".__mod__,
 	)
 	return output_path
@@ -444,7 +506,8 @@ def main():
 	parser.add_argument("--results_dir", type=Path, required=True)
 	parser.add_argument("--output_dir", type=Path, default=None)
 	parser.add_argument("--top_n", type=int, default=20)
-	parser.add_argument(
+	comparison_group = parser.add_mutually_exclusive_group()
+	comparison_group.add_argument(
 		"--gbif-model-run-ids",
 		nargs="+",
 		metavar="RUN_ID",
@@ -452,6 +515,10 @@ def main():
 			"Generate only the GBIF test comparison table using one or more run "
 			"IDs. Pair these with --gbif-models in the same order."
 		),
+	)
+	comparison_group.add_argument(
+		"--ca-mode-comparison-run-id",
+		help="Compare the raw and ensemble results for this CA run ID.",
 	)
 	parser.add_argument(
 		"--gbif-models",
@@ -475,7 +542,22 @@ def main():
 		default="gbif_test",
 		help="Test dataset to compare (default: gbif_test).",
 	)
+	add_ca_prediction_mode_argument(parser)
 	args = parser.parse_args()
+
+	if args.ca_mode_comparison_run_id:
+		if args.gbif_models is not None or args.disable_test_time_ensemble is not None:
+			parser.error(
+				"--ca-mode-comparison-run-id compares both modes and cannot be "
+				"combined with --gbif-models or --disable-test-time-ensemble"
+			)
+		run_dir = args.results_dir / "consistency_aware" / args.ca_mode_comparison_run_id
+		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
+		output_path = create_ca_prediction_mode_comparison_table(
+			run_dir, output_dir, args.domain, args.dataset
+		)
+		print(f"Saved {output_path}")
+		return
 
 	if args.gbif_model_run_ids:
 		model_names = args.gbif_models or [
@@ -486,20 +568,30 @@ def main():
 				"--gbif-models and --gbif-model-run-ids must contain the same "
 				"number of values; specify --gbif-models when selecting a subset."
 			)
-		model_runs = [
+		model_runs = []
+		for model_name, run_id in zip(model_names, args.gbif_model_run_ids):
+			results_dir = args.results_dir / model_name / run_id
+			if model_name == "consistency_aware":
+				results_dir = resolve_ca_results_dir(
+					results_dir, args.disable_test_time_ensemble
+				)
+			model_runs.append((model_name, run_id, results_dir))
+		ca_mode = next(
 			(
-				model_name,
-				run_id,
-				args.results_dir / model_name / run_id,
-			)
-			for model_name, run_id in zip(model_names, args.gbif_model_run_ids)
-		]
+				results_dir.name
+				for model_name, run_id, results_dir in model_runs
+				if model_name == "consistency_aware"
+				and results_dir != args.results_dir / model_name / run_id
+			),
+			None,
+		)
 		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
 		output_path = create_gbif_model_comparison_table(
 			model_runs,
 			output_dir,
 			args.domain,
 			dataset=args.dataset,
+			ca_prediction_mode=ca_mode,
 		)
 		print(f"Saved {output_path}")
 		return
@@ -507,8 +599,11 @@ def main():
 	if args.gbif_models is not None:
 		parser.error("--gbif-models requires --gbif-model-run-ids")
 
+	results_dir = resolve_ca_results_dir(
+		args.results_dir, args.disable_test_time_ensemble
+	)
 	for output_path in generate_latex_tables(
-		args.results_dir,
+		results_dir,
 		args.output_dir,
 		args.top_n,
 	):
