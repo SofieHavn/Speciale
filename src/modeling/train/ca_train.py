@@ -9,6 +9,7 @@ import torch.nn.functional as F
 
 from modeling.models.consistency_aware import CAFL
 from modeling.metrics.metrics import HierarchicalMetricSuite
+from modeling.result_paths import ca_prediction_mode
 from modeling.train.abstract_trainer import AbstractTrainer
 
 class ConsistencyAwareTrainer(AbstractTrainer):
@@ -83,6 +84,11 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         if not self.use_test_time_ensemble:
             return preds
         return self._apply_test_time_ensemble(preds, temperature=2.0)
+
+    def _results_dir(self, output_dir):
+        return super()._results_dir(output_dir) / ca_prediction_mode(
+            not self.use_test_time_ensemble
+        )
 
     @torch.no_grad()
     def compare_prediction_modes(self, dataloader):
@@ -170,6 +176,7 @@ class ConsistencyAwareTrainer(AbstractTrainer):
             "hyperparameters": {
                 "alpha_de": self.alpha_de,
                 "beta_in": self.beta_in,
+                "use_test_time_ensemble": self.use_test_time_ensemble,
             },
             "loss_components": self.last_loss_components,
         }
