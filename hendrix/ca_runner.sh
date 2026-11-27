@@ -14,12 +14,63 @@ cd /home/gdx888/Speciale
 module load python/3.10.18
 source .venv/bin/activate
 
+
 python -u src/modeling/runners/ca_runner.py \
     --environment hendrix \
     --domain plants \
     --num_workers 4 \
-    --epochs 100 \
-    --early-stopping-metric hier_macro_f1 \
-    --alpha-de 0.5 \
-    --beta-in 0.5 \
-    --run-id ca_macrof1_a0.5_b0.5
+    --skip-training \
+    --alpha_de 0.5 \
+    --beta_in 0.5 \
+    --run-id ca_a0.5_b0.5 \
+    --test
+
+python -u src/modeling/runners/ca_runner.py \
+    --environment hendrix \
+    --domain plants \
+    --num_workers 4 \
+    --skip-training \
+    --alpha_de 1.0 \
+    --beta_in 0.0 \
+    --run-id ca_a1.0_b0.0 \
+    --test
+
+python -u src/modeling/runners/ca_runner.py \
+    --environment hendrix \
+    --domain plants \
+    --num_workers 4 \
+    --skip-training \
+    --alpha_de 0.0 \
+    --beta_in 1.0 \
+    --run-id ca_a0.0_b1.0 \
+    --test
+
+python -u src/modeling/runners/ca_runner.py \
+    --environment hendrix \
+    --domain plants \
+    --num_workers 4 \
+    --skip-training \
+    --alpha_de 0.75 \
+    --beta_in 0.25 \
+    --run-id ca_a0.75_b0.25 \
+    --test
+
+python -u src/modeling/runners/ca_runner.py \
+    --environment hendrix \
+    --domain plants \
+    --num_workers 4 \
+    --skip-training \
+    --alpha_de 0.25 \
+    --beta_in 0.75 \
+    --run-id ca_a0.25_b0.75 \
+    --test
+
+python -u src/modeling/runners/ca_runner.py \
+    --environment hendrix \
+    --domain plants \
+    --num_workers 4 \
+    --skip-training \
+    --alpha_de 0.25 \
+    --beta_in 0.75 \
+    --run-id ca_a0.25_b0.75 \
+    --test
