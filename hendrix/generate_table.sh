@@ -23,7 +23,7 @@ python -u src/modeling/plotting/tables.py \
   --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --domain plants \
   --dataset val \
-  --gbif-model-run-ids 100_epochs spicy_100_epochs ca_100_epochs \
+  --gbif-model-run-ids vanilla_100_epochs spicy_100_epochs ca_100_epochs \
   --gbif-models vanilla_single simple_hierarchical consistency_aware \
   --disable-test-time-ensemble False \
   --save_name val_model_comparison_archs
@@ -31,9 +31,9 @@ python -u src/modeling/plotting/tables.py \
 # Vanilla single: Mimicking low resolution
 echo "Comparing vanilla single models with low resolution"
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
-  --domain insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
+  --domain plants \
   --dataset val \
   --gbif-model-run-ids 100_epochs small_100_epochs \
   --gbif-models vanilla_single vanilla_single_small \
@@ -43,20 +43,20 @@ python -u src/modeling/plotting/tables.py \
 echo "Removing the temperature function"
 # Removing the temperature function
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --save_name val_ca_temperature_comparison \
-  --domain insects \
+  --domain plants \
   --dataset val \
   --ca-mode-comparison-run-id ca_100_epochs
 
 echo "Tuning αloss and βloss (with temp)"
 # Tuning αloss and βloss (with temp)
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --save_name val_ca_alpha_beta_tuning_temp \
-  --domain insects \
+  --domain plants \
   --dataset val \
   --include-ca-loss-weights \
   --gbif-model-run-ids ca_a0.5_b0.5 ca_a1.0_b0.0 ca_a0.0_b1.0 ca_a0.75_b0.25 ca_a0.25_b0.75 \
@@ -65,10 +65,10 @@ python -u src/modeling/plotting/tables.py \
 echo "Tuning αloss and βloss (without temp)"
 # Tuning αloss and βloss (without temp)
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --save_name val_ca_alpha_beta_tuning_no_temp \
-  --domain insects \
+  --domain plants \
   --dataset val \
   --include-ca-loss-weights \
   --disable-test-time-ensemble True \
