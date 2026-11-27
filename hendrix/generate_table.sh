@@ -16,8 +16,8 @@ echo "Starting table generation"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
-# True selects raw CA results; False selects test-time ensemble results.
-# Change the save name when generating a different table.
+# Comparing models on GBIF dataset
+echo "Comparing models on GBIF dataset"
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/gdx888/plants/analysis_results \
   --output_dir /home/gdx888/plants/analysis_results/plots/plants \
@@ -28,6 +28,8 @@ python -u src/modeling/plotting/tables.py \
   --disable-test-time-ensemble False \
   --save_name val_model_comparison_archs
 
+# Vanilla single: Mimicking low resolution
+echo "Comparing vanilla single models with low resolution"
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
@@ -37,3 +39,52 @@ python -u src/modeling/plotting/tables.py \
   --gbif-models vanilla_single vanilla_single_small \
   --disable-test-time-ensemble False \
   --save_name low_res_model_comparison
+
+echo "Removing the temperature function"
+# Removing the temperature function
+python -u src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --save_name val_ca_temperature_comparison \
+  --domain insects \
+  --dataset val \
+  --ca-mode-comparison-run-id ca_100_epochs
+
+echo "Tuning αloss and βloss (with temp)"
+# Tuning αloss and βloss (with temp)
+python -u src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --save_name val_ca_alpha_beta_tuning_temp \
+  --domain insects \
+  --dataset val \
+  --include-ca-loss-weights \
+  --gbif-model-run-ids ca_a0.5_b0.5 ca_a1.0_b0.0 ca_a0.0_b1.0 ca_a0.75_b0.25 ca_a0.25_b0.75 \
+  --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware
+
+echo "Tuning αloss and βloss (without temp)"
+# Tuning αloss and βloss (without temp)
+python -u src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --save_name val_ca_alpha_beta_tuning_no_temp \
+  --domain insects \
+  --dataset val \
+  --include-ca-loss-weights \
+  --disable-test-time-ensemble True \
+  --gbif-model-run-ids ca_a0.5_b0.5 ca_a1.0_b0.0 ca_a0.0_b1.0 ca_a0.75_b0.25 ca_a0.25_b0.75 \
+  --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware
+
+  echo "Changing early stopping criterion"
+  # Changing early stopping criterion
+  python -u src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --save_name val_ca_early_stopping \
+  --domain insects \
+  --dataset val \
+  --include-criterion \
+  --include-ca-loss-weights \
+  --gbif-model-run-ids ca_a0.5_b0.5 ca_macrof1_a0.5_b0.5 ca_a1.0_b0.0 ca_macrof1_a1.0_b0.0 ca_a0.0_b1.0 ca_macrof1_a0.0_b1.0 \
+  --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware
+  
