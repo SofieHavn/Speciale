@@ -21,8 +21,8 @@ python -u src/modeling/runners/ca_runner.py \
     --num_workers 4 \
     --epochs 100 \
     --early-stopping-metric hier_macro_f1 \
-    --alpha-de 0.0 \
-    --beta-in 1.0 \
+    --alpha-de 0.5 \
+    --beta-in 0.5 \
     --disable-test-time-ensemble \
     --run-id ca_macrof1_a0.0_b1.0 \
     --test
