@@ -35,7 +35,7 @@ python -u src/modeling/plotting/tables.py \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
   --domain insects \
   --dataset val \
-  --gbif-model-run-ids vanilla_100_epochs small_100_epochs \
+  --gbif-model-run-ids 100_epochs small_100_epochs \
   --gbif-models vanilla_single vanilla_single_small \
   --disable-test-time-ensemble False \
   --save_name low_res_model_comparison
