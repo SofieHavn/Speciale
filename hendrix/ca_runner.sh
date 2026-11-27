@@ -6,12 +6,11 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:a100:1
+#SBATCH --gres=gpu:l40s:1
 
 set -euo pipefail
 
 cd /home/gdx888/Speciale
-
 module load python/3.10.18
 source .venv/bin/activate
 
@@ -24,4 +23,3 @@ python -u src/modeling/runners/ca_runner.py \
     --alpha-de 0.5 \
     --beta-in 0.5 \
     --run-id ca_macrof1_a0.5_b0.5
-
