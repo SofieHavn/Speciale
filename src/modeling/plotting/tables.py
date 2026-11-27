@@ -421,17 +421,27 @@ def create_gbif_model_comparison_table(
 					latest = {metric: pd.NA for metric in METRIC_COLUMNS}
 			metadata = {}
 			if include_ca_loss_weights or include_criterion:
-				try:
-					metadata = _checkpoint_metadata(
-						Path(checkpoint_dir) / model_name / run_id,
-						latest,
-						model_name == "consistency_aware",
-						csv_path,
-						include_weights=include_ca_loss_weights,
-						include_criterion=include_criterion,
-					)
-				except (FileNotFoundError, ValueError) as e:
-					print(f"WARNING: {e}", flush=True)
+				# Only try to load checkpoint metadata if we have valid epoch data
+				if "epoch" in latest and not pd.isna(latest["epoch"]):
+					try:
+						metadata = _checkpoint_metadata(
+							Path(checkpoint_dir) / model_name / run_id,
+							latest,
+							model_name == "consistency_aware",
+							csv_path,
+							include_weights=include_ca_loss_weights,
+							include_criterion=include_criterion,
+						)
+					except (FileNotFoundError, ValueError) as e:
+						print(f"WARNING: {e}", flush=True)
+						meta_keys = {}
+						if include_ca_loss_weights:
+							meta_keys.update({"Alpha DE": "--", "Beta IN": "--"})
+						if include_criterion:
+							meta_keys.update({"Criterion": "--"})
+						metadata = meta_keys
+				else:
+					# No valid epoch in CSV, can't load checkpoint metadata
 					meta_keys = {}
 					if include_ca_loss_weights:
 						meta_keys.update({"Alpha DE": "--", "Beta IN": "--"})
