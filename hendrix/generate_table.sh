@@ -17,6 +17,7 @@ echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
 # Comparing models on GBIF dataset
+echo "Comparing models on GBIF dataset"
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
@@ -28,6 +29,7 @@ python -u src/modeling/plotting/tables.py \
   --save_name val_model_comparison_archs
 
 # Vanilla single: Mimicking low resolution
+echo "Comparing vanilla single models with low resolution"
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --output_dir /home/wzp568/insects/analysis_results/plots/insects \
@@ -38,6 +40,7 @@ python -u src/modeling/plotting/tables.py \
   --disable-test-time-ensemble False \
   --save_name low_res_model_comparison
 
+echo "Removing the temperature function"
 # Removing the temperature function
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
@@ -47,6 +50,7 @@ python -u src/modeling/plotting/tables.py \
   --dataset val \
   --ca-mode-comparison-run-id ca_100_epochs
 
+echo "Tuning αloss and βloss (with temp)"
 # Tuning αloss and βloss (with temp)
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
@@ -58,6 +62,7 @@ python -u src/modeling/plotting/tables.py \
   --gbif-model-run-ids ca_a0.5_b0.5 ca_a1.0_b0.0 ca_a0.0_b1.0 ca_a0.75_b0.25 ca_a0.25_b0.75 \
   --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware
 
+echo "Tuning αloss and βloss (without temp)"
 # Tuning αloss and βloss (without temp)
 python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
@@ -70,6 +75,7 @@ python -u src/modeling/plotting/tables.py \
   --gbif-model-run-ids ca_a0.5_b0.5 ca_a1.0_b0.0 ca_a0.0_b1.0 ca_a0.75_b0.25 ca_a0.25_b0.75 \
   --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware
 
+  echo "Changing early stopping criterion"
   # Changing early stopping criterion
   python -u src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results \
