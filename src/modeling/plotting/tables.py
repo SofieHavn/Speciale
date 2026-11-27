@@ -34,10 +34,10 @@ METRIC_COLUMNS = (
 	"wap",
 )
 GBIF_MODEL_LABELS = (
-	("vanilla_single", "Vanilla single"),
-	("vanilla_single_small", "Vanilla single*"),
-	("simple_hierarchical", "Simple hierarchical"),
-	("consistency_aware", "Consistency-aware"),
+	("vanilla_single", "VS"),
+	("vanilla_single_small", "VS*"),
+	("simple_hierarchical", "SH"),
+	("consistency_aware", "CA"),
 )
 
 # TODO: unsure about current names
@@ -53,7 +53,9 @@ TEST_HISTORY_KEYS = {
 }
 
 
-def _write_latex_table(dataframe, output_path, caption, label, float_format):
+def _write_latex_table(
+	dataframe, output_path, caption, label, float_format, highlight_best=False
+):
 	def escape_latex(value):
 		text = str(value)
 		replacements = {
@@ -70,13 +72,28 @@ def _write_latex_table(dataframe, output_path, caption, label, float_format):
 		}
 		return "".join(replacements.get(character, character) for character in text)
 
+	best_values = {}
+	if highlight_best:
+		for column in dataframe.select_dtypes(include="number").columns:
+			values = dataframe[column].dropna()
+			if not values.empty:
+				best_values[column] = (
+					values.min()
+					if column in {"Loss", "TICE"}
+					else values.max()
+				)
+
 	def format_cell(value, column):
 		if pd.isna(value):
 			return "--"
 		if isinstance(value, (int, float)) and not isinstance(value, bool):
 			if column in {"Support", "Epoch"}:
-				return str(int(value))
-			return float_format(value)
+				text = str(int(value))
+			else:
+				text = float_format(value)
+			if column in best_values and value == best_values[column]:
+				return f"\\textbf{{{text}}}"
+			return text
 		return escape_latex(value)
 
 	column_alignments = []
@@ -361,16 +378,23 @@ def create_gbif_model_comparison_table(
 	dataset="gbif_test",
 	ca_prediction_mode=None,
 	save_name=None,
+	include_ca_loss_weights=False,
+	include_criterion=False,
+	checkpoint_dir=None,
 ):
-	model_runs = {}
+	if (include_ca_loss_weights or include_criterion) and checkpoint_dir is None:
+		raise ValueError("A checkpoint directory is required to include checkpoint metadata.")
+	model_runs = []
+	seen_runs = set()
 	for model_name, run_id, results_dir in run_directories:
 		if model_name not in dict(GBIF_MODEL_LABELS):
 			continue
-		if model_name in model_runs:
+		if (model_name, run_id) in seen_runs:
 			raise ValueError(
-				f"Multiple runs selected for {model_name}; select one run per model."
+				f"Run {run_id} selected more than once for {model_name}."
 			)
-		model_runs[model_name] = (run_id, Path(results_dir))
+		seen_runs.add((model_name, run_id))
+		model_runs.append((model_name, run_id, Path(results_dir)))
 
 	if not model_runs:
 		return None
@@ -380,28 +404,55 @@ def create_gbif_model_comparison_table(
 	history_filename, dataset_set_label = _dataset_history(dataset)
 
 	for model_name, display_name in GBIF_MODEL_LABELS:
-		if model_name not in model_runs:
-			continue
-		run_id, results_dir = model_runs[model_name]
-		csv_path = results_dir / history_filename
-		if not csv_path.is_file():
-			metrics_kind = "validation" if is_validation else "test"
-			raise FileNotFoundError(
-				f"{metrics_kind.title()} metrics missing for "
-				f"{display_name} run {run_id}: {csv_path}"
-			)
-		dataframe = pd.read_csv(csv_path)
-		if dataframe.empty:
-			raise ValueError(f"GBIF test metrics are empty: {csv_path}")
-
-		latest = dataframe.iloc[-1]
-		rows.append({
-			"Model": display_name,
-			**{
-				metric: latest[metric] if metric in dataframe.columns else pd.NA
-				for metric in METRIC_COLUMNS
-			},
-		})
+		runs = [(run_id, results_dir) for name, run_id, results_dir in model_runs
+			if name == model_name]
+		for run_id, results_dir in runs:
+			csv_path = results_dir / history_filename
+			latest = {}
+			if not csv_path.is_file():
+				print(f"WARNING: Metrics missing for {display_name} run {run_id}: {csv_path}", flush=True)
+				latest = {metric: pd.NA for metric in METRIC_COLUMNS}
+			else:
+				dataframe = pd.read_csv(csv_path)
+				if not dataframe.empty:
+					latest = dataframe.iloc[-1].to_dict()
+				else:
+					print(f"WARNING: Empty metrics file for {display_name} run {run_id}: {csv_path}", flush=True)
+					latest = {metric: pd.NA for metric in METRIC_COLUMNS}
+			metadata = {}
+			if include_ca_loss_weights or include_criterion:
+				try:
+					metadata = _checkpoint_metadata(
+						Path(checkpoint_dir) / model_name / run_id,
+						latest,
+						model_name == "consistency_aware",
+						csv_path,
+						include_weights=include_ca_loss_weights,
+						include_criterion=include_criterion,
+					)
+				except (FileNotFoundError, ValueError) as e:
+					print(f"WARNING: {e}", flush=True)
+					meta_keys = {}
+					if include_ca_loss_weights:
+						meta_keys.update({"Alpha DE": "--", "Beta IN": "--"})
+					if include_criterion:
+						meta_keys.update({"Criterion": "--"})
+					metadata = meta_keys
+			rows.append({
+				"Model": (
+					f"{display_name} ({run_id})"
+					if len(runs) > 1 and (
+						not include_ca_loss_weights
+						or model_name != "consistency_aware"
+					)
+					else display_name
+				),
+				**metadata,
+				**{
+					metric: latest.get(metric, pd.NA)
+					for metric in METRIC_COLUMNS
+				},
+			})
 
 	table = pd.DataFrame(rows).rename(
 		columns={
@@ -415,6 +466,19 @@ def create_gbif_model_comparison_table(
 			"wap": "wAP",
 		}
 	)
+	for col in METRIC_COLUMNS:
+		renamed_col = {
+			"loss": "Loss",
+			"order_acc": "Order Acc.",
+			"family_acc": "Family Acc.",
+			"genus_acc": "Genus Acc.",
+			"species_acc": "Species Acc.",
+			"fpa": "FPA",
+			"tice": "TICE",
+			"wap": "wAP",
+		}.get(col, col)
+		if renamed_col in table.columns:
+			table[renamed_col] = pd.to_numeric(table[renamed_col], errors="coerce")
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
 	output_path = output_dir / (
@@ -428,14 +492,56 @@ def create_gbif_model_comparison_table(
 			f"{dataset_set_label} set"
 			+ (
 				f" (CA: {ca_prediction_mode} predictions)"
-				if ca_prediction_mode and "consistency_aware" in model_runs
+				if ca_prediction_mode and any(
+					name == "consistency_aware" for name, _, _ in model_runs
+				)
 				else ""
 			)
 		),
 		label=f"tab:{domain}-{dataset}-model-comparison",
 		float_format="%.3f".__mod__,
+		highlight_best=True,
 	)
 	return output_path
+
+
+def _checkpoint_metadata(checkpoint_dir, latest, is_ca, csv_path, include_weights=True, include_criterion=True):
+	if "epoch" not in latest or pd.isna(latest["epoch"]):
+		raise ValueError(f"Evaluation epoch missing from {csv_path}")
+	epoch = float(latest["epoch"])
+	if not epoch.is_integer() or epoch < 1:
+		raise ValueError(f"Invalid evaluation epoch in {csv_path}: {latest['epoch']}")
+	epoch = int(epoch)
+	checkpoint_path = checkpoint_dir / f"checkpoint_epoch_{epoch}.pt"
+	if not checkpoint_path.is_file():
+		checkpoint_path = checkpoint_dir / f"best_checkpoint_epoch_{epoch}.pt"
+	if not checkpoint_path.is_file():
+		raise FileNotFoundError(
+			f"No checkpoint for evaluation epoch {epoch} in {checkpoint_dir}"
+		)
+
+	import torch
+
+	checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=True)
+	metadata = {}
+	
+	if include_criterion:
+		criterion = checkpoint.get("early_stopping_metric")
+		if criterion is None:
+			raise ValueError(f"Early-stopping metric missing from {checkpoint_path}")
+		metadata["Criterion"] = criterion
+	
+	if include_weights:
+		metadata["Alpha DE"] = "--"
+		metadata["Beta IN"] = "--"
+		if is_ca:
+			hyperparameters = checkpoint.get("hyperparameters", {})
+			for key, label in (("alpha_de", "Alpha DE"), ("beta_in", "Beta IN")):
+				if key not in hyperparameters or hyperparameters[key] is None:
+					raise ValueError(f"{key} missing from {checkpoint_path}")
+				metadata[label] = str(hyperparameters[key])
+	
+	return metadata
 
 
 def create_ca_prediction_mode_comparison_table(
@@ -570,6 +676,31 @@ def main():
 		),
 	)
 	parser.add_argument(
+		"--include-ca-loss-weights",
+		action="store_true",
+		help=(
+			"Include CA alpha DE and beta IN "
+			"from each run's evaluation checkpoint."
+		),
+	)
+	parser.add_argument(
+		"--include-criterion",
+		action="store_true",
+		help=(
+			"Include the early-stopping criterion "
+			"from each run's evaluation checkpoint."
+		),
+	)
+	parser.add_argument(
+		"--checkpoint-dir",
+		type=Path,
+		default=None,
+		help=(
+			"Checkpoint root for --include-ca-loss-weights or --include-criterion "
+			"(default: checkpoints alongside results_dir)."
+		),
+	)
+	parser.add_argument(
 		"--domain",
 		choices=["plants", "insects"],
 		default="insects",
@@ -584,10 +715,17 @@ def main():
 	args = parser.parse_args()
 
 	if args.ca_mode_comparison_run_id:
-		if args.gbif_models is not None or args.disable_test_time_ensemble is not None:
+		if (
+			args.gbif_models is not None
+			or args.disable_test_time_ensemble is not None
+			or args.include_ca_loss_weights
+			or args.include_criterion
+			or args.checkpoint_dir is not None
+		):
 			parser.error(
 				"--ca-mode-comparison-run-id compares both modes and cannot be "
-				"combined with --gbif-models or --disable-test-time-ensemble"
+				"combined with --gbif-models, checkpoint options, "
+				"or --disable-test-time-ensemble"
 			)
 		run_dir = args.results_dir / "consistency_aware" / args.ca_mode_comparison_run_id
 		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
@@ -598,6 +736,8 @@ def main():
 		return
 
 	if args.gbif_model_run_ids:
+		if args.checkpoint_dir is not None and not args.include_ca_loss_weights and not args.include_criterion:
+			parser.error("--checkpoint-dir requires --include-ca-loss-weights or --include-criterion")
 		model_names = args.gbif_models or [
 			model_name for model_name, _ in GBIF_MODEL_LABELS
 		]
@@ -631,12 +771,21 @@ def main():
 			dataset=args.dataset,
 			ca_prediction_mode=ca_mode,
 			save_name=args.save_name,
+			include_ca_loss_weights=args.include_ca_loss_weights,
+			include_criterion=args.include_criterion,
+			checkpoint_dir=args.checkpoint_dir or args.results_dir.parent / "checkpoints",
 		)
 		print(f"Saved {output_path}")
 		return
 
 	if args.gbif_models is not None:
 		parser.error("--gbif-models requires --gbif-model-run-ids")
+	if args.include_ca_loss_weights:
+		parser.error("--include-ca-loss-weights requires --gbif-model-run-ids")
+	if args.include_criterion:
+		parser.error("--include-criterion requires --gbif-model-run-ids")
+	if args.checkpoint_dir is not None:
+		parser.error("--checkpoint-dir requires --include-ca-loss-weights or --include-criterion")
 
 	results_dir = resolve_ca_results_dir(
 		args.results_dir, args.disable_test_time_ensemble
