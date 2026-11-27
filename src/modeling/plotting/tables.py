@@ -528,7 +528,8 @@ def _checkpoint_metadata(checkpoint_dir, latest, is_ca, csv_path, include_weight
 	if include_criterion:
 		criterion = checkpoint.get("early_stopping_metric")
 		if criterion is None:
-			raise ValueError(f"Early-stopping metric missing from {checkpoint_path}")
+			print(f"WARNING: Early-stopping metric missing from {checkpoint_path}")
+			criterion = "loss"
 		metadata["Criterion"] = criterion
 	
 	if include_weights:
