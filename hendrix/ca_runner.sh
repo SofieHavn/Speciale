@@ -24,7 +24,15 @@ python -u src/modeling/runners/ca_runner.py \
     --alpha-de 0.5 \
     --beta-in 0.5 \
     --disable-test-time-ensemble \
-    --run-id ca_macrof1_a0.0_b1.0 \
+    --run-id ca_100_epochs \
+    --test
+
+python -u src/modeling/runners/ca_runner.py \
+    --environment hendrix \
+    --domain plants \
+    --num_workers 4 \
+    --skip-training \
+    --run-id ca_100_epochs  \
     --test
 
 
