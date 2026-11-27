@@ -121,6 +121,7 @@ def _write_latex_table(
 	latex = (
 		"\\begin{table}[htbp]\n"
 		"\\centering\n"
+		"\\footnotesize\n"
 		f"\\caption{{{escape_latex(caption)}}}\n"
 		f"\\label{{{label}}}\n"
 		f"\\begin{{tabularx}}{{\\linewidth}}{{@{{}} {column_spec} @{{}}}}\n"
@@ -467,10 +468,10 @@ def create_gbif_model_comparison_table(
 	table = pd.DataFrame(rows).rename(
 		columns={
 			"loss": "Loss",
-			"order_acc": "Order Acc.",
-			"family_acc": "Family Acc.",
-			"genus_acc": "Genus Acc.",
-			"species_acc": "Species Acc.",
+			"order_acc": "Order",
+			"family_acc": "Family",
+			"genus_acc": "Genus",
+			"species_acc": "Species",
 			"fpa": "FPA",
 			"tice": "TICE",
 			"wap": "wAP",
@@ -479,10 +480,10 @@ def create_gbif_model_comparison_table(
 	for col in METRIC_COLUMNS:
 		renamed_col = {
 			"loss": "Loss",
-			"order_acc": "Order Acc.",
-			"family_acc": "Family Acc.",
-			"genus_acc": "Genus Acc.",
-			"species_acc": "Species Acc.",
+			"order_acc": "Order",
+			"family_acc": "Family",
+			"genus_acc": "Genus",
+			"species_acc": "Species",
 			"fpa": "FPA",
 			"tice": "TICE",
 			"wap": "wAP",
@@ -498,10 +499,10 @@ def create_gbif_model_comparison_table(
 		table,
 		output_path,
 		caption=(
-			f"{domain.title()} domain: model evaluation metrics on the "
-			f"{dataset_set_label} set"
+			f"{domain.title()}: Model evaluation metrics on the "
+			f"{dataset_set_label} set. Level metrics refers to the accuracy at that level"
 			+ (
-				f" (CA: {ca_prediction_mode} predictions)"
+				f" ({ca_prediction_mode} predictions)"
 				if ca_prediction_mode and any(
 					name == "consistency_aware" for name, _, _ in model_runs
 				)
@@ -583,14 +584,27 @@ def create_ca_prediction_mode_comparison_table(
 		})
 	table = pd.DataFrame(rows).rename(columns={
 		"loss": "Loss",
-		"order_acc": "Order Acc.",
-		"family_acc": "Family Acc.",
-		"genus_acc": "Genus Acc.",
-		"species_acc": "Species Acc.",
+		"order_acc": "Order",
+		"family_acc": "Family",
+		"genus_acc": "Genus",
+		"species_acc": "Species",
 		"fpa": "FPA",
 		"tice": "TICE",
 		"wap": "wAP",
 	})
+	for col in METRIC_COLUMNS:
+		renamed_col = {
+			"loss": "Loss",
+			"order_acc": "Order",
+			"family_acc": "Family",
+			"genus_acc": "Genus",
+			"species_acc": "Species",
+			"fpa": "FPA",
+			"tice": "TICE",
+			"wap": "wAP",
+		}.get(col, col)
+		if renamed_col in table.columns:
+			table[renamed_col] = pd.to_numeric(table[renamed_col], errors="coerce")
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
 	output_path = output_dir / (
@@ -602,11 +616,12 @@ def create_ca_prediction_mode_comparison_table(
 		table,
 		output_path,
 		caption=(
-			f"{domain.title()} domain: CA prediction modes on the "
-			f"{dataset_label} set (run {Path(run_dir).name})"
+			f"{domain.title()}: Consistency-aware model prediction modes on the "
+			f"{dataset_label}"
 		),
 		label=f"tab:{domain}-{dataset}-ca-prediction-modes",
 		float_format="%.3f".__mod__,
+		highlight_best=True,
 	)
 	return output_path
 

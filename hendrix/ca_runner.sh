@@ -20,8 +20,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.5 \
-    --beta_in 0.5 \
+    --alpha-de 0.5 \
+    --beta-de 0.5 \
     --run-id ca_a0.5_b0.5 \
     --test
 
@@ -30,8 +30,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 1.0 \
-    --beta_in 0.0 \
+    --alpha-de 1.0 \
+    --beta-de 0.0 \
     --run-id ca_a1.0_b0.0 \
     --test
 
@@ -40,8 +40,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.0 \
-    --beta_in 1.0 \
+    --alpha-de 0.0 \
+    --beta-de 1.0 \
     --run-id ca_a0.0_b1.0 \
     --test
 
@@ -50,8 +50,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.75 \
-    --beta_in 0.25 \
+    --alpha-de 0.75 \
+    --beta-de 0.25 \
     --run-id ca_a0.75_b0.25 \
     --test
 
@@ -60,8 +60,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.25 \
-    --beta_in 0.75 \
+    --alpha-de 0.25 \
+    --beta-de 0.75 \
     --run-id ca_a0.25_b0.75 \
     --test
 
@@ -70,8 +70,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.25 \
-    --beta_in 0.75 \
+    --alpha-de 0.25 \
+    --beta-de 0.75 \
     --run-id ca_a0.25_b0.75 \
     --test
 
@@ -80,8 +80,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.0 \
-    --beta_in 1.0 \
+    --alpha-de 0.0 \
+    --beta-de 1.0 \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a0.0_b1.0 \
     --test
@@ -91,8 +91,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.0 \
-    --beta_in 1.0 \
+    --alpha-de 0.0 \
+    --beta-de 1.0 \
     --disable-test-time-ensemble \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a0.0_b1.0 \
@@ -103,8 +103,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.5 \
-    --beta_in 0.5 \
+    --alpha-de 0.5 \
+    --beta-de 0.5 \
     --disable-test-time-ensemble \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a0.5_b0.5 \
@@ -115,8 +115,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 1.0 \
-    --beta_in 0.0 \
+    --alpha-de 1.0 \
+    --beta-de 0.0 \
     --disable-test-time-ensemble \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a1.0_b0.0 \
@@ -127,8 +127,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.0 \
-    --beta_in 1.0 \
+    --alpha-de 0.0 \
+    --beta-de 1.0 \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a0.0_b1.0 \
     --test
@@ -138,8 +138,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 0.5 \
-    --beta_in 0.5 \
+    --alpha-de 0.5 \
+    --beta-de 0.5 \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a0.5_b0.5 \
     --test
@@ -149,8 +149,8 @@ python -u src/modeling/runners/ca_runner.py \
     --domain insects \
     --num_workers 4 \
     --skip-training \
-    --alpha_de 1.0 \
-    --beta_in 0.0 \
+    --alpha-de 1.0 \
+    --beta-de 0.0 \
     --early-stopping-criterion hier_macro_f1 \
     --run-id ca_macrof1_a1.0_b0.0 \
     --test
