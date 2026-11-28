@@ -19,34 +19,22 @@ python -u src/modeling/runners/ca_runner.py \
     --environment hendrix \
     --domain plants \
     --num_workers 4 \
-    --skip-training \
-    --alpha-de 0.0 \
-    --beta-in 1.0 \
+    --epochs 100 \
+    --alpha-de 0.25 \
+    --beta-in 0.75 \
     --disable-test-time-ensemble \
     --early-stopping-metric hier_macro_f1 \
-    --run-id ca_macrof1_a0.0_b1.0 \
+    --run-id ca_macrof1_a0.25_b0.75 \
     --test
 
 python -u src/modeling/runners/ca_runner.py \
     --environment hendrix \
     --domain plants \
     --num_workers 4 \
-    --skip-training \
-    --alpha-de 0.5 \
-    --beta-in 0.5 \
+    --epochs 100 \
+    --alpha-de 0.75 \
+    --beta-in 0.25 \
     --disable-test-time-ensemble \
     --early-stopping-metric hier_macro_f1 \
-    --run-id ca_macrof1_a0.5_b0.5 \
-    --test
-
-python -u src/modeling/runners/ca_runner.py \
-    --environment hendrix \
-    --domain plants \
-    --num_workers 4 \
-    --skip-training \
-    --alpha-de 1.0 \
-    --beta-in 0.0 \
-    --disable-test-time-ensemble \
-    --early-stopping-metric hier_macro_f1 \
-    --run-id ca_macrof1_a1.0_b0.0 \
+    --run-id ca_macrof1_a0.75_b0.25 \
     --test
