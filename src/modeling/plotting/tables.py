@@ -9,6 +9,7 @@ from modeling.result_paths import add_ca_prediction_mode_argument, resolve_ca_re
 
 
 CLASS_LEVELS = ("order", "family", "genus", "species")
+CA_LOSS_WEIGHTS_HEADER = r"$\alpha_{loss}$ / $\beta_{loss}$"
 TEST_DATASET_LABELS = {
 	"bjerge_pad": "Bjerge (pad)",
 	"bjerge_resize": "Bjerge (resize)",
@@ -108,7 +109,8 @@ def _write_latex_table(
 			column_alignments.append("l")
 	column_spec = " ".join(column_alignments)
 	headers = " & ".join(
-		f"\\textbf{{{escape_latex(column)}}}" for column in dataframe.columns
+		f"\\textbf{{{column if column == CA_LOSS_WEIGHTS_HEADER else escape_latex(column)}}}"
+		for column in dataframe.columns
 	)
 	rows = [
 		" & ".join(
@@ -478,13 +480,15 @@ def create_gbif_model_comparison_table(
 		}
 	)
 	
-	# Handle alpha/beta combination for weight tuning tables
 	if include_ca_loss_weights and "Alpha DE" in table.columns and "Beta IN" in table.columns:
-		# Combine alpha and beta into single column
-		table["$\\alpha_{loss}$ / $\\beta_{loss}$"] = (
-			table["Alpha DE"].astype(str) + " / " + table["Beta IN"].astype(str)
-		)
+		weights = table["Alpha DE"].astype(str) + " / " + table["Beta IN"].astype(str)
 		table = table.drop(columns=["Alpha DE", "Beta IN"])
+		position = (
+			table.columns.get_loc("Criterion") + 1
+			if "Criterion" in table.columns
+			else 0
+		)
+		table.insert(position, CA_LOSS_WEIGHTS_HEADER, weights)
 		# Remove Model column if all entries are the same (all CA)
 		if "Model" in table.columns and table["Model"].nunique() == 1:
 			table = table.drop(columns=["Model"])
