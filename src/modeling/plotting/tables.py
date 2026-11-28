@@ -55,7 +55,8 @@ TEST_HISTORY_KEYS = {
 
 
 def _write_latex_table(
-	dataframe, output_path, caption, label, float_format, highlight_best=False
+	dataframe, output_path, caption, label, float_format, highlight_best=False,
+	plain_tabular=False, italic_columns=(),
 ):
 	def escape_latex(value):
 		text = str(value)
@@ -76,6 +77,8 @@ def _write_latex_table(
 	best_values = {}
 	if highlight_best:
 		for column in dataframe.select_dtypes(include="number").columns:
+			if column == "Epoch":
+				continue
 			values = dataframe[column].dropna()
 			if not values.empty:
 				best_values[column] = (
@@ -95,14 +98,17 @@ def _write_latex_table(
 			if column in best_values and value == best_values[column]:
 				return f"\\textbf{{{text}}}"
 			return text
-		return escape_latex(value)
+		text = escape_latex(value)
+		if column in italic_columns and value != "--":
+			return f"\\textit{{{text}}}"
+		return text
 
 	column_alignments = []
 	flexible_column_used = False
 	for column in dataframe.columns:
 		if pd.api.types.is_numeric_dtype(dataframe[column]):
 			column_alignments.append("r")
-		elif not flexible_column_used:
+		elif not plain_tabular and not flexible_column_used:
 			column_alignments.append("X")
 			flexible_column_used = True
 		else:
@@ -120,19 +126,25 @@ def _write_latex_table(
 		for row in dataframe.itertuples(index=False, name=None)
 	]
 	body = "\n".join(rows)
+	table_begin = (
+		f"\\begin{{tabular}}{{{column_spec}}}\n"
+		if plain_tabular
+		else f"\\begin{{tabularx}}{{\\linewidth}}{{@{{}} {column_spec} @{{}}}}\n"
+	)
+	table_end = "\\end{tabular}\n" if plain_tabular else "\\end{tabularx}\n"
 	latex = (
 		"\\begin{table}[htbp]\n"
 		"\\centering\n"
 		"\\footnotesize\n"
 		f"\\caption{{{escape_latex(caption)}}}\n"
 		f"\\label{{{label}}}\n"
-		f"\\begin{{tabularx}}{{\\linewidth}}{{@{{}} {column_spec} @{{}}}}\n"
+		f"{table_begin}"
 		"\\toprule\n"
 		f"{headers} \\\\\n"
 		"\\midrule\n"
 		f"{body}\n"
 		"\\bottomrule\n"
-		"\\end{tabularx}\n"
+		f"{table_end}"
 		"\\end{table}\n"
 	)
 	output_path.write_text(latex, encoding="utf-8")
@@ -441,15 +453,16 @@ def create_gbif_model_comparison_table(
 						if include_ca_loss_weights:
 							meta_keys.update({"Alpha DE": "--", "Beta IN": "--"})
 						if include_criterion:
-							meta_keys.update({"Criterion": "--"})
+							meta_keys.update({"Criterion": "--", "Epoch": pd.NA})
 						metadata = meta_keys
 				else:
 					# No valid epoch in CSV, can't load checkpoint metadata
+					print(f"WARNING: Evaluation epoch missing from {csv_path}", flush=True)
 					meta_keys = {}
 					if include_ca_loss_weights:
 						meta_keys.update({"Alpha DE": "--", "Beta IN": "--"})
 					if include_criterion:
-						meta_keys.update({"Criterion": "--"})
+						meta_keys.update({"Criterion": "--", "Epoch": pd.NA})
 					metadata = meta_keys
 			rows.append({
 				"Model": (
@@ -492,6 +505,9 @@ def create_gbif_model_comparison_table(
 		# Remove Model column if all entries are the same (all CA)
 		if "Model" in table.columns and table["Model"].nunique() == 1:
 			table = table.drop(columns=["Model"])
+
+	if include_criterion:
+		table["Epoch"] = pd.to_numeric(table["Epoch"], errors="coerce")
 	
 	for col in METRIC_COLUMNS:
 		renamed_col = {
@@ -538,6 +554,8 @@ def create_gbif_model_comparison_table(
 		label=f"tab:{domain}-{dataset}-model-comparison{label_suffix}",
 		float_format="%.3f".__mod__,
 		highlight_best=True,
+		plain_tabular=include_criterion,
+		italic_columns=("Criterion",) if include_criterion else (),
 	)
 	return output_path
 
@@ -567,7 +585,11 @@ def _checkpoint_metadata(checkpoint_dir, latest, is_ca, csv_path, include_weight
 		if criterion is None:
 			print(f"WARNING: Early-stopping metric missing from {checkpoint_path}")
 			criterion = "loss"
-		metadata["Criterion"] = criterion
+		metadata["Criterion"] = "wAF1" if criterion == "hier_macro_f1" else criterion
+		checkpoint_epoch = checkpoint.get("epoch")
+		if checkpoint_epoch is None or checkpoint_epoch != epoch - 1:
+			raise ValueError(f"Checkpoint epoch does not match {checkpoint_path}")
+		metadata["Epoch"] = epoch
 	
 	if include_weights:
 		metadata["Alpha DE"] = "--"
