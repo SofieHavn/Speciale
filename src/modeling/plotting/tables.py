@@ -477,6 +477,18 @@ def create_gbif_model_comparison_table(
 			"wap": "wAP",
 		}
 	)
+	
+	# Handle alpha/beta combination for weight tuning tables
+	if include_ca_loss_weights and "Alpha DE" in table.columns and "Beta IN" in table.columns:
+		# Combine alpha and beta into single column
+		table["$\\alpha_{loss}$ / $\\beta_{loss}$"] = (
+			table["Alpha DE"].astype(str) + " / " + table["Beta IN"].astype(str)
+		)
+		table = table.drop(columns=["Alpha DE", "Beta IN"])
+		# Remove Model column if all entries are the same (all CA)
+		if "Model" in table.columns and table["Model"].nunique() == 1:
+			table = table.drop(columns=["Model"])
+	
 	for col in METRIC_COLUMNS:
 		renamed_col = {
 			"loss": "Loss",
@@ -495,6 +507,16 @@ def create_gbif_model_comparison_table(
 	output_path = output_dir / (
 		f"{save_name}.tex" if save_name else f"{dataset}_model_comparison.tex"
 	)
+	
+	# Determine label suffix based on flags
+	label_suffix = ""
+	if include_ca_loss_weights and include_criterion:
+		label_suffix = "-alpha-beta-criterion"
+	elif include_ca_loss_weights:
+		label_suffix = "-alpha-beta"
+	elif include_criterion:
+		label_suffix = "-criterion"
+	
 	_write_latex_table(
 		table,
 		output_path,
@@ -509,7 +531,7 @@ def create_gbif_model_comparison_table(
 				else ""
 			)
 		),
-		label=f"tab:{domain}-{dataset}-model-comparison",
+		label=f"tab:{domain}-{dataset}-model-comparison{label_suffix}",
 		float_format="%.3f".__mod__,
 		highlight_best=True,
 	)
@@ -576,7 +598,6 @@ def create_ca_prediction_mode_comparison_table(
 			raise ValueError(f"Evaluation epoch missing from {csv_path}")
 		rows.append({
 			"Prediction mode": label,
-			"Epoch": latest["epoch"],
 			**{
 				metric: latest[metric] if metric in dataframe.columns else pd.NA
 				for metric in METRIC_COLUMNS
