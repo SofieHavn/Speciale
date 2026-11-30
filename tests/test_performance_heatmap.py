@@ -73,6 +73,12 @@ class PerformanceHeatmapTest(unittest.TestCase):
         # A: (1*1.0 + 1*1.0 + 2*0.5 + 4*0.5) / 8 = 0.62
         self.assertEqual(ax.texts[4].get_text(), "0.62")
 
+    def test_overall_wap_from_history_shows_column_without_class_counts(self):
+        ax = self.plot(top_n=1, overall_wap=0.77)
+        labels = [label.get_text() for label in ax.get_xticklabels()]
+        self.assertIn("wAP", labels)
+        self.assertEqual(ax.texts[labels.index("wAP")].get_text(), "0.77")
+
     def test_species_list_overrides_top_n_and_keeps_order(self):
         ax = self.plot(species=["C", "A"], include_overall=False)
         self.assertEqual([label.get_text() for label in ax.get_yticklabels()], ["C", "A"])

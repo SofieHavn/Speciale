@@ -188,6 +188,14 @@ class ModelPlotter:
             raise ValueError(f"Training manifest is missing column: {species_column}")
         return manifest[species_column].dropna().astype(str).value_counts().to_dict()
 
+    @staticmethod
+    def level_class_counts_from_manifest(manifest):
+        """Number of distinct classes per level, or None if columns are missing."""
+        levels = ("order", "family", "genus", "species")
+        if not set(levels) <= set(manifest.columns):
+            return None
+        return {level: int(manifest[level].nunique()) for level in levels}
+
     def plot_hierarchical_performance_heatmap(
         self,
         performance_df,
@@ -198,6 +206,7 @@ class ModelPlotter:
         include_overall=True,
         title=None,
         level_class_counts=None,
+        overall_wap=None,
     ):
         """Plot per-species hierarchical metrics.
 
@@ -205,6 +214,9 @@ class ModelPlotter:
         level_class_counts: level -> number of classes (order, family, genus,
             species). Adds a wAP column, the class-count weighted mean of the
             four level accuracies, unless the data already has a "wap" column.
+        overall_wap: wAP of the whole evaluation set (from the run's history
+            csv); used for the "All species" row and shows the wAP column even
+            when per-species values cannot be computed.
 
         species: names to plot in the given order; overrides the top_n hardest
             species (lowest species accuracy).
@@ -234,6 +246,8 @@ class ModelPlotter:
                         for level, column in zip(levels, level_columns)
                     )
                 )
+        if "wap" not in performance_df.columns and overall_wap is not None:
+            performance_df = performance_df.assign(wap=np.nan)
         metric_columns = [
             "order_accuracy",
             "family_accuracy",
@@ -284,6 +298,8 @@ class ModelPlotter:
                     if valid.any() and weights[valid].sum() > 0
                     else np.nan
                 )
+            if overall_wap is not None and "wap" in overall:
+                overall["wap"] = float(overall_wap)
             overall_label = "All species"
             if training_support is not None:
                 total_training = sum(

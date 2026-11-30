@@ -6,6 +6,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from modeling.plotting.plotting import ModelPlotter
+from modeling.plotting.tables import _dataset_history
 
 
 def read_species_file(path):
@@ -39,10 +40,17 @@ def dataset_display_name(dataset_key):
     return " ".join([parts[0].upper() if len(parts[0]) <= 4 else parts[0].capitalize(), *parts[1:]])
 
 
-def level_class_counts(manifest):
-    if not set(LEVELS) <= set(manifest.columns):
+def read_overall_wap(run_dir, dataset_key):
+    history_filename, _ = _dataset_history(dataset_key)
+    path = run_dir / history_filename
+    if not path.is_file():
+        print(f"Warning: {path} not found; no overall wAP.")
         return None
-    return {level: int(manifest[level].nunique()) for level in LEVELS}
+    history = pd.read_csv(path)
+    if history.empty or "wap" not in history.columns:
+        print(f"Warning: no wap in {path}.")
+        return None
+    return float(history["wap"].iloc[-1])
 
 
 def main():
@@ -114,9 +122,9 @@ def main():
     if args.train_csv is not None:
         manifest = pd.read_csv(args.train_csv)
         training_support = ModelPlotter.training_support_from_manifest(manifest)
-        class_counts = level_class_counts(manifest)
+        class_counts = ModelPlotter.level_class_counts_from_manifest(manifest)
     if class_counts is None:
-        print("Warning: no order/family/genus/species columns in the training manifest; wAP omitted.")
+        print("Warning: per-species wAP needs --train_csv with order, family, genus and species columns; only the All species row will have wAP.")
     selection_name = (
         f"selected_{args.species_file.stem}" if species is not None else f"top{args.top_n}"
     )
@@ -141,6 +149,7 @@ def main():
                 f"{args.model_labels[index] if args.model_labels else model_display_name(run)}"
             ),
             level_class_counts=class_counts,
+            overall_wap=read_overall_wap(args.results_dir / run, args.dataset_key),
         )
         print(f"Saved {path}" if path else f"Skipped {run}: no species with positive support.")
 
