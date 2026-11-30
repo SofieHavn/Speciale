@@ -22,6 +22,18 @@ Matching rows in multimedia.txt:
 
 missing 215
 
+HOW TO: Select representative insects and plot the full taxonomy
+sbatch hendrix/insect_taxonomy_tree.sh select
+sbatch hendrix/insect_taxonomy_tree.sh plot
+Both tasks use species from data/insects_taxonomy.txt and resolve their
+lineages using the insect occurrence CSV. Selection chooses one or two
+species per order, sampling families, genera, and species randomly and
+preferring distinct families or genera within an order. The default seed is
+42; set SEED to change it. The output is data/10insects_taxonomy.txt.
+The separate plot covers all listed species and shows each family's number of
+genera and the median number of species per genus. Set TAXONOMY_FILE,
+HIERARCHY_CSV, or OUTPUT_FILE before submission to override the defaults.
+
 HOW TO: Plot training and validation loss
 Run the insect selection on Hendrix with:
 sbatch hendrix/generate_loss_plots.sh

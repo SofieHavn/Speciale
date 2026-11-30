@@ -1,0 +1,68 @@
+import csv
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+
+import matplotlib
+
+matplotlib.use("Agg")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from modeling.plotting.insect_taxonomy_tree import (
+    family_summary, load_taxonomy, plot_taxonomy, sample_species,
+)
+
+
+class InsectTaxonomyTreeTest(unittest.TestCase):
+    def test_load_counts_distinct_species_and_rejects_bad_mappings(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            taxonomy = root / "taxonomy.txt"
+            taxonomy.write_text("species\nclass_name num_images num_gbifID\nGenus one 2 2\nGenus two 1 1\nOther one 1 1\n")
+            hierarchy = root / "hierarchy.csv"
+            with hierarchy.open("w", newline="") as file:
+                writer = csv.writer(file)
+                writer.writerow(["order", "family", "genus", "species"])
+                writer.writerows([
+                    ["Order", "Family", "Genus", "Genus one"],
+                    ["Order", "Family", "Genus", "Genus one"],
+                    ["Order", "Family", "Genus", "Genus two"],
+                    ["Order", "Family", "Other", "Other one"],
+                    ["Order", "Family", "Genus", "Genus ignored"],
+                ])
+            mappings = load_taxonomy(taxonomy, hierarchy)
+            self.assertEqual(family_summary(mappings), {("Order", "Family"): (2, 1.5)})
+            output = root / "tree.png"
+            plot_taxonomy(mappings, output)
+            self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+            with hierarchy.open("a") as file:
+                file.write("Order,Other,Genus,Genus one\n")
+            with self.assertRaisesRegex(ValueError, "Conflicting taxonomy"):
+                load_taxonomy(taxonomy, hierarchy)
+            taxonomy.write_text("species\nclass_name num_images num_gbifID\nMissing name 1 1\n")
+            with self.assertRaisesRegex(ValueError, "missing from hierarchy"):
+                load_taxonomy(taxonomy, hierarchy)
+
+    def test_sample_represents_every_order_and_prefers_distinct_families(self):
+        mappings = {}
+        for order in range(6):
+            for family in range(1 if order == 0 else 2):
+                name = f"species-{order}-{family}"
+                mappings[name] = (f"order-{order}", f"family-{family}", f"genus-{family}")
+        result = sample_species(mappings, 42)
+        self.assertEqual(result, sample_species(mappings, 42))
+        self.assertEqual(len(result), 10)
+        self.assertEqual(len(set(result)), 10)
+        by_order = {}
+        for name in result:
+            order, family, _ = mappings[name]
+            by_order.setdefault(order, []).append(family)
+        self.assertEqual(len(by_order), 6)
+        self.assertTrue(all(1 <= len(families) <= 2 for families in by_order.values()))
+        self.assertTrue(all(len(families) == len(set(families)) for families in by_order.values()))
+        self.assertEqual(len(by_order["order-0"]), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

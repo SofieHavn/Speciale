@@ -1,0 +1,158 @@
+import argparse
+import csv
+import random
+import statistics
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+
+
+def load_species(taxonomy_path):
+    lines = taxonomy_path.read_text(encoding="utf-8").splitlines()
+    try:
+        start = lines.index("species") + 1
+    except ValueError as exc:
+        raise ValueError(f"No species section in {taxonomy_path}") from exc
+    species = []
+    for line in lines[start:]:
+        fields = line.split()
+        if not fields or fields[0] == "class_name":
+            continue
+        if len(fields) < 4 or not all(value.isdigit() for value in fields[-2:]):
+            raise ValueError(f"Invalid species row in {taxonomy_path}: {line}")
+        species.append(" ".join(fields[:-2]))
+    if not species or len(species) != len(set(species)):
+        raise ValueError(f"Empty or duplicate species in {taxonomy_path}")
+    return set(species)
+
+
+def load_taxonomy(taxonomy_path, hierarchy_path):
+    species = load_species(taxonomy_path)
+    mappings = {}
+    with hierarchy_path.open(encoding="utf-8-sig", newline="") as source:
+        reader = csv.DictReader(source)
+        ranks = ("order", "family", "genus", "species")
+        missing_columns = set(ranks) - set(reader.fieldnames or ())
+        if missing_columns:
+            raise ValueError(f"Hierarchy missing columns: {', '.join(sorted(missing_columns))}")
+        for row in reader:
+            name = (row["species"] or "").strip()
+            if name not in species:
+                continue
+            lineage = tuple((row[rank] or "").strip() for rank in ranks[:-1])
+            if not all(lineage):
+                raise ValueError(f"Incomplete taxonomy for {name}: {lineage}")
+            if name in mappings and mappings[name] != lineage:
+                raise ValueError(f"Conflicting taxonomy for {name}: {mappings[name]} and {lineage}")
+            mappings[name] = lineage
+
+    missing = species - mappings.keys()
+    if missing:
+        raise ValueError(f"Species missing from hierarchy: {', '.join(sorted(missing))}")
+    return mappings
+
+
+def sample_species(mappings, seed):
+    by_order = defaultdict(list)
+    for species, lineage in mappings.items():
+        by_order[lineage[0]].append((species, lineage))
+
+    orders = sorted(by_order)
+    extra_count = 10 - len(orders)
+    eligible = [order for order in orders if len(by_order[order]) >= 2]
+    if extra_count < 0 or extra_count > len(eligible):
+        raise ValueError("Cannot select 10 species with one or two per order")
+    rng = random.Random(seed)
+    extra_orders = set(rng.sample(eligible, extra_count))
+    result = []
+    for order in orders:
+        candidates = sorted(by_order[order])
+        chosen = []
+        for _ in range(1 + (order in extra_orders)):
+            available = [item for item in candidates if item[0] not in {name for name, _ in chosen}]
+            unused_families = [item for item in available if item[1][1] not in {lineage[1] for _, lineage in chosen}]
+            if unused_families:
+                available = unused_families
+            else:
+                unused_genera = [item for item in available if item[1][2] not in {lineage[2] for _, lineage in chosen}]
+                if unused_genera:
+                    available = unused_genera
+            family = rng.choice(sorted({lineage[1] for _, lineage in available}))
+            family_items = [item for item in available if item[1][1] == family]
+            genus = rng.choice(sorted({lineage[2] for _, lineage in family_items}))
+            chosen.append(rng.choice([item for item in family_items if item[1][2] == genus]))
+        result.extend(name for name, _ in chosen)
+    return result
+
+
+def family_summary(mappings):
+    species_per_genus = Counter(mappings.values())
+    family_genera = defaultdict(list)
+    for (order, family, _), count in species_per_genus.items():
+        family_genera[(order, family)].append(count)
+    return {
+        key: (len(counts), statistics.median(counts))
+        for key, counts in family_genera.items()
+    }
+
+
+def plot_taxonomy(mappings, output_path):
+    summary = family_summary(mappings)
+    families = sorted(summary)
+    family_positions = {family: float(index) for index, family in enumerate(families)}
+    order_positions = {
+        order: statistics.mean(position for (parent, _), position in family_positions.items() if parent == order)
+        for order, _ in families
+    }
+    fig, ax = plt.subplots(figsize=(11, max(4, len(families) * 0.52 + 1.5)))
+    for (order, family), position in family_positions.items():
+        ax.plot([0, 0.5, 0.5, 1, 2],
+                [order_positions[order], order_positions[order], position, position, position],
+                color="#999999", linewidth=1, zorder=1)
+
+    def label(x, y, text, color):
+        ax.text(x, y, text, ha="center", va="center", fontsize=10,
+                bbox={"boxstyle": "round,pad=0.3", "facecolor": color, "edgecolor": "none"},
+                zorder=2)
+
+    for order, position in order_positions.items():
+        label(0, position, order, "#FFD085")
+    for family, position in family_positions.items():
+        label(1, position, family[1], "#FFE6C2")
+        genera, median = summary[family]
+        label(2, position, f"{genera} ({median:g})", "white")
+
+    for x, heading in enumerate(("Order", "Family", "Genera (median species per genus)")):
+        ax.text(x, -0.8, heading, ha="center", va="center", fontsize=11, fontweight="bold")
+    ax.set_xlim(-0.45, 2.6)
+    ax.set_ylim(len(families) - 0.3, -1.3)
+    ax.axis("off")
+    fig.tight_layout()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Sample insects or plot their full taxonomy.")
+    parser.add_argument("task", choices=("select", "plot"))
+    parser.add_argument("--taxonomy", type=Path, required=True)
+    parser.add_argument("--hierarchy", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--seed", type=int, default=42)
+    args = parser.parse_args()
+
+    mappings = load_taxonomy(args.taxonomy, args.hierarchy)
+    if args.task == "select":
+        selected = sample_species(mappings, args.seed)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text("\n".join(selected) + "\n", encoding="utf-8")
+        print(f"Saved {len(selected)} species to {args.output} (seed {args.seed})")
+    else:
+        plot_taxonomy(mappings, args.output)
+        print(f"Saved {args.output} ({len(mappings)} species, {len(family_summary(mappings))} families)")
+
+
+if __name__ == "__main__":
+    main()
