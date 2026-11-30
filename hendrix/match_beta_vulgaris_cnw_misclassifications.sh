@@ -26,7 +26,7 @@ variant_paths = {
     "resize": run_dir / "cnw_resize_test_species_misclassifications.csv",
     "discard": run_dir / "cnw_discard_test_species_misclassifications.csv",
 }
-output_path = results_dir / "beta_vulgaris_cnw_misclassification_matches.csv"
+output_path = results_dir / "beta_vulgaris_cnw_matches_with_source_labels.csv"
 
 for input_path in (beta_path, *variant_paths.values()):
     if not input_path.is_file():
@@ -104,20 +104,27 @@ else:
     combined = pd.DataFrame()
 
 if not combined.empty:
+    combined = combined.rename(
+        columns={
+            "image_path_beta": "image_path",
+            "true_species": "model_recorded_true_species",
+        }
+    )
+    combined["true_species"] = "Beta vulgaris"
     selected_columns = [
         "beta_row_index",
         "variant",
         "stage",
-        "image_path_beta",
+        "image_path",
         "bbox_number",
         "left",
         "top",
         "right",
         "bottom",
         "true_species",
+        "model_recorded_true_species",
         "predicted_species",
     ]
-    combined = combined.rename(columns={"image_path": "image_path_beta"})
     selected_columns = [column for column in selected_columns if column in combined]
     combined[selected_columns].to_csv(output_path, index=False)
 else:
@@ -126,10 +133,11 @@ else:
             "beta_row_index",
             "variant",
             "stage",
-            "image_path_beta",
+            "image_path",
             "bbox_number",
             *coordinate_columns,
             "true_species",
+            "model_recorded_true_species",
             "predicted_species",
         ]
     ).to_csv(output_path, index=False)
