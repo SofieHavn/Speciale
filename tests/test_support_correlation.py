@@ -143,12 +143,13 @@ class SupportCorrelationTest(unittest.TestCase):
 
     def test_accuracy_interval_spans_worst_to_best(self):
         performance = pd.DataFrame({
-            "species_accuracy": [i / 20 for i in range(21)],
-            "support": range(1, 22),
-            "class_name": [f"S{i:02d}" for i in range(21)],
+            "species_accuracy": [i / 20 for i in range(1, 21)],
+            "support": range(1, 21),
+            "class_name": [f"S{i:02d}" for i in range(1, 21)],
         }).sample(frac=1, random_state=0)
-        selected = accuracy_interval_species(performance, 5)
-        self.assertEqual(list(selected["class_name"]), ["S00", "S05", "S10", "S15", "S20"])
+        selected = accuracy_interval_species(performance, 6)
+        # Targets 0, .2, .4, .6, .8, 1 -> nearest accuracies .05, .2, .4, .6, .8, 1
+        self.assertEqual(list(selected["class_name"]), ["S01", "S04", "S08", "S12", "S16", "S20"])
 
     def test_labels_species_from_file(self):
         with tempfile.TemporaryDirectory() as tmp:

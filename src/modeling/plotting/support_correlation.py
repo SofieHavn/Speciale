@@ -13,9 +13,16 @@ from modeling.plotting.tables import GBIF_MODEL_LABELS
 
 
 def accuracy_interval_species(performance, n):
-    ordered = performance.sort_values(["species_accuracy", "class_name"])
-    positions = np.unique(np.linspace(0, len(ordered) - 1, min(n, len(ordered))).round().astype(int))
-    return ordered.iloc[positions]
+    """Pick the species closest to each of n accuracy targets spaced evenly over 0..1."""
+    remaining = performance.sort_values(["species_accuracy", "class_name"])
+    chosen = []
+    for target in np.linspace(0, 1, n):
+        if remaining.empty:
+            break
+        index = (remaining["species_accuracy"] - target).abs().idxmin()
+        chosen.append(remaining.loc[index])
+        remaining = remaining.drop(index)
+    return pd.DataFrame(chosen)
 
 
 def plot_support_correlation(
@@ -123,7 +130,7 @@ def main():
         "--label-accuracy-n",
         type=int,
         default=None,
-        help="Label N species per model evenly spaced by accuracy, from worst to best.",
+        help="Label N species per model closest to accuracy 0, 1/(N-1), ..., 1.",
     )
     parser.add_argument(
         "--runs",

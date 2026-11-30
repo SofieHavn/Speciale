@@ -126,7 +126,8 @@ To label the species in a text file (one name per line), set LABEL_SPECIES_FILE;
 it is combined with any names passed on the command line:
 LABEL_SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/support_correlation.sh
 Python: pass --label-species-file data/10insects_taxonomy.txt.
-To label N species per model evenly spaced by accuracy (worst ... best), set
+To label N species per model, one nearest each accuracy of 0, 1/(N-1), ..., 1
+(e.g. 0, 0.2, ..., 1 for N=6), set
 LABEL_ACCURACY_N (Python: --label-accuracy-n 10):
 LABEL_ACCURACY_N=10 sbatch hendrix/support_correlation.sh
 For other models or domains, run src/modeling/plotting/support_correlation.py
