@@ -1,4 +1,5 @@
 import argparse
+from collections import Counter
 from pathlib import Path
 import sys
 
@@ -8,6 +9,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from config import COLOR_PALETTE
+from modeling.plotting.tables import GBIF_MODEL_LABELS
 
 
 def plot_support_correlation(run_data, output_path, domain):
@@ -44,7 +46,7 @@ def plot_support_correlation(run_data, output_path, domain):
         xlim=(-0.02, 1.02),
     )
     ax.grid(True, alpha=0.3)
-    ax.legend(title="Model / run")
+    ax.legend(title="Model")
     fig.tight_layout()
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,6 +75,8 @@ def main():
     if len(set(runs)) != len(runs):
         parser.error("Each run must be specified only once")
 
+    model_counts = Counter(run.parts[0] for run in runs if run.parts)
+    model_labels = dict(GBIF_MODEL_LABELS)
     run_data = []
     for run in runs:
         if run.is_absolute() or ".." in run.parts or len(run.parts) < 2:
@@ -94,7 +98,10 @@ def main():
         performance = performance.loc[performance["support"] > 0]
         if performance.empty:
             raise ValueError(f"No species with positive support in {performance_path}")
-        run_data.append((str(run), performance))
+        label = model_labels.get(run.parts[0], str(run))
+        if run.parts[0] in model_labels and model_counts[run.parts[0]] > 1:
+            label = f"{label} ({'/'.join(run.parts[1:])})"
+        run_data.append((label, performance))
 
     output_path = plot_support_correlation(run_data, args.output, args.domain)
     print(f"Saved {output_path}")

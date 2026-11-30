@@ -70,6 +70,8 @@ before submitting to use another analyzed dataset, such as val.
 Each run requires <dataset_key>_species_performance.csv from model analysis.
 Species with zero support are excluded. The plot is saved under
 analysis_results/plots/insects/support_correlation/.
+The legend uses VS, VS*, SH, and CA; multiple runs of the same model also
+show their run paths.
 For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).

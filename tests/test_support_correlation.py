@@ -56,11 +56,42 @@ class SupportCorrelationTest(unittest.TestCase):
             colors = [tuple(points.get_facecolors()[0]) for points in ax.collections]
             self.assertEqual(len(set(colors)), 5)
             self.assertEqual(
-                [text.get_text() for text in ax.get_legend().get_texts()], runs
+                [text.get_text() for text in ax.get_legend().get_texts()],
+                ["VS", "VS*", "SH", "CA", "another_model/another_run"],
             )
             self.assertEqual(
                 matplotlib.colors.to_hex(colors[0]),
                 COLOR_PALETTE["insects"]["mid"].lower(),
+            )
+
+    def test_multiple_runs_of_one_model_have_distinct_labels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runs = ["consistency_aware/first/raw", "consistency_aware/second/raw"]
+            for run in runs:
+                directory = root / run
+                directory.mkdir(parents=True)
+                pd.DataFrame({"species_accuracy": [0.5], "support": [5]}).to_csv(
+                    directory / "val_species_performance.csv", index=False
+                )
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--runs", *runs,
+            ]
+            figures = []
+            close = plt.close
+
+            def capture_figure(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
+                main()
+            legend = figures[0].axes[0].get_legend()
+            self.assertEqual(
+                [text.get_text() for text in legend.get_texts()],
+                ["CA (first/raw)", "CA (second/raw)"],
             )
 
     def test_rejects_invalid_accuracy(self):
