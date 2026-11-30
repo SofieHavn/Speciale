@@ -1,0 +1,160 @@
+import argparse
+from collections import Counter
+from pathlib import Path
+import sys
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from config import COLOR_PALETTE
+from modeling.plotting.tables import GBIF_MODEL_LABELS
+
+
+def plot_support_correlation(run_data, output_path, domain, label_species=None):
+    palette = COLOR_PALETTE[domain]
+    colors = [
+        palette["mid"],
+        palette["complementary"],
+        COLOR_PALETTE["teal"]["dark"],
+        COLOR_PALETTE["pink"]["mid"],
+        COLOR_PALETTE["brown"]["mid"],
+        COLOR_PALETTE["blue"]["mid"],
+    ]
+    for group in COLOR_PALETTE.values():
+        for color in group.values():
+            if color not in colors:
+                colors.append(color)
+    if len(run_data) > len(colors):
+        raise ValueError(f"At most {len(colors)} model runs can be plotted with distinct colors")
+
+    fig, ax = plt.subplots(figsize=(10, 7))
+    for model_index, ((label, performance), color) in enumerate(zip(run_data, colors)):
+        if (
+            len(performance) < 2
+            or performance["species_accuracy"].nunique() < 2
+            or performance["support"].nunique() < 2
+        ):
+            correlation = "undefined"
+        else:
+            rho = performance["species_accuracy"].rank().corr(performance["support"].rank())
+            correlation = f"{rho:.2f}"
+        ax.scatter(
+            performance["species_accuracy"],
+            performance["support"],
+            label=rf"{label} ($\rho$ = {correlation})",
+            color=color,
+            alpha=0.65,
+            s=24,
+        )
+        if label_species is None:
+            ordered = performance.sort_values(["support", "class_name"])
+            selected = ordered.iloc[[0, -1]].drop_duplicates("class_name")
+        else:
+            selected = performance.loc[performance["class_name"].isin(label_species)]
+            missing = sorted(set(label_species) - set(selected["class_name"]))
+            if missing:
+                print(f"{label}: species not found with positive support: {', '.join(missing)}")
+        for _, row in selected.iterrows():
+            vertical_offset = (1 if model_index % 2 == 0 else -1) * (
+                10 + 9 * (model_index // 2)
+            )
+            ax.annotate(
+                row["class_name"],
+                (row["species_accuracy"], row["support"]),
+                xytext=(8, vertical_offset),
+                textcoords="offset points",
+                color=color,
+                fontsize=8,
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.75, "pad": 1},
+                arrowprops={"arrowstyle": "-", "color": color, "linewidth": 0.6},
+            )
+    ax.set(
+        xlabel="Species accuracy",
+        ylabel="Species support",
+        title="Species accuracy and support",
+        xlim=(-0.02, 1.02),
+    )
+    ax.grid(True, alpha=0.3)
+    ax.legend(title="Model")
+    fig.tight_layout()
+    output_path = Path(output_path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(output_path, dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    return output_path
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Compare species accuracy against support for model runs."
+    )
+    parser.add_argument("--results_dir", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--domain", choices=["plants", "insects"], required=True)
+    parser.add_argument("--dataset_key", default="val")
+    parser.add_argument(
+        "--label-species",
+        nargs="+",
+        default=None,
+        help="Species names to label; defaults to the lowest and highest support per model.",
+    )
+    parser.add_argument(
+        "--runs",
+        nargs="+",
+        required=True,
+        help="Run directories relative to results_dir, including CA prediction mode if present.",
+    )
+    args = parser.parse_args()
+
+    runs = [Path(run) for run in args.runs]
+    if len(set(runs)) != len(runs):
+        parser.error("Each run must be specified only once")
+
+    model_counts = Counter(run.parts[0] for run in runs if run.parts)
+    model_labels = dict(GBIF_MODEL_LABELS)
+    run_data = []
+    for run in runs:
+        if run.is_absolute() or ".." in run.parts or len(run.parts) < 2:
+            parser.error(f"Run must be a relative model/run directory: {run}")
+        performance_path = args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
+        performance = pd.read_csv(performance_path)
+        required_columns = {"species_accuracy", "support", "class_name"}
+        missing_columns = required_columns - set(performance.columns)
+        if missing_columns:
+            raise ValueError(f"{performance_path} is missing columns: {sorted(missing_columns)}")
+        numeric_columns = ["species_accuracy", "support"]
+        for column in numeric_columns:
+            performance[column] = pd.to_numeric(performance[column], errors="raise")
+        if (
+            not np.isfinite(performance[numeric_columns].to_numpy()).all()
+            or not performance["species_accuracy"].between(0, 1).all()
+            or (performance["support"] < 0).any()
+        ):
+            raise ValueError(f"Invalid species accuracy or support in {performance_path}")
+        performance = performance.loc[performance["support"] > 0]
+        if performance.empty:
+            raise ValueError(f"No species with positive support in {performance_path}")
+        if performance["class_name"].isna().any() or (
+            performance["class_name"].astype(str).str.strip() == ""
+        ).any():
+            raise ValueError(f"Missing species names in {performance_path}")
+        label = model_labels.get(run.parts[0], str(run))
+        if run.parts[0] in model_labels and model_counts[run.parts[0]] > 1:
+            label = f"{label} ({'/'.join(run.parts[1:])})"
+        run_data.append((label, performance))
+
+    if args.label_species is not None:
+        available = set().union(*(set(data["class_name"]) for _, data in run_data))
+        missing = sorted(set(args.label_species) - available)
+        if missing:
+            raise ValueError(f"Species not found in any run: {', '.join(missing)}")
+    output_path = plot_support_correlation(
+        run_data, args.output, args.domain, label_species=args.label_species
+    )
+    print(f"Saved {output_path}")
+
+
+if __name__ == "__main__":
+    main()
