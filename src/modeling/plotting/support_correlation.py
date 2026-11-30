@@ -101,12 +101,28 @@ def main():
         help="Species names to label; defaults to the lowest and highest support per model.",
     )
     parser.add_argument(
+        "--label-species-file",
+        type=Path,
+        default=None,
+        help="Text file with one species name per line to label; combined with --label-species.",
+    )
+    parser.add_argument(
         "--runs",
         nargs="+",
         required=True,
         help="Run directories relative to results_dir, including CA prediction mode if present.",
     )
     args = parser.parse_args()
+
+    if args.label_species_file is not None:
+        file_species = [
+            line.strip()
+            for line in args.label_species_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if not file_species:
+            parser.error(f"No species in {args.label_species_file}")
+        args.label_species = list(dict.fromkeys([*(args.label_species or []), *file_species]))
 
     runs = [Path(run) for run in args.runs]
     if len(set(runs)) != len(runs):

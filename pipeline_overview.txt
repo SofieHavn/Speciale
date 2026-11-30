@@ -33,6 +33,9 @@ preferring distinct families or genera within an order. The default seed is
 The separate plot covers all listed species and shows each family's number of
 genera and the median number of species per genus. Set TAXONOMY_FILE,
 HIERARCHY_CSV, or OUTPUT_FILE before submission to override the defaults.
+For plants, use sbatch hendrix/plant_taxonomy_tree.sh select|plot, which
+reads data/plants_taxonomy.txt and /home/gdx888/plants/occurrences.csv and
+writes data/10plants_taxonomy.txt or plants_taxonomy_tree.png.
 
 HOW TO: Plot training and validation loss
 Run the insect selection on Hendrix with:
@@ -88,6 +91,10 @@ undefined if there are fewer than two species or either variable is constant.
 By default, the species with lowest and highest support are labeled per run.
 To label specific species instead:
 sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
+To label the species in a text file (one name per line), set LABEL_SPECIES_FILE;
+it is combined with any names passed on the command line:
+LABEL_SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/support_correlation.sh
+Python: pass --label-species-file data/10insects_taxonomy.txt.
 For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).

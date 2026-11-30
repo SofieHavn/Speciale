@@ -97,7 +97,14 @@ def family_summary(mappings):
     }
 
 
-def plot_taxonomy(mappings, output_path):
+DOMAIN_COLORS = {
+    "insects": ("#FFD085", "#FFE6C2"),
+    "plants": ("#CAD593", "#E4EAC9"),
+}
+
+
+def plot_taxonomy(mappings, output_path, domain="insects"):
+    order_color, family_color = DOMAIN_COLORS[domain]
     summary = family_summary(mappings)
     families = sorted(summary)
     family_positions = {family: float(index) for index, family in enumerate(families)}
@@ -117,9 +124,9 @@ def plot_taxonomy(mappings, output_path):
                 zorder=2)
 
     for order, position in order_positions.items():
-        label(0, position, order, "#FFD085")
+        label(0, position, order, order_color)
     for family, position in family_positions.items():
-        label(1, position, family[1], "#FFE6C2")
+        label(1, position, family[1], family_color)
         genera, median = summary[family]
         label(2, position, f"{genera} ({median:g})", "white")
 
@@ -137,6 +144,7 @@ def plot_taxonomy(mappings, output_path):
 def main():
     parser = argparse.ArgumentParser(description="Sample insects or plot their full taxonomy.")
     parser.add_argument("task", choices=("select", "plot"))
+    parser.add_argument("--domain", choices=tuple(DOMAIN_COLORS), default="insects")
     parser.add_argument("--taxonomy", type=Path, required=True)
     parser.add_argument("--hierarchy", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -150,7 +158,7 @@ def main():
         args.output.write_text("\n".join(selected) + "\n", encoding="utf-8")
         print(f"Saved {len(selected)} species to {args.output} (seed {args.seed})")
     else:
-        plot_taxonomy(mappings, args.output)
+        plot_taxonomy(mappings, args.output, args.domain)
         print(f"Saved {args.output} ({len(mappings)} species, {len(family_summary(mappings))} families)")
 
 

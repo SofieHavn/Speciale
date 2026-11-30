@@ -141,6 +141,38 @@ class SupportCorrelationTest(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Species not found in any run: Unknown"):
                     main()
 
+    def test_labels_species_from_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "vanilla_single" / "run"
+            directory.mkdir(parents=True)
+            pd.DataFrame({
+                "species_accuracy": [0.1, 0.2, 0.3],
+                "support": [1, 2, 3],
+                "class_name": ["Species A", "Species B", "Species C"],
+            }).to_csv(directory / "val_species_performance.csv", index=False)
+            species_file = root / "species.txt"
+            species_file.write_text("Species A\n\nSpecies C\n")
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--runs", "vanilla_single/run", "--label-species-file", str(species_file),
+                "--label-species", "Species B", "Species A",
+            ]
+            figures = []
+            close = plt.close
+
+            def capture_figure(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
+                main()
+            self.assertEqual(
+                sorted(text.get_text() for text in figures[0].axes[0].texts),
+                ["Species A", "Species B", "Species C"],
+            )
+
     def test_rejects_invalid_accuracy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
