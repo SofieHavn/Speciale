@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=gbif_comparison
-#SBATCH --output=/home/wzp568/logs/gbif_comparison_%j.out
-#SBATCH --error=/home/wzp568/logs/gbif_comparison_%j.err
+#SBATCH --output=gbif_comparison_%j.out
+#SBATCH --error=gbif_comparison_%j.err
 #SBATCH --time=00:30:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
