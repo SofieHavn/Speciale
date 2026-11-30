@@ -28,6 +28,9 @@ plot_args=(
 if [[ -n "${LABEL_SPECIES_FILE:-}" ]]; then
   plot_args+=(--label-species-file "$LABEL_SPECIES_FILE")
 fi
+if [[ -n "${LABEL_ACCURACY_N:-}" ]]; then
+  plot_args+=(--label-accuracy-n "$LABEL_ACCURACY_N")
+fi
 if [[ $# -gt 0 ]]; then
   plot_args+=(--label-species "$@")
 fi

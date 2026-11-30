@@ -12,7 +12,15 @@ from config import COLOR_PALETTE
 from modeling.plotting.tables import GBIF_MODEL_LABELS
 
 
-def plot_support_correlation(run_data, output_path, domain, label_species=None):
+def accuracy_interval_species(performance, n):
+    ordered = performance.sort_values(["species_accuracy", "class_name"])
+    positions = np.unique(np.linspace(0, len(ordered) - 1, min(n, len(ordered))).round().astype(int))
+    return ordered.iloc[positions]
+
+
+def plot_support_correlation(
+    run_data, output_path, domain, label_species=None, label_accuracy_n=None
+):
     palette = COLOR_PALETTE[domain]
     colors = [
         palette["mid"],
@@ -48,7 +56,12 @@ def plot_support_correlation(run_data, output_path, domain, label_species=None):
             alpha=0.65,
             s=24,
         )
-        if label_species is None:
+        if label_accuracy_n is not None:
+            selected = accuracy_interval_species(performance, label_accuracy_n)
+            if label_species is not None:
+                extra = performance.loc[performance["class_name"].isin(label_species)]
+                selected = pd.concat([selected, extra]).drop_duplicates("class_name")
+        elif label_species is None:
             ordered = performance.sort_values(["support", "class_name"])
             selected = ordered.iloc[[0, -1]].drop_duplicates("class_name")
         else:
@@ -107,12 +120,20 @@ def main():
         help="Text file with one species name per line to label; combined with --label-species.",
     )
     parser.add_argument(
+        "--label-accuracy-n",
+        type=int,
+        default=None,
+        help="Label N species per model evenly spaced by accuracy, from worst to best.",
+    )
+    parser.add_argument(
         "--runs",
         nargs="+",
         required=True,
         help="Run directories relative to results_dir, including CA prediction mode if present.",
     )
     args = parser.parse_args()
+    if args.label_accuracy_n is not None and args.label_accuracy_n < 2:
+        parser.error("--label-accuracy-n must be at least 2")
 
     if args.label_species_file is not None:
         file_species = [
@@ -167,7 +188,8 @@ def main():
         if missing:
             raise ValueError(f"Species not found in any run: {', '.join(missing)}")
     output_path = plot_support_correlation(
-        run_data, args.output, args.domain, label_species=args.label_species
+        run_data, args.output, args.domain, label_species=args.label_species,
+        label_accuracy_n=args.label_accuracy_n,
     )
     print(f"Saved {output_path}")
 

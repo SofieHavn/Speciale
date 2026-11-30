@@ -13,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import COLOR_PALETTE
-from modeling.plotting.support_correlation import main
+from modeling.plotting.support_correlation import accuracy_interval_species, main
 
 
 class SupportCorrelationTest(unittest.TestCase):
@@ -140,6 +140,15 @@ class SupportCorrelationTest(unittest.TestCase):
             with patch.object(sys, "argv", args):
                 with self.assertRaisesRegex(ValueError, "Species not found in any run: Unknown"):
                     main()
+
+    def test_accuracy_interval_spans_worst_to_best(self):
+        performance = pd.DataFrame({
+            "species_accuracy": [i / 20 for i in range(21)],
+            "support": range(1, 22),
+            "class_name": [f"S{i:02d}" for i in range(21)],
+        }).sample(frac=1, random_state=0)
+        selected = accuracy_interval_species(performance, 5)
+        self.assertEqual(list(selected["class_name"]), ["S00", "S05", "S10", "S15", "S20"])
 
     def test_labels_species_from_file(self):
         with tempfile.TemporaryDirectory() as tmp:
