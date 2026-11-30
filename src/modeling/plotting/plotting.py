@@ -565,6 +565,162 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    def plot_ca_prediction_confidence_distributions(
+        self,
+        distributions,
+        filename="ca_prediction_confidence_distributions.png",
+    ):
+        required_columns = {
+            "level",
+            "source",
+            "temperature",
+            "bin_left",
+            "bin_right",
+            "fraction",
+        }
+        missing_columns = required_columns - set(distributions.columns)
+        if missing_columns:
+            raise ValueError(
+                "Prediction distributions are missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+
+        levels = [
+            level
+            for level in ("order", "family", "genus")
+            if level in set(distributions["level"])
+        ]
+        if not levels:
+            return None
+
+        temperatures = sorted(
+            distributions.loc[
+                distributions["source"] == "induced", "temperature"
+            ].dropna().unique()
+        )
+        temperature_colors = plt.cm.viridis(
+            np.linspace(0.08, 0.9, max(len(temperatures), 1))
+        )
+        fig, axes = plt.subplots(
+            2,
+            len(levels),
+            figsize=(5 * len(levels), 7.5),
+            sharey=True,
+            squeeze=False,
+        )
+
+        for column_index, level in enumerate(levels):
+            level_data = distributions.loc[distributions["level"] == level]
+            classifier_data = level_data.loc[
+                level_data["source"] == "classifier"
+            ].sort_values("bin_left")
+            baseline_induced_data = level_data.loc[
+                (level_data["source"] == "induced")
+                & (level_data["temperature"] == 1.0)
+            ].sort_values("bin_left")
+
+            baseline_ax = axes[0, column_index]
+            if not classifier_data.empty:
+                bin_centers = (
+                    classifier_data["bin_left"]
+                    + classifier_data["bin_right"]
+                ) / 2
+                baseline_ax.plot(
+                    bin_centers,
+                    classifier_data["fraction"],
+                    color=self.colors["dark"],
+                    linestyle="--",
+                    linewidth=2,
+                    label="Classifier (unscaled)",
+                )
+            if not baseline_induced_data.empty:
+                bin_centers = (
+                    baseline_induced_data["bin_left"]
+                    + baseline_induced_data["bin_right"]
+                ) / 2
+                baseline_ax.plot(
+                    bin_centers,
+                    baseline_induced_data["fraction"],
+                    color=self.colors["mid"],
+                    linewidth=1.8,
+                    label="Induced (T=1, unscaled)",
+                )
+
+            temperature_ax = axes[1, column_index]
+            if not classifier_data.empty:
+                bin_centers = (
+                    classifier_data["bin_left"]
+                    + classifier_data["bin_right"]
+                ) / 2
+                temperature_ax.plot(
+                    bin_centers,
+                    classifier_data["fraction"],
+                    color=self.colors["dark"],
+                    linestyle="--",
+                    linewidth=2,
+                    label="Classifier (fixed reference)",
+                )
+            for temperature, color in zip(temperatures, temperature_colors):
+                induced_data = level_data.loc[
+                    (level_data["source"] == "induced")
+                    & (level_data["temperature"] == temperature)
+                ].sort_values("bin_left")
+                if induced_data.empty:
+                    continue
+                bin_centers = (
+                    induced_data["bin_left"] + induced_data["bin_right"]
+                ) / 2
+                temperature_ax.plot(
+                    bin_centers,
+                    induced_data["fraction"],
+                    color=color,
+                    linewidth=1.8,
+                    label=f"Induced T={temperature:g}",
+                )
+
+            for row_index, ax in enumerate(
+                (baseline_ax, temperature_ax)
+            ):
+                ax.set_title(level.capitalize() if row_index == 0 else "")
+                ax.set_xlabel("Maximum class probability")
+                ax.set_xlim(0, 1)
+                ax.grid(True, alpha=0.25)
+
+        axes[0, 0].set_ylabel("Unscaled baseline\nFraction per confidence bin")
+        axes[1, 0].set_ylabel("Temperature sweep\nFraction per confidence bin")
+        baseline_handles, baseline_labels = (
+            axes[0, 0].get_legend_handles_labels()
+        )
+        temperature_handles, temperature_labels = (
+            axes[1, 0].get_legend_handles_labels()
+        )
+        fig.legend(
+            baseline_handles,
+            baseline_labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.99),
+            ncol=max(len(baseline_labels), 1),
+            frameon=False,
+        )
+        fig.legend(
+            temperature_handles,
+            temperature_labels,
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.02),
+            ncol=min(len(temperature_labels), 4),
+            frameon=False,
+        )
+        fig.suptitle(
+            "Classifier and induced confidence distributions",
+            y=1.02,
+        )
+        fig.tight_layout(rect=(0, 0.12, 1, 0.91))
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
     def plot_species_misclassification_examples(
         self,
         misclassifications,

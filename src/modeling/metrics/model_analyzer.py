@@ -16,6 +16,15 @@ class ModelAnalyzer:
         self.bboxes = []
         self.predictions = {level: [] for level in self.levels}
         self.targets = {level: [] for level in self.levels}
+        self.prediction_distribution_histograms = {}
+
+    def update_prediction_distribution_histograms(self, histograms):
+        for key, counts in histograms.items():
+            counts = np.asarray(counts, dtype=np.int64)
+            if key in self.prediction_distribution_histograms:
+                self.prediction_distribution_histograms[key] += counts
+            else:
+                self.prediction_distribution_histograms[key] = counts.copy()
 
     @torch.no_grad()
     def update(self, preds, targets, metadata):
@@ -232,6 +241,30 @@ class ModelAnalyzer:
             correct_examples.to_csv(
                 output_dir / f"{dataset_key}_{level}_correct_examples.csv",
                 index=False
+            )
+
+        if self.prediction_distribution_histograms:
+            histogram_rows = []
+            for (level, source, temperature), counts in sorted(
+                self.prediction_distribution_histograms.items()
+            ):
+                total = int(counts.sum())
+                for bin_index, count in enumerate(counts):
+                    histogram_rows.append(
+                        {
+                            "level": level,
+                            "source": source,
+                            "temperature": temperature,
+                            "bin_left": bin_index / len(counts),
+                            "bin_right": (bin_index + 1) / len(counts),
+                            "count": int(count),
+                            "fraction": count / total if total else 0.0,
+                        }
+                    )
+            pd.DataFrame(histogram_rows).to_csv(
+                output_dir
+                / f"{dataset_key}_ca_prediction_confidence_distributions.csv",
+                index=False,
             )
         
         print(f"\nAnalysis for {dataset_key} saved to: {output_dir}")

@@ -232,6 +232,19 @@ def main():
                 ),
             )
         )
+        distribution_path = (
+            results_dir
+            / f"{args.dataset_key}_ca_prediction_confidence_distributions.csv"
+        )
+        if model_name == "consistency_aware" and distribution_path.is_file():
+            plots.append(
+                plotter.plot_ca_prediction_confidence_distributions(
+                    pd.read_csv(distribution_path),
+                    filename=(
+                        f"{args.dataset_key}_ca_prediction_confidence_distributions.png"
+                    ),
+                )
+            )
         confusion_species_slug = args.confusion_species.lower().replace(" ", "_")
         plots.append(
             plotter.plot_species_confusion_matrix(
