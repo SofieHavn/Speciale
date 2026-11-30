@@ -16,6 +16,16 @@ class ModelAnalyzer:
         self.bboxes = []
         self.predictions = {level: [] for level in self.levels}
         self.targets = {level: [] for level in self.levels}
+        self.confidences = {level: [] for level in self.levels}
+        self.prediction_distribution_histograms = {}
+
+    def update_prediction_distribution_histograms(self, histograms):
+        for key, counts in histograms.items():
+            counts = np.asarray(counts, dtype=np.int64)
+            if key in self.prediction_distribution_histograms:
+                self.prediction_distribution_histograms[key] += counts
+            else:
+                self.prediction_distribution_histograms[key] = counts.copy()
 
     @torch.no_grad()
     def update(self, preds, targets, metadata):
@@ -27,13 +37,33 @@ class ModelAnalyzer:
         )
 
         for level in self.levels:
-            predicted = preds[level].argmax(dim=1)
+            level_predictions = preds[level]
+            predicted = level_predictions.argmax(dim=1)
+            probability_sums = level_predictions.sum(dim=1)
+            contains_negative_scores = torch.any(level_predictions < 0)
+            is_probability_distribution = (
+                not contains_negative_scores
+                and torch.allclose(
+                    probability_sums,
+                    torch.ones_like(probability_sums),
+                    atol=1e-4,
+                    rtol=1e-4,
+                )
+            )
+            probabilities = (
+                level_predictions
+                if is_probability_distribution
+                else torch.softmax(level_predictions, dim=-1)
+            )
 
             self.predictions[level].append(
                 predicted.detach().cpu()
             )
             self.targets[level].append(
                 targets[level].detach().cpu()
+            )
+            self.confidences[level].append(
+                probabilities.max(dim=1).values.detach().cpu()
             )
 
     def analyze_classes(self, level):
@@ -152,6 +182,22 @@ class ModelAnalyzer:
             "true_class_id": y_true,
         }).loc[y_true == y_pred]
 
+    def analyze_predictions(self, level):
+        y_true = torch.cat(self.targets[level]).numpy()
+        y_pred = torch.cat(self.predictions[level]).numpy()
+        confidence = torch.cat(self.confidences[level]).numpy()
+        return pd.DataFrame(
+            {
+                "dataset_index": range(len(y_true)),
+                "image_path": self.image_paths,
+                "bbox": self.bboxes,
+                "true_class_id": y_true,
+                "predicted_class_id": y_pred,
+                "confidence": confidence,
+                "is_correct": y_true == y_pred,
+            }
+        )
+
     def compute(self):
         class_results = {
             level: self.analyze_classes(level)
@@ -167,6 +213,10 @@ class ModelAnalyzer:
             "macro_f1": macro_f1_scores,
             "misclassifications": {
                 level: self.analyze_misclassifications(level)
+                for level in self.levels
+            },
+            "all_predictions": {
+                level: self.analyze_predictions(level)
                 for level in self.levels
             },
             "correct_examples": {
@@ -219,19 +269,54 @@ class ModelAnalyzer:
             }
 
             mistakes = results["misclassifications"][level].copy()
+            all_predictions = results["all_predictions"][level].copy()
             correct_examples = results["correct_examples"][level].copy()
     
             mistakes[f"true_{level}"] = mistakes["true_class_id"].map(id_to_name)
             mistakes[f"predicted_{level}"] = mistakes["predicted_class_id"].map(id_to_name)
+            all_predictions[f"true_{level}"] = all_predictions[
+                "true_class_id"
+            ].map(id_to_name)
+            all_predictions[f"predicted_{level}"] = all_predictions[
+                "predicted_class_id"
+            ].map(id_to_name)
             correct_examples[f"true_{level}"] = correct_examples["true_class_id"].map(id_to_name)
     
             mistakes.to_csv(
                 output_dir / f"{dataset_key}_{level}_misclassifications.csv",
                 index=False
             )
+            all_predictions.to_csv(
+                output_dir / f"{dataset_key}_{level}_all_predictions.csv",
+                index=False,
+            )
             correct_examples.to_csv(
                 output_dir / f"{dataset_key}_{level}_correct_examples.csv",
                 index=False
+            )
+
+        if self.prediction_distribution_histograms:
+            histogram_rows = []
+            for (level, source, temperature), counts in sorted(
+                self.prediction_distribution_histograms.items()
+            ):
+                total = int(counts.sum())
+                for bin_index, count in enumerate(counts):
+                    histogram_rows.append(
+                        {
+                            "level": level,
+                            "source": source,
+                            "temperature": temperature,
+                            "bin_left": bin_index / len(counts),
+                            "bin_right": (bin_index + 1) / len(counts),
+                            "count": int(count),
+                            "fraction": count / total if total else 0.0,
+                        }
+                    )
+            pd.DataFrame(histogram_rows).to_csv(
+                output_dir
+                / f"{dataset_key}_ca_prediction_confidence_distributions.csv",
+                index=False,
             )
         
         print(f"\nAnalysis for {dataset_key} saved to: {output_dir}")
