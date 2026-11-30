@@ -3,6 +3,7 @@
 #SBATCH --output=/home/wzp568/logs/gbif_comparison_%j.out
 #SBATCH --error=/home/wzp568/logs/gbif_comparison_%j.err
 #SBATCH --time=00:30:00
+#SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 
 
