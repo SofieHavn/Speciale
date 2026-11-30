@@ -1,0 +1,528 @@
+class_name  num_images  num_gbifID
+    Diptera      390493      390493
+Lepidoptera      364020      364020
+Hymenoptera      319747      319747
+  Hemiptera       96594       96594
+ Coleoptera       59854       59854
+ Orthoptera        2619        2619
+
+family
+    class_name  num_images  num_gbifID
+     Syrphidae      379051      379051
+     Noctuidae      359375      359375
+        Apidae      319437      319437
+       Miridae       74157       74157
+ Chrysomelidae       38334       38334
+      Meloidae       20825       20825
+  Cicadellidae       13710       13710
+      Muscidae       11442       11442
+     Aphididae        6663        6663
+     Crambidae        3275        3275
+Gryllotalpidae        2619        2619
+  Margarodidae        1629        1629
+      Erebidae        1370        1370
+ Curculionidae         695         695
+   Delphacidae         435         435
+      Cephidae         310         310
+
+genus
+      class_name  num_images  num_gbifID
+          Bombus      179055      179055
+            Apis      112023      112023
+       Eristalis      105942      105942
+      Episyrphus       58727       58727
+         Agrotis       58469       58469
+          Noctua       50530       50530
+       Volucella       47765       47765
+      Autographa       44135       44135
+       Acronicta       26245       26245
+       Myathropa       26034       26034
+          Xestia       22089       22089
+   Sphaerophoria       17908       17908
+     Deraeocoris       16456       16456
+        Eupeodes       13648       13648
+           Meloe       13504       13504
+     Ochropleura       13427       13427
+     Phlogophora       12723       12723
+     Helicoverpa       12508       12508
+         Syritta       12009       12009
+        Xylocopa       11979       11979
+      Anthophora       11484       11484
+       Lacanobia       11028       11028
+    Adelphocoris        8575        8575
+        Mythimna        8495        8495
+      Hoplodrina        8480        8480
+          Scaeva        8412        8412
+      Helophilus        8292        8292
+    Leptinotarsa        8286        8286
+        Luperina        7880        7880
+       Cicadella        7714        7714
+          Clytra        7602        7602
+     Leptopterna        7483        7483
+     Gastrophysa        7444        7444
+        Liocoris        7404        7404
+          Axylia        7305        7305
+     Melanostoma        7237        7237
+         Merodon        7232        7232
+         Syrphus        7162        7162
+      Epistrophe        6920        6920
+        Mylabris        6505        6505
+          Anarta        6496        6496
+      Spodoptera        6089        6089
+     Eristalinus        5924        5924
+      Meliscaeva        5817        5817
+      Mesembrina        5444        5444
+      Sericomyia        5389        5389
+          Xylota        5377        5377
+    Platycheirus        5045        5045
+        Galeruca        4778        4778
+         Trachea        4770        4770
+       Agrochola        4586        4586
+       Caradrina        4272        4272
+   Plagiognathus        4184        4184
+     Dasysyrphus        4087        4087
+        Eupsilia        4040        4040
+         Rhingia        3935        3935
+   Macdunnoughia        3726        3726
+   Closterotomus        3719        3719
+       Cheilosia        3563        3563
+    Campyloneura        3554        3554
+  Xanthogaleruca        3538        3538
+           Lygus        3352        3352
+       Hydraecia        3316        3316
+       Peridroma        3303        3303
+       Loxostege        3275        3275
+     Chrysotoxum        3023        3023
+        Mamestra        3004        3004
+     Rhabdomiris        2994        2994
+   Graphocephala        2953        2953
+       Stenodema        2935        2935
+       Heliothis        2697        2697
+     Gryllotalpa        2619        2619
+          Apamea        2606        2606
+       Melanchra        2560        2560
+        Euplexia        2500        2500
+          Nomada        2456        2456
+           Polia        2433        2433
+      Dypterygia        2426        2426
+           Musca        2327        2327
+          Baccha        2272        2272
+           Egira        2179        2179
+      Heterotoma        2153        2153
+    Megaloceroea        2071        2071
+        Ceramica        2033        2033
+    Chrysodeixis        1957        1957
+          Plusia        1870        1870
+         Cassida        1778        1778
+       Leucozona        1770        1770
+          Icerya        1629        1629
+        Eremobia        1563        1563
+      Tetraneura        1475        1475
+  Pseudeustrotia        1390        1390
+           Aphis        1380        1380
+         Leucoma        1370        1370
+      Evacanthus        1370        1370
+       Calocoris        1344        1344
+   Tuberolachnus        1244        1244
+           Hispa        1059        1059
+          Xylena        1054        1054
+          Capsus        1031        1031
+         Gortyna         907         907
+     Ferdinandea         903         903
+         Phaonia         898         898
+        Amegilla         896         896
+        Capsodes         887         887
+      Diabrotica         884         884
+    Trichoplusia         841         841
+           Euxoa         814         814
+         Muscina         811         811
+         Melecta         786         786
+        Eurimyia         723         723
+         Neomyia         722         722
+   Thysanoplusia         719         719
+       Aploneura         685         685
+       Lygocoris         669         669
+Blepharidopterus         660         660
+     Phyllotreta         640         640
+    Taylorilygus         637         637
+     Galerucella         624         624
+        Acalymma         623         623
+    Lapposyrphus         617         617
+      Pyrophaena         613         613
+        Ceratina         595         595
+        Thricops         561         561
+          Hebata         527         527
+           Didea         507         507
+       Ophraella         501         501
+      Phytocoris         484         484
+     Macrosiphum         476         476
+  Asproparthenis         457         457
+        Coenosia         456         456
+   Chalcosyrphus         449         449
+      Laodelphax         435         435
+       Amphipoea         432         432
+          Phylus         423         423
+         Hycleus         423         423
+    Trigonotylus         408         408
+       Mesapamea         404         404
+        Halticus         397         397
+         Sitaris         393         393
+       Polymixis         391         391
+     Euscelidius         381         381
+     Fagisyrphus         380         380
+        Miridius         348         348
+     Xanthandrus         340         340
+     Brevicoryne         323         323
+       Melangyna         321         321
+        Dicyphus         314         314
+           Forda         310         310
+          Cephus         310         310
+         Sesamia         301         301
+     Malacocoris         284         284
+   Rhopalosiphum         277         277
+        Eupteryx         271         271
+         Megoura         268         268
+      Cyllecoris         262         262
+       Notostira         243         243
+          Hypera         238         238
+     Eudasyphora         223         223
+       Polymerus         203         203
+        Jikradia         195         195
+      Calliergis         192         192
+            Oria         190         190
+          Oulema         173         173
+          Pipiza         170         170
+        Apolygus         167         167
+    Labidostomis         166         166
+    Brachycoleus         165         165
+     Neoaliturus         163         163
+          Eucera         163         163
+     Megasyrphus         160         160
+     Parasyrphus         140         140
+      Orthotylus         138         138
+         Bruchus         137         137
+        Eriozona         136         136
+       Balclutha         136         136
+    Brachycaudus         116         116
+   Impatientinum         109         109
+       Globiceps         108         108
+   Orthocephalus         105         105
+         Paragus         102         102
+         Phaedon         101         101
+
+species
+                  class_name  num_images  num_gbifID
+              Apis mellifera      112023      112023
+            Bombus pascuorum       63138       63138
+        Episyrphus balteatus       58727       58727
+             Eristalis tenax       54020       54020
+              Noctua pronuba       50530       50530
+            Autographa gamma       43429       43429
+          Eristalis pertinax       31178       31178
+            Myathropa florea       26034       26034
+       Agrotis exclamationis       24449       24449
+             Xestia c-nigrum       22089       22089
+           Acronicta rumicis       20928       20928
+           Bombus terrestris       20825       20825
+             Bombus pratorum       20283       20283
+           Bombus lapidarius       19984       19984
+           Volucella zonaria       18851       18851
+       Sphaerophoria scripta       17908       17908
+             Bombus hypnorum       17207       17207
+         Volucella pellucens       16412       16412
+          Ochropleura plecta       13427       13427
+      Phlogophora meticulosa       12723       12723
+        Helicoverpa armigera       12508       12508
+           Deraeocoris ruber       12331       12331
+             Syritta pipiens       12009       12009
+                Agrotis puta       11781       11781
+           Eupeodes corollae       10676       10676
+        Eristalis arbustorum       10173       10173
+             Agrotis segetum       10097       10097
+           Xylocopa violacea        9259        9259
+         Anthophora plumipes        9083        9083
+          Lacanobia oleracea        8893        8893
+          Hoplodrina ambigua        8480        8480
+   Leptinotarsa decemlineata        8286        8286
+           Luperina testacea        7880        7880
+             Bombus hortorum        7814        7814
+           Cicadella viridis        7714        7714
+       Leptopterna dolabrata        7483        7483
+      Liocoris tripustulatus        7404        7404
+             Scaeva pyrastri        7349        7349
+               Axylia putris        7305        7305
+           Merodon equestris        7232        7232
+         Meloe proscarabaeus        7062        7062
+      Helophilus trivittatus        6947        6947
+     Adelphocoris lineolatus        6625        6625
+          Clytra laeviuscula        6545        6545
+             Anarta trifolii        6496        6496
+            Volucella inanis        6011        6011
+         Volucella bombylans        5602        5602
+           Spodoptera exigua        5583        5583
+         Melanostoma scalare        5543        5543
+             Agrotis ipsilon        5536        5536
+        Gastrophysa viridula        5517        5517
+           Eristalis nemorum        5489        5489
+         Sericomyia silentis        5389        5389
+               Xylota segnis        5377        5377
+              Bombus lucorum        5314        5314
+          Epistrophe eligans        5255        5255
+        Mesembrina meridiana        5054        5054
+             Meloe violaceus        5036        5036
+             Syrphus ribesii        4801        4801
+           Galeruca tanaceti        4778        4778
+          Trachea atriplicis        4770        4770
+          Mythimna vitellina        4435        4435
+        Eristalis intricaria        4433        4433
+       Caradrina clavipalpis        4272        4272
+          Mythimna unipuncta        4060        4060
+         Mylabris variabilis        4053        4053
+         Eupsilia transversa        4040        4040
+       Meliscaeva auricollis        4009        4009
+         Agrochola lychnidis        3984        3984
+      Platycheirus albimanus        3956        3956
+    Plagiognathus arbustorum        3770        3770
+       Macdunnoughia confusa        3726        3726
+    Closterotomus norvegicus        3719        3719
+             Bombus sylvarum        3712        3712
+              Agrotis clavis        3686        3686
+        Campyloneura virgula        3554        3554
+      Xanthogaleruca luteola        3538        3538
+             Bombus vestalis        3516        3516
+          Rhingia campestris        3465        3465
+      Deraeocoris flavilinea        3411        3411
+           Hydraecia micacea        3316        3316
+            Peridroma saucia        3303        3303
+       Loxostege sticticalis        3275        3275
+       Acronicta megacephala        3229        3229
+              Bombus humilis        3084        3084
+          Mamestra brassicae        3004        3004
+     Rhabdomiris striatellus        2994        2994
+       Graphocephala fennahi        2953        2953
+         Stenodema laevigata        2935        2935
+        Cheilosia illustrata        2902        2902
+            Bombus rupestris        2894        2894
+         Heliothis peltigera        2697        2697
+    Dasysyrphus albostriatus        2621        2621
+     Gryllotalpa gryllotalpa        2619        2619
+       Melanchra persicariae        2560        2560
+           Bombus campestris        2513        2513
+           Euplexia lucipara        2500        2500
+     Mylabris quadripunctata        2452        2452
+     Dypterygia scabriuscula        2426        2426
+            Eupeodes luniger        2289        2289
+             Baccha elongata        2272        2272
+          Eristalinus aeneus        2202        2202
+        Egira conspicillaris        2179        2179
+                Agrotis trux        2161        2161
+      Heterotoma planicornis        2153        2153
+        Eristalinus taeniops        2074        2074
+    Megaloceroea recticornis        2071        2071
+              Syrphus torvus        2055        2055
+               Ceramica pisi        2033        2033
+      Chrysodeixis chalcites        1957        1957
+     Adelphocoris seticornis        1950        1950
+             Lygus pratensis        1945        1945
+        Gastrophysa polygoni        1927        1927
+        Meliscaeva cinctella        1808        1808
+         Melanostoma mellina        1694        1694
+        Chrysotoxum festivum        1675        1675
+              Polia nebulosa        1668        1668
+    Eristalinus sepulchralis        1648        1648
+              Apamea sordens        1639        1639
+             Icerya purchasi        1629        1629
+             Plusia festucae        1580        1580
+              Xylocopa valga        1573        1573
+         Eremobia ochroleuca        1563        1563
+             Tetraneura ulmi        1475        1475
+            Bombus bohemicus        1450        1450
+    Pseudeustrotia candidula        1390        1390
+             Leucoma salicis        1370        1370
+          Bombus argillaceus        1368        1368
+          Acronicta auricoma        1349        1349
+         Helophilus hybridus        1345        1345
+             Lacanobia suasa        1345        1345
+    Calocoris roseomaculatus        1344        1344
+            Musca autumnalis        1288        1288
+     Epistrophe grossulariae        1263        1263
+          Lygus rugulipennis        1260        1260
+      Tuberolachnus salignus        1244        1244
+           Leucozona lucorum        1211        1211
+      Dasysyrphus tricinctus        1201        1201
+      Evacanthus interruptus        1147        1147
+                 Aphis nerii        1074        1074
+           Scaeva selenitica        1063        1063
+                  Hispa atra        1059        1059
+       Clytra quadripunctata        1057        1057
+             Musca domestica        1039        1039
+                 Capsus ater        1031        1031
+             Bombus jonellus        1014        1014
+       Anthophora bimaculata         986         986
+             Gortyna flavago         907         907
+          Ferdinandea cuprea         903         903
+     Amegilla quadrifasciata         896         896
+            Cassida nebulosa         889         889
+           Volucella inflata         889         889
+           Capsodes gothicus         887         887
+        Diabrotica virgifera         884         884
+             Trichoplusia ni         841         841
+           Nomada goodeniana         803         803
+          Lacanobia contigua         790         790
+           Melecta albifrons         786         786
+           Bombus soroeensis         769         769
+             Polia bombycina         765         765
+          Chrysotoxum cautum         765         765
+         Agrotis vestigialis         759         759
+             Xylena exsoleta         742         742
+        Acronicta euphorbiae         739         739
+           Eurimyia lineatus         723         723
+           Neomyia cornicina         722         722
+         Deraeocoris punctum         714         714
+          Anthophora furcata         713         713
+            Bombus schrencki         707         707
+             Autographa jota         706         706
+          Aploneura lentisci         685         685
+      Eupeodes latifasciatus         683         683
+         Lygocoris pabulinus         669         669
+            Cheilosia pagana         661         661
+  Blepharidopterus angulatus         660         660
+             Bombus muscorum         645         645
+             Cassida vittata         643         643
+       Taylorilygus apicalis         637         637
+       Galerucella nymphaeae         624         624
+           Acalymma vittatum         623         623
+     Lapposyrphus lapponicus         617         617
+            Bombus ruderatus         609         609
+           Agrochola helvola         602         602
+    Thysanoplusia orichalcea         601         601
+           Bombus ruderarius         575         575
+          Xylocopa pubescens         569         569
+       Thricops semicinereus         561         561
+        Leucozona laternaria         559         559
+            Eristalis rupium         545         545
+                Hebata vitis         527         527
+             Euxoa nigricans         524         524
+            Phaonia subventa         517         517
+       Spodoptera littoralis         506         506
+           Ophraella communa         501         501
+          Meloe cicatricosus         499         499
+           Phytocoris tiliae         484         484
+              Apamea remissa         484         484
+               Apamea anceps         483         483
+               Meloe rugosus         479         479
+           Macrosiphum rosae         476         476
+            Rhingia rostrata         470         470
+       Platycheirus scutatus         460         460
+Asproparthenis punctiventris         457         457
+        Ceratina cucurbitina         455         455
+           Muscina stabulans         454         454
+       Chalcosyrphus nemorum         449         449
+      Laodelphax striatellus         435         435
+         Hycleus polymorphus         423         423
+               Phylus coryli         423         423
+         Xylocopa cantabrita         418         418
+  Plagiognathus chrysanthemi         414         414
+  Trigonotylus caelestialium         408         408
+           Mesapamea secalis         404         404
+     Epistrophe nitidicollis         402         402
+             Sitaris muralis         393         393
+       Polymixis flavicincta         391         391
+         Mesembrina mystacea         390         390
+           Phaonia angelicae         381         381
+      Euscelidius variegatus         381         381
+          Fagisyrphus cincta         380         380
+          Nomada lathburiana         379         379
+            Bombus veteranus         373         373
+          Nomada marshamella         366         366
+              Muscina levida         357         357
+            Coenosia tigrina         354         354
+     Miridius quadrivirgatus         348         348
+              Didea fasciata         340         340
+          Xanthandrus comtus         340         340
+      Platycheirus manicatus         336         336
+       Brevicoryne brassicae         323         323
+          Pyrophaena rosarum         315         315
+             Dicyphus errans         314         314
+              Xylena vetusta         312         312
+            Forda formicaria         310         310
+              Cephus pygmeus         310         310
+       Anthophora aestivalis         309         309
+         Syrphus vitripennis         306         306
+            Amphipoea oculea         304         304
+        Sesamia nonagrioides         301         301
+               Nomada fucata         300         300
+      Pyrophaena granditarsa         298         298
+              Plusia putnami         290         290
+         Bombus subterraneus         288         288
+            Meloe autumnalis         288         288
+      Malacocoris chlorizans         284         284
+         Phyllotreta vittula         281         281
+          Bombus barbutellus         277         277
+             Eupteryx aurata         271         271
+              Megoura viciae         268         268
+        Dasysyrphus venustus         265         265
+      Cyllecoris histrionius         262         262
+        Bombus distinguendus         253         253
+           Anthophora dispar         251         251
+             Cassida nobilis         246         246
+          Notostira elongata         243         243
+           Bombus sylvestris         240         240
+              Hypera postica         238         238
+        Chrysotoxum verralli         237         237
+        Halticus luteicollis         234         234
+        Chrysotoxum arcuatum         225         225
+      Eudasyphora cyanicolor         223         223
+       Evacanthus acuminatus         223         223
+           Nomada fabriciana         220         220
+      Polymerus unifasciatus         203         203
+             Bombus confusus         203         203
+                 Aphis fabae         201         201
+           Jikradia olitoria         195         195
+           Calliergis ramosa         192         192
+              Oria musculosa         190         190
+        Phyllotreta nigripes         189         189
+            Oulema melanopus         173         173
+       Platycheirus peltatus         171         171
+              Pipiza festiva         170         170
+        Phyllotreta undulata         170         170
+                Didea alneti         167         167
+            Apolygus lucorum         167         167
+     Labidostomis taxicornis         166         166
+          Rhopalosiphum padi         166         166
+        Brachycoleus decolor         165         165
+            Halticus apterus         163         163
+           Eucera nigrescens         163         163
+     Neoaliturus fenestratus         163         163
+                Euxoa temera         162         162
+                Nomada flava         162         162
+     Melangyna lasiophthalma         161         161
+               Xylocopa iris         160         160
+        Megasyrphus erratica         160         160
+      Melangyna umbellatarum         160         160
+            Lygus gemellatus         147         147
+           Anthophora retusa         142         142
+           Meloe brevicollis         140         140
+     Parasyrphus punctulatus         140         140
+             Ceratina cyanea         140         140
+     Orthotylus flavosparsus         138         138
+             Bruchus pisorum         137         137
+         Eriozona syrphoides         136         136
+          Balclutha punctata         136         136
+            Amphipoea fucosa         128         128
+               Euxoa tritici         128         128
+        Platycheirus ciliger         122         122
+         Chrysotoxum vernale         121         121
+        Thysanoplusia daubei         118         118
+        Nomada leucophthalma         117         117
+         Brachycaudus cardui         116         116
+     Rhopalosiphum nymphaeae         111         111
+            Nomada succincta         109         109
+     Impatientinum asiaticum         109         109
+    Globiceps flavomaculatus         108         108
+      Orthocephalus saltator         105         105
+               Aphis craccae         105         105
+          Eristalis abusivus         104         104
+     Paragus quadrifasciatus         102         102
+         Coenosia agromyzina         102         102
+         Phaedon cochleariae         101         101
