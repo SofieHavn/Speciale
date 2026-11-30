@@ -22,6 +22,24 @@ Matching rows in multimedia.txt:
 
 missing 215
 
+HOW TO: Select representative insects and plot the full taxonomy
+sbatch hendrix/insect_taxonomy_tree.sh select
+sbatch hendrix/insect_taxonomy_tree.sh plot
+Both tasks use species from data/insects_taxonomy.txt and resolve their
+lineages using the insect occurrence CSV. Selection chooses one or two
+species per order, sampling families, genera, and species randomly and
+preferring distinct families or genera within an order. The default seed is
+42; set SEED to change it. Set N (default 10) for a longer list, e.g.
+N=30 sbatch hendrix/insect_taxonomy_tree.sh select (every order keeps at least
+one species; extra picks are spread across orders). Default output is
+data/10insects_taxonomy.txt; set OUTPUT_FILE to name a longer list.
+The separate plot covers all listed species and shows each family's number of
+genera and the median number of species per genus. Set TAXONOMY_FILE,
+HIERARCHY_CSV, or OUTPUT_FILE before submission to override the defaults.
+For plants, use sbatch hendrix/plant_taxonomy_tree.sh select|plot, which
+reads data/plants_taxonomy.txt and /home/gdx888/plants/occurrences.csv and
+writes data/10plants_taxonomy.txt or plants_taxonomy_tree.png.
+
 HOW TO: Plot training and validation loss
 Run the insect selection on Hendrix with:
 sbatch hendrix/generate_loss_plots.sh
@@ -63,6 +81,34 @@ Use --species "Species name" ... to select other species, and --domain plants
 for the plant palette. The run must contain the selected dataset's species
 performance, misclassifications, and correct examples CSV files.
 
+HOW TO: Plot the hierarchical performance heatmap variants
+The main plot-results runner draws the default heatmap (30 hardest species).
+Rows are labelled with training support, "Species (n=x)", counted from
+--gbif_reference_csv (the GBIF training manifest), and the top row "All
+species" shows each metric averaged over all evaluated species, weighted by
+evaluation support (so it equals the overall sample-level value).
+For other versions or models, use the dedicated script. It plots every listed
+run (model/run paths relative to analysis_results, including raw or ensemble
+for consistency-aware runs); without arguments it uses the four insect models:
+sbatch hendrix/performance_heatmap.sh insects
+sbatch hendrix/performance_heatmap.sh insects vanilla_single/100_epochs consistency_aware/ca_a0.25_b0.75/raw
+TOP_N=15 sbatch hendrix/performance_heatmap.sh insects
+SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/performance_heatmap.sh insects
+TOP_N (N hardest species by species accuracy, default 30) and SPECIES_FILE (one
+species per line, plotted in file order) are mutually exclusive. Set
+RESULTS_DIR, DATASET_KEY, TRAIN_CSV, or OUTPUT_DIR to override the analysis
+root, dataset, training manifest, or output folder. Python: src/modeling/
+plotting/performance_heatmap.py with --results_dir, --runs, --train_csv,
+--top_n or --species_file, and --no_overall to drop the aggregated row.
+Plots are saved under analysis_results/plots/<domain>/performance_heatmaps/ as
+<model>_<run>[_<mode>]_<dataset>_performance_heatmap_top15.png or
+..._performance_heatmap_selected_<listname>.png.
+Titles read "Hierarchical performance on GBIF test: <model>" (Vanilla single,
+Vanilla single*, Simple hierarchical, Consistency-aware (loss) or (wAF1); wAF1
+when the run id contains macrof1; override with --model_labels). A wAP column
+(class-count weighted mean of the four level accuracies) is added when the
+training manifest has order, family, genus, and species columns.
+
 HOW TO: Compare species accuracy and support
 sbatch hendrix/support_correlation.sh
 This plots the four insect models on the GBIF test dataset. Set DATASET_KEY
@@ -76,6 +122,13 @@ undefined if there are fewer than two species or either variable is constant.
 By default, the species with lowest and highest support are labeled per run.
 To label specific species instead:
 sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
+To label the species in a text file (one name per line), set LABEL_SPECIES_FILE;
+it is combined with any names passed on the command line:
+LABEL_SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/support_correlation.sh
+Python: pass --label-species-file data/10insects_taxonomy.txt.
+To label N species per model evenly spaced by accuracy (worst ... best), set
+LABEL_ACCURACY_N (Python: --label-accuracy-n 10):
+LABEL_ACCURACY_N=10 sbatch hendrix/support_correlation.sh
 For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).

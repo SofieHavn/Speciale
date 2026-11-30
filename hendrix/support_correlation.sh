@@ -25,6 +25,12 @@ plot_args=(
     simple_hierarchical/spicy_100_epochs
     consistency_aware/ca_a0.25_b0.75/raw
 )
+if [[ -n "${LABEL_SPECIES_FILE:-}" ]]; then
+  plot_args+=(--label-species-file "$LABEL_SPECIES_FILE")
+fi
+if [[ -n "${LABEL_ACCURACY_N:-}" ]]; then
+  plot_args+=(--label-accuracy-n "$LABEL_ACCURACY_N")
+fi
 if [[ $# -gt 0 ]]; then
   plot_args+=(--label-species "$@")
 fi

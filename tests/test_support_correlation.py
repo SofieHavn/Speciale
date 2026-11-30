@@ -13,7 +13,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import COLOR_PALETTE
-from modeling.plotting.support_correlation import main
+from modeling.plotting.support_correlation import accuracy_interval_species, main
 
 
 class SupportCorrelationTest(unittest.TestCase):
@@ -140,6 +140,47 @@ class SupportCorrelationTest(unittest.TestCase):
             with patch.object(sys, "argv", args):
                 with self.assertRaisesRegex(ValueError, "Species not found in any run: Unknown"):
                     main()
+
+    def test_accuracy_interval_spans_worst_to_best(self):
+        performance = pd.DataFrame({
+            "species_accuracy": [i / 20 for i in range(21)],
+            "support": range(1, 22),
+            "class_name": [f"S{i:02d}" for i in range(21)],
+        }).sample(frac=1, random_state=0)
+        selected = accuracy_interval_species(performance, 5)
+        self.assertEqual(list(selected["class_name"]), ["S00", "S05", "S10", "S15", "S20"])
+
+    def test_labels_species_from_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "vanilla_single" / "run"
+            directory.mkdir(parents=True)
+            pd.DataFrame({
+                "species_accuracy": [0.1, 0.2, 0.3],
+                "support": [1, 2, 3],
+                "class_name": ["Species A", "Species B", "Species C"],
+            }).to_csv(directory / "val_species_performance.csv", index=False)
+            species_file = root / "species.txt"
+            species_file.write_text("Species A\n\nSpecies C\n")
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--runs", "vanilla_single/run", "--label-species-file", str(species_file),
+                "--label-species", "Species B", "Species A",
+            ]
+            figures = []
+            close = plt.close
+
+            def capture_figure(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
+                main()
+            self.assertEqual(
+                sorted(text.get_text() for text in figures[0].axes[0].texts),
+                ["Species A", "Species B", "Species C"],
+            )
 
     def test_rejects_invalid_accuracy(self):
         with tempfile.TemporaryDirectory() as tmp:
