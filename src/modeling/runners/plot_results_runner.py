@@ -273,6 +273,7 @@ def main():
                     filename=(
                         f"{args.dataset_key}_species_true_vs_predicted.png"
                     ),
+                    top_outliers=6,
                 )
             )
         confusion_species_slug = args.confusion_species.lower().replace(" ", "_")
