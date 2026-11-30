@@ -721,6 +721,139 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    def plot_true_vs_predicted_labels(
+        self,
+        predictions,
+        level="species",
+        filename="true_vs_predicted_labels.png",
+        top_outliers=5,
+    ):
+        required_columns = {
+            "true_class_id",
+            "predicted_class_id",
+            "true_" + level,
+            "predicted_" + level,
+            "confidence",
+            "is_correct",
+        }
+        missing_columns = required_columns - set(predictions.columns)
+        if missing_columns:
+            raise ValueError(
+                "Prediction data is missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+        if predictions.empty:
+            return None
+
+        predictions = predictions.copy()
+        predictions["is_correct"] = predictions["is_correct"].astype(bool)
+        errors = predictions.loc[~predictions["is_correct"]].nlargest(
+            top_outliers,
+            "confidence",
+        )
+        correct = predictions.loc[predictions["is_correct"]]
+        mistakes = predictions.loc[~predictions["is_correct"]]
+
+        fig, (ax, outlier_ax) = plt.subplots(
+            1,
+            2,
+            figsize=(14, 7),
+            gridspec_kw={"width_ratios": [3, 2]},
+        )
+        jitter = np.random.default_rng(42)
+
+        def plot_points(frame, *, color, label, marker="o", size=15, alpha=0.35):
+            if frame.empty:
+                return
+            x_values = frame["true_class_id"].to_numpy(dtype=float)
+            y_values = frame["predicted_class_id"].to_numpy(dtype=float)
+            if len(frame) > 1:
+                x_values += jitter.uniform(-0.15, 0.15, size=len(frame))
+                y_values += jitter.uniform(-0.15, 0.15, size=len(frame))
+            ax.scatter(
+                x_values,
+                y_values,
+                c=color,
+                label=label,
+                marker=marker,
+                s=size,
+                alpha=alpha,
+                rasterized=True,
+            )
+
+        plot_points(
+            correct,
+            color=self.colors["mid"],
+            label="Correct",
+        )
+        plot_points(
+            mistakes,
+            color=self.colors["complementary"],
+            label="Incorrect",
+        )
+        plot_points(
+            errors,
+            color=self.colors["accent"],
+            label=f"Top {len(errors)} confident errors",
+            marker="*",
+            size=130,
+            alpha=0.95,
+        )
+
+        class_ids = np.sort(
+            pd.concat(
+                [predictions["true_class_id"], predictions["predicted_class_id"]]
+            ).unique()
+        )
+        if len(class_ids):
+            ax.plot(
+                [class_ids[0], class_ids[-1]],
+                [class_ids[0], class_ids[-1]],
+                color=self.colors["dark"],
+                linestyle="--",
+                linewidth=1,
+                label="Correct-label diagonal",
+            )
+        ax.set(
+            xlabel=f"True {level} class ID",
+            ylabel=f"Predicted {level} class ID",
+            title=f"All {level} predictions vs. true labels",
+        )
+        ax.legend(frameon=False, loc="best")
+        ax.grid(True, alpha=0.2)
+
+        outlier_ax.axis("off")
+        outlier_ax.set_title(
+            f"Most confident errors ({len(errors)})",
+            loc="left",
+        )
+        if errors.empty:
+            outlier_ax.text(0, 0.9, "No misclassified samples", va="top")
+        else:
+            lines = []
+            for _, row in errors.iterrows():
+                true_name = str(row["true_" + level])
+                predicted_name = str(row["predicted_" + level])
+                lines.append(
+                    f"Sample {int(row['dataset_index'])}\n"
+                    f"{true_name}  ->  {predicted_name}\n"
+                    f"Confidence: {row['confidence']:.1%}"
+                )
+            outlier_ax.text(
+                0,
+                0.9,
+                "\n\n".join(lines),
+                va="top",
+                fontsize=10,
+                linespacing=1.35,
+            )
+
+        fig.tight_layout()
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
     def plot_species_misclassification_examples(
         self,
         misclassifications,

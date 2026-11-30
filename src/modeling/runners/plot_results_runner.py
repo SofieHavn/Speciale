@@ -204,6 +204,9 @@ def main():
         species_performance = pd.read_csv(
             results_dir / f"{args.dataset_key}_species_performance.csv"
         )
+        all_species_predictions_path = (
+            results_dir / f"{args.dataset_key}_species_all_predictions.csv"
+        )
         hardest_names = hardest_species["class_name"].tolist()
         species_to_plot = (
             [args.confusion_species]
@@ -242,6 +245,16 @@ def main():
                     pd.read_csv(distribution_path),
                     filename=(
                         f"{args.dataset_key}_ca_prediction_confidence_distributions.png"
+                    ),
+                )
+            )
+        if all_species_predictions_path.is_file():
+            plots.append(
+                plotter.plot_true_vs_predicted_labels(
+                    pd.read_csv(all_species_predictions_path),
+                    level="species",
+                    filename=(
+                        f"{args.dataset_key}_species_true_vs_predicted.png"
                     ),
                 )
             )
