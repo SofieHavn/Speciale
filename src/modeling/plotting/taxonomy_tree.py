@@ -27,8 +27,7 @@ def load_species(taxonomy_path):
     return set(species)
 
 
-def load_taxonomy(taxonomy_path, hierarchy_path):
-    species = load_species(taxonomy_path)
+def load_hierarchy(hierarchy_path):
     mappings = {}
     with hierarchy_path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
@@ -38,7 +37,7 @@ def load_taxonomy(taxonomy_path, hierarchy_path):
             raise ValueError(f"Hierarchy missing columns: {', '.join(sorted(missing_columns))}")
         for row in reader:
             name = (row["species"] or "").strip()
-            if name not in species:
+            if not name:
                 continue
             lineage = tuple((row[rank] or "").strip() for rank in ranks[:-1])
             if not all(lineage):
@@ -46,11 +45,28 @@ def load_taxonomy(taxonomy_path, hierarchy_path):
             if name in mappings and mappings[name] != lineage:
                 raise ValueError(f"Conflicting taxonomy for {name}: {mappings[name]} and {lineage}")
             mappings[name] = lineage
+    if not mappings:
+        raise ValueError(f"No valid species rows in {hierarchy_path}")
+    return mappings
 
-    missing = species - mappings.keys()
+
+def load_taxonomy(taxonomy_path, hierarchy_path):
+    species = load_species(taxonomy_path)
+    hierarchy = load_hierarchy(hierarchy_path)
+    missing = species - hierarchy.keys()
     if missing:
         raise ValueError(f"Species missing from hierarchy: {', '.join(sorted(missing))}")
-    return mappings
+    return {name: hierarchy[name] for name in species}
+
+
+def weighted_sample_without_replacement(rng, items, weights, k):
+    pool = list(zip(items, weights))
+    selected = []
+    for _ in range(k):
+        choice = rng.choices(pool, weights=[w for _, w in pool], k=1)[0]
+        selected.append(choice[0])
+        pool.remove(choice)
+    return selected
 
 
 def sample_species(mappings, seed):
@@ -63,25 +79,56 @@ def sample_species(mappings, seed):
     eligible = [order for order in orders if len(by_order[order]) >= 2]
     if extra_count < 0 or extra_count > len(eligible):
         raise ValueError("Cannot select 10 species with one or two per order")
+
     rng = random.Random(seed)
-    extra_orders = set(rng.sample(eligible, extra_count))
+    order_weights = [
+        len({lineage[1] for _, lineage in by_order[order]})
+        for order in eligible
+    ]
+    extra_orders = set(
+        weighted_sample_without_replacement(rng, eligible, order_weights, extra_count)
+    )
+
     result = []
     for order in orders:
         candidates = sorted(by_order[order])
         chosen = []
         for _ in range(1 + (order in extra_orders)):
-            available = [item for item in candidates if item[0] not in {name for name, _ in chosen}]
-            unused_families = [item for item in available if item[1][1] not in {lineage[1] for _, lineage in chosen}]
+            available = [
+                item for item in candidates
+                if item[0] not in {name for name, _ in chosen}
+            ]
+            unused_families = [
+                item for item in available
+                if item[1][1] not in {lineage[1] for _, lineage in chosen}
+            ]
             if unused_families:
                 available = unused_families
             else:
-                unused_genera = [item for item in available if item[1][2] not in {lineage[2] for _, lineage in chosen}]
+                unused_genera = [
+                    item for item in available
+                    if item[1][2] not in {lineage[2] for _, lineage in chosen}
+                ]
                 if unused_genera:
                     available = unused_genera
-            family = rng.choice(sorted({lineage[1] for _, lineage in available}))
+
+            families = sorted({lineage[1] for _, lineage in available})
+            family_weights = [
+                len({lineage[2] for _, lineage in available if lineage[1] == fam})
+                for fam in families
+            ]
+            family = rng.choices(families, weights=family_weights, k=1)[0]
+
             family_items = [item for item in available if item[1][1] == family]
-            genus = rng.choice(sorted({lineage[2] for _, lineage in family_items}))
-            chosen.append(rng.choice([item for item in family_items if item[1][2] == genus]))
+            genera = sorted({lineage[2] for _, lineage in family_items})
+            genus_weights = [
+                sum(1 for _, lineage in family_items if lineage[2] == gen)
+                for gen in genera
+            ]
+            genus = rng.choices(genera, weights=genus_weights, k=1)[0]
+
+            genus_items = [item for item in family_items if item[1][2] == genus]
+            chosen.append(rng.choice(genus_items))
         result.extend(name for name, _ in chosen)
     return result
 
@@ -109,19 +156,32 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
     families = sorted(summary)
     family_positions = {family: float(index) for index, family in enumerate(families)}
     order_positions = {
-        order: statistics.mean(position for (parent, _), position in family_positions.items() if parent == order)
+        order: statistics.mean(
+            position for (parent, _), position in family_positions.items() if parent == order
+        )
         for order, _ in families
     }
     fig, ax = plt.subplots(figsize=(11, max(4, len(families) * 0.52 + 1.5)))
     for (order, family), position in family_positions.items():
-        ax.plot([0, 0.5, 0.5, 1, 2],
-                [order_positions[order], order_positions[order], position, position, position],
-                color="#999999", linewidth=1, zorder=1)
+        ax.plot(
+            [0, 0.5, 0.5, 1, 2],
+            [order_positions[order], order_positions[order], position, position, position],
+            color="#999999",
+            linewidth=1,
+            zorder=1,
+        )
 
     def label(x, y, text, color):
-        ax.text(x, y, text, ha="center", va="center", fontsize=10,
-                bbox={"boxstyle": "round,pad=0.3", "facecolor": color, "edgecolor": "none"},
-                zorder=2)
+        ax.text(
+            x,
+            y,
+            text,
+            ha="center",
+            va="center",
+            fontsize=10,
+            bbox={"boxstyle": "round,pad=0.3", "facecolor": color, "edgecolor": "none"},
+            zorder=2,
+        )
 
     for order, position in order_positions.items():
         label(0, position, order, order_color)
@@ -145,19 +205,22 @@ def main():
     parser = argparse.ArgumentParser(description="Sample insects or plot their full taxonomy.")
     parser.add_argument("task", choices=("select", "plot"))
     parser.add_argument("--domain", choices=tuple(DOMAIN_COLORS), default="insects")
-    parser.add_argument("--taxonomy", type=Path, required=True)
+    parser.add_argument("--taxonomy", type=Path)
     parser.add_argument("--hierarchy", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    mappings = load_taxonomy(args.taxonomy, args.hierarchy)
     if args.task == "select":
+        if not args.taxonomy:
+            parser.error("--taxonomy is required for the 'select' task")
+        mappings = load_taxonomy(args.taxonomy, args.hierarchy)
         selected = sample_species(mappings, args.seed)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text("\n".join(selected) + "\n", encoding="utf-8")
         print(f"Saved {len(selected)} species to {args.output} (seed {args.seed})")
     else:
+        mappings = load_hierarchy(args.hierarchy)
         plot_taxonomy(mappings, args.output, args.domain)
         print(f"Saved {args.output} ({len(mappings)} species, {len(family_summary(mappings))} families)")
 

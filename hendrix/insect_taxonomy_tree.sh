@@ -26,7 +26,7 @@ case "${1:-}" in
         ;;
 esac
 
-python -u src/modeling/plotting/insect_taxonomy_tree.py "$1" \
+python -u src/modeling/plotting/taxonomy_tree.py "$1" \
     --taxonomy "${TAXONOMY_FILE:-data/insects_taxonomy.txt}" \
     --hierarchy "${HIERARCHY_CSV:-/home/wzp568/insects/occurrences.csv}" \
     --output "$output" \

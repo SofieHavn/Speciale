@@ -78,6 +78,25 @@ Use --species "Species name" ... to select other species, and --domain plants
 for the plant palette. The run must contain the selected dataset's species
 performance, misclassifications, and correct examples CSV files.
 
+HOW TO: Plot the hierarchical performance heatmap variants
+The main plot-results runner draws the default heatmap (30 hardest species).
+Rows are labelled with training support, "Species (n=x)", counted from
+--gbif_reference_csv (the GBIF training manifest), and the top row "All
+species" shows each metric averaged over all evaluated species, weighted by
+evaluation support (so it equals the overall sample-level value).
+For other versions of one model run, use the dedicated script:
+sbatch hendrix/performance_heatmap.sh insects
+TOP_N=15 sbatch hendrix/performance_heatmap.sh insects
+SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/performance_heatmap.sh insects
+TOP_N (N hardest species by species accuracy, default 30) and SPECIES_FILE (one
+species per line, plotted in file order) are mutually exclusive. Set
+RESULTS_DIR, DATASET_KEY, TRAIN_CSV, or OUTPUT_DIR to override the run, dataset,
+training manifest, or output folder. Python: src/modeling/plotting/
+performance_heatmap.py with --results_dir, --output_dir, --train_csv,
+--top_n or --species_file, and --no_overall to drop the aggregated row.
+Output names include the selection: ..._heatmap_top15.png or
+..._heatmap_selected_<listname>.png.
+
 HOW TO: Compare species accuracy and support
 sbatch hendrix/support_correlation.sh
 This plots the four insect models on the GBIF test dataset. Set DATASET_KEY
