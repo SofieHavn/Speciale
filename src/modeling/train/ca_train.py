@@ -13,6 +13,9 @@ from modeling.result_paths import ca_prediction_mode
 from modeling.train.abstract_trainer import AbstractTrainer
 
 class ConsistencyAwareTrainer(AbstractTrainer):
+    prediction_distribution_temperatures = (0.25, 0.5, 1.0, 2.0, 4.0, 8.0)
+    prediction_distribution_bin_count = 20
+
     def __init__(
         self,
         model,
@@ -84,6 +87,46 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         if not self.use_test_time_ensemble:
             return preds
         return self._apply_test_time_ensemble(preds, temperature=2.0)
+
+    @torch.no_grad()
+    def _prediction_distribution_histograms(self, preds):
+        histograms = {}
+        bin_count = self.prediction_distribution_bin_count
+
+        for level_index, level in enumerate(self.levels[:-1]):
+            parent_logits = preds[level]
+            child_logits = preds[self.levels[level_index + 1]]
+            hierarchy = self.cafl_criterion.H_matrices[level_index]
+            classifier_confidence = F.softmax(
+                parent_logits, dim=-1
+            ).amax(dim=-1)
+            classifier_counts = torch.histc(
+                classifier_confidence,
+                bins=bin_count,
+                min=0.0,
+                max=1.0,
+            )
+            histograms[(level, "classifier", 1.0)] = (
+                classifier_counts.to(torch.int64).cpu().numpy()
+            )
+
+            induced_logits = child_logits @ hierarchy.T
+            for temperature in self.prediction_distribution_temperatures:
+                induced_confidence = F.softmax(
+                    induced_logits / temperature,
+                    dim=-1,
+                ).amax(dim=-1)
+                induced_counts = torch.histc(
+                    induced_confidence,
+                    bins=bin_count,
+                    min=0.0,
+                    max=1.0,
+                )
+                histograms[(level, "induced", temperature)] = (
+                    induced_counts.to(torch.int64).cpu().numpy()
+                )
+
+        return histograms
 
     def _results_dir(self, output_dir):
         return super()._results_dir(output_dir) / ca_prediction_mode(

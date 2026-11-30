@@ -35,7 +35,7 @@ python -u src/modeling/plotting/tables.py \
   --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --domain plants \
   --dataset val \
-  --gbif-model-run-ids 100_epochs small_100_epochs \
+  --gbif-model-run-ids vanilla_100_epochs small_100_epochs \
   --gbif-models vanilla_single vanilla_single_small \
   --disable-test-time-ensemble False \
   --save_name low_res_model_comparison
@@ -78,10 +78,10 @@ python -u src/modeling/plotting/tables.py \
 echo "Changing early stopping criterion (ensemble)"
 # Changing early stopping criterion (ensemble)
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --save_name val_ca_early_stopping_ensemble \
-  --domain insects \
+  --domain plants \
   --dataset val \
   --include-criterion \
   --include-ca-loss-weights \
@@ -92,10 +92,10 @@ python -u src/modeling/plotting/tables.py \
 echo "Changing early stopping criterion (raw)"
 # Changing early stopping criterion (raw)
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --save_name val_ca_early_stopping_raw \
-  --domain insects \
+  --domain plants \
   --dataset val \
   --include-criterion \
   --include-ca-loss-weights \

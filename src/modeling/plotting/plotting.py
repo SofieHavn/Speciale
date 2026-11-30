@@ -701,6 +701,295 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    def plot_ca_prediction_confidence_distributions(
+        self,
+        distributions,
+        filename="ca_prediction_confidence_distributions.png",
+    ):
+        required_columns = {
+            "level",
+            "source",
+            "temperature",
+            "bin_left",
+            "bin_right",
+            "fraction",
+        }
+        missing_columns = required_columns - set(distributions.columns)
+        if missing_columns:
+            raise ValueError(
+                "Prediction distributions are missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+
+        levels = [
+            level
+            for level in ("order", "family", "genus")
+            if level in set(distributions["level"])
+        ]
+        if not levels:
+            return None
+
+        temperatures = sorted(
+            distributions.loc[
+                distributions["source"] == "induced", "temperature"
+            ].dropna().unique()
+        )
+        temperature_colors = plt.cm.viridis(
+            np.linspace(0.08, 0.9, max(len(temperatures), 1))
+        )
+        fig, axes = plt.subplots(
+            2,
+            len(levels),
+            figsize=(5 * len(levels), 7.5),
+            sharey=True,
+            squeeze=False,
+        )
+
+        for column_index, level in enumerate(levels):
+            level_data = distributions.loc[distributions["level"] == level]
+            classifier_data = level_data.loc[
+                level_data["source"] == "classifier"
+            ].sort_values("bin_left")
+            baseline_induced_data = level_data.loc[
+                (level_data["source"] == "induced")
+                & (level_data["temperature"] == 1.0)
+            ].sort_values("bin_left")
+
+            baseline_ax = axes[0, column_index]
+            if not classifier_data.empty:
+                bin_centers = (
+                    classifier_data["bin_left"]
+                    + classifier_data["bin_right"]
+                ) / 2
+                baseline_ax.plot(
+                    bin_centers,
+                    classifier_data["fraction"],
+                    color=self.colors["dark"],
+                    linestyle="--",
+                    linewidth=2,
+                    label="Classifier (unscaled)",
+                )
+            if not baseline_induced_data.empty:
+                bin_centers = (
+                    baseline_induced_data["bin_left"]
+                    + baseline_induced_data["bin_right"]
+                ) / 2
+                baseline_ax.plot(
+                    bin_centers,
+                    baseline_induced_data["fraction"],
+                    color=self.colors["mid"],
+                    linewidth=1.8,
+                    label="Induced (T=1, unscaled)",
+                )
+
+            temperature_ax = axes[1, column_index]
+            if not classifier_data.empty:
+                bin_centers = (
+                    classifier_data["bin_left"]
+                    + classifier_data["bin_right"]
+                ) / 2
+                temperature_ax.plot(
+                    bin_centers,
+                    classifier_data["fraction"],
+                    color=self.colors["dark"],
+                    linestyle="--",
+                    linewidth=2,
+                    label="Classifier (fixed reference)",
+                )
+            for temperature, color in zip(temperatures, temperature_colors):
+                induced_data = level_data.loc[
+                    (level_data["source"] == "induced")
+                    & (level_data["temperature"] == temperature)
+                ].sort_values("bin_left")
+                if induced_data.empty:
+                    continue
+                bin_centers = (
+                    induced_data["bin_left"] + induced_data["bin_right"]
+                ) / 2
+                temperature_ax.plot(
+                    bin_centers,
+                    induced_data["fraction"],
+                    color=color,
+                    linewidth=1.8,
+                    label=f"Induced T={temperature:g}",
+                )
+
+            for row_index, ax in enumerate(
+                (baseline_ax, temperature_ax)
+            ):
+                ax.set_title(level.capitalize() if row_index == 0 else "")
+                ax.set_xlabel("Maximum class probability")
+                ax.set_xlim(0, 1)
+                ax.grid(True, alpha=0.25)
+
+        axes[0, 0].set_ylabel("Unscaled baseline\nFraction per confidence bin")
+        axes[1, 0].set_ylabel("Temperature sweep\nFraction per confidence bin")
+        baseline_handles, baseline_labels = (
+            axes[0, 0].get_legend_handles_labels()
+        )
+        temperature_handles, temperature_labels = (
+            axes[1, 0].get_legend_handles_labels()
+        )
+        fig.legend(
+            baseline_handles,
+            baseline_labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, 0.99),
+            ncol=max(len(baseline_labels), 1),
+            frameon=False,
+        )
+        fig.legend(
+            temperature_handles,
+            temperature_labels,
+            loc="lower center",
+            bbox_to_anchor=(0.5, 0.02),
+            ncol=min(len(temperature_labels), 4),
+            frameon=False,
+        )
+        fig.suptitle(
+            "Classifier and induced confidence distributions",
+            y=1.02,
+        )
+        fig.tight_layout(rect=(0, 0.12, 1, 0.91))
+
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
+    def plot_true_vs_predicted_labels(
+        self,
+        predictions,
+        level="species",
+        filename="true_vs_predicted_labels.png",
+        top_outliers=5,
+    ):
+        required_columns = {
+            "true_class_id",
+            "predicted_class_id",
+            "true_" + level,
+            "predicted_" + level,
+            "confidence",
+            "is_correct",
+        }
+        missing_columns = required_columns - set(predictions.columns)
+        if missing_columns:
+            raise ValueError(
+                "Prediction data is missing columns: "
+                f"{sorted(missing_columns)}"
+            )
+        if predictions.empty:
+            return None
+
+        predictions = predictions.copy()
+        predictions["is_correct"] = predictions["is_correct"].astype(bool)
+        errors = predictions.loc[~predictions["is_correct"]].nlargest(
+            top_outliers,
+            "confidence",
+        )
+        correct = predictions.loc[predictions["is_correct"]]
+        mistakes = predictions.loc[~predictions["is_correct"]]
+
+        fig, (ax, outlier_ax) = plt.subplots(
+            1,
+            2,
+            figsize=(14, 7),
+            gridspec_kw={"width_ratios": [3, 2]},
+        )
+        jitter = np.random.default_rng(42)
+
+        def plot_points(frame, *, color, label, marker="o", size=15, alpha=0.35):
+            if frame.empty:
+                return
+            x_values = frame["true_class_id"].to_numpy(dtype=float)
+            y_values = frame["predicted_class_id"].to_numpy(dtype=float)
+            if len(frame) > 1:
+                x_values += jitter.uniform(-0.15, 0.15, size=len(frame))
+                y_values += jitter.uniform(-0.15, 0.15, size=len(frame))
+            ax.scatter(
+                x_values,
+                y_values,
+                c=color,
+                label=label,
+                marker=marker,
+                s=size,
+                alpha=alpha,
+                rasterized=True,
+            )
+
+        plot_points(
+            correct,
+            color=self.colors["mid"],
+            label="Correct",
+        )
+        plot_points(
+            mistakes,
+            color=self.colors["complementary"],
+            label="Incorrect",
+        )
+        plot_points(
+            errors,
+            color=self.colors["accent"],
+            label=f"Top {len(errors)} confident errors",
+            marker="*",
+            size=130,
+            alpha=0.95,
+        )
+
+        class_ids = np.sort(
+            pd.concat(
+                [predictions["true_class_id"], predictions["predicted_class_id"]]
+            ).unique()
+        )
+        if len(class_ids):
+            ax.plot(
+                [class_ids[0], class_ids[-1]],
+                [class_ids[0], class_ids[-1]],
+                color=self.colors["dark"],
+                linestyle="--",
+                linewidth=1,
+                label="Correct-label diagonal",
+            )
+        ax.set(
+            xlabel=f"True {level} class ID",
+            ylabel=f"Predicted {level} class ID",
+            title=f"All {level} predictions vs. true labels",
+        )
+        ax.legend(frameon=False, loc="best")
+        ax.grid(True, alpha=0.2)
+
+        outlier_ax.axis("off")
+        outlier_ax.set_title(
+            f"Most confident errors ({len(errors)})",
+            loc="left",
+        )
+        if errors.empty:
+            outlier_ax.text(0, 0.9, "No misclassified samples", va="top")
+        else:
+            lines = []
+            for _, row in errors.iterrows():
+                true_name = str(row["true_" + level])
+                predicted_name = str(row["predicted_" + level])
+                lines.append(
+                    f"Sample {int(row['dataset_index'])}\n"
+                    f"{true_name}  ->  {predicted_name}\n"
+                    f"Confidence: {row['confidence']:.1%}"
+                )
+            outlier_ax.text(
+                0,
+                0.9,
+                "\n\n".join(lines),
+                va="top",
+                fontsize=10,
+                linespacing=1.35,
+            )
+
+        fig.tight_layout()
+        output_path = self.output_dir / filename
+        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        plt.close(fig)
+        return output_path
+
     def plot_species_misclassification_examples(
         self,
         misclassifications,
@@ -979,6 +1268,7 @@ class ModelPlotter:
         filename="species_cross_dataset_examples.png",
         max_examples=5,
         image_path=None,
+        image_bbox=None,
         dataset_name="Test",
     ):
         required_mistake_columns = {
@@ -1117,7 +1407,11 @@ class ModelPlotter:
                     fontsize=10,
                 )
             image_specs = (
-                (mistake["image_path"], None, mistake.get("bbox")),
+                (
+                    mistake["image_path"],
+                    None,
+                    image_bbox if image_bbox is not None else mistake.get("bbox"),
+                ),
                 (
                     reference_paths.get(true_species),
                     f"GBIF: {true_species}",
@@ -1193,8 +1487,14 @@ def main():
     parser.add_argument(
         "--misclassifications",
         type=Path,
-        required=True,
+        default=None,
         help="Species misclassification CSV from any supported dataset.",
+    )
+    parser.add_argument(
+        "--matches_csv",
+        type=Path,
+        default=None,
+        help="Derived match CSV with corrected source labels and model predictions.",
     )
     parser.add_argument(
         "--gbif_reference_csv",
@@ -1215,10 +1515,103 @@ def main():
         default=None,
         help="Exact misclassified image path from the CSV; plots only that image.",
     )
+    parser.add_argument(
+        "--image_csv",
+        type=Path,
+        default=None,
+        help="CSV containing an image_path and bbox coordinates for a single image.",
+    )
+    parser.add_argument(
+        "--row_index",
+        type=int,
+        default=None,
+        help="Zero-based data-row index to select from --image_csv.",
+    )
     args = parser.parse_args()
+    if (args.misclassifications is None) == (args.matches_csv is None):
+        parser.error("Provide exactly one of --misclassifications or --matches_csv.")
+
+    image_bbox = None
+    if args.matches_csv is not None:
+        if args.image_csv is not None or args.image_path is not None:
+            parser.error(
+                "Do not combine --matches_csv with --image_csv or --image_path."
+            )
+        if args.row_index is None:
+            parser.error("--row_index is required with --matches_csv.")
+        if not args.matches_csv.is_file():
+            parser.error(f"Matches CSV does not exist: {args.matches_csv}")
+        match_rows = pd.read_csv(args.matches_csv)
+        required_match_columns = {
+            "image_path",
+            "left",
+            "top",
+            "right",
+            "bottom",
+            "true_species",
+            "predicted_species",
+        }
+        missing_match_columns = required_match_columns - set(match_rows.columns)
+        if missing_match_columns:
+            parser.error(
+                "Matches CSV is missing columns: "
+                f"{sorted(missing_match_columns)}"
+            )
+        if args.row_index < 0 or args.row_index >= len(match_rows):
+            parser.error(
+                f"Row index {args.row_index} is out of range for "
+                f"{len(match_rows)} CSV rows."
+            )
+        match_row = match_rows.iloc[args.row_index]
+        args.image_path = str(match_row["image_path"])
+        image_bbox = (
+            f"Bbox(left={int(match_row['left'])}, "
+            f"top={int(match_row['top'])}, "
+            f"right={int(match_row['right'])}, "
+            f"bottom={int(match_row['bottom'])})"
+        )
+        misclassifications = pd.DataFrame([match_row])
+    elif args.image_csv is not None:
+        if args.image_path is not None:
+            parser.error("Use either --image_path or --image_csv, not both.")
+        if args.row_index is None:
+            parser.error("--row_index is required with --image_csv.")
+        if not args.image_csv.is_file():
+            parser.error(f"Image CSV does not exist: {args.image_csv}")
+        image_rows = pd.read_csv(args.image_csv)
+        required_image_columns = {
+            "image_path",
+            "left",
+            "top",
+            "right",
+            "bottom",
+        }
+        missing_image_columns = required_image_columns - set(image_rows.columns)
+        if missing_image_columns:
+            parser.error(
+                "Image CSV is missing columns: "
+                f"{sorted(missing_image_columns)}"
+            )
+        if args.row_index < 0 or args.row_index >= len(image_rows):
+            parser.error(
+                f"Row index {args.row_index} is out of range for "
+                f"{len(image_rows)} CSV rows."
+            )
+        image_row = image_rows.iloc[args.row_index]
+        args.image_path = str(image_row["image_path"])
+        image_bbox = (
+            f"Bbox(left={int(image_row['left'])}, "
+            f"top={int(image_row['top'])}, "
+            f"right={int(image_row['right'])}, "
+            f"bottom={int(image_row['bottom'])})"
+        )
+    elif args.row_index is not None:
+        parser.error("--row_index requires --image_csv or --matches_csv.")
+
     dataset_name = args.dataset
     if args.image_path is not None and dataset_name is None:
-        prefix = args.misclassifications.name.split("_", 1)[0].lower()
+        input_path = args.matches_csv or args.misclassifications
+        prefix = input_path.name.split("_", 1)[0].lower()
         if prefix in {"ip102", "cnw", "bjerge", "gbif"}:
             dataset_name = prefix
         else:
@@ -1226,11 +1619,15 @@ def main():
     if dataset_name is None:
         dataset_name = "Test"
 
-    for path in (args.misclassifications, args.gbif_reference_csv):
+    input_paths = [args.gbif_reference_csv]
+    if args.misclassifications is not None:
+        input_paths.append(args.misclassifications)
+    for path in input_paths:
         if not path.is_file():
             parser.error(f"Input CSV does not exist: {path}")
 
-    misclassifications = pd.read_csv(args.misclassifications)
+    if args.matches_csv is None:
+        misclassifications = pd.read_csv(args.misclassifications)
     gbif_reference = pd.read_csv(args.gbif_reference_csv)
     output_path = args.output.resolve()
     plotter = ModelPlotter(output_path.parent, domain=args.domain)
@@ -1240,6 +1637,7 @@ def main():
         filename=output_path.name,
         max_examples=args.max_examples,
         image_path=args.image_path,
+        image_bbox=image_bbox,
         dataset_name=dataset_name,
     )
     if result is None:

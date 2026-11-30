@@ -192,6 +192,13 @@ class AbstractTrainer(ABC):
             self.metrics.update(metric_preds, targets, loss)
             if analyze:
                 self.analyzer.update(metric_preds, targets, metadata)
+                distribution_histograms = (
+                    self._prediction_distribution_histograms(preds)
+                )
+                if distribution_histograms:
+                    self.analyzer.update_prediction_distribution_histograms(
+                        distribution_histograms
+                    )
 
         metrics = self.metrics.compute()
         if analyze:
@@ -204,6 +211,9 @@ class AbstractTrainer(ABC):
 
     def _prepare_predictions_for_metrics(self, preds):
         return preds
+
+    def _prediction_distribution_histograms(self, preds):
+        return None
 
     def _save_checkpoint(self, epoch, val_loss, is_best=False):
         checkpoint = {
