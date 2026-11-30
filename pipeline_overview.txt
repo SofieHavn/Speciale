@@ -35,5 +35,7 @@ python src/modeling/plotting/training_loss.py \
 For consistency-aware results, include the prediction mode directory (raw or
 ensemble) in the run path when present. Each run needs a nonempty
 loss_history.csv; val_history.csv is optional and marks the selected epoch.
-Plots are saved under results_dir/plots/<domain>/<run>/val_loss_curve.png;
-use --output_dir to choose a different output root.
+Plots are saved as results_dir/plots/<domain>/training_loss_plots/
+<model>_<run_id>_loss_curve.png; use --output_dir to choose a different folder.
+The prediction mode is not included in the filename, so raw and ensemble
+results for the same model and run would overwrite each other in separate runs.

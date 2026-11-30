@@ -17,7 +17,7 @@ def main():
         "--output_dir",
         type=Path,
         default=None,
-        help="Output root; defaults to results_dir/plots/<domain>.",
+        help="Output folder; defaults to results_dir/plots/<domain>/training_loss_plots.",
     )
     parser.add_argument("--domain", choices=["plants", "insects"], required=True)
     parser.add_argument(
@@ -30,16 +30,25 @@ def main():
         ),
     )
     args = parser.parse_args()
-    output_root = args.output_dir or args.results_dir / "plots" / args.domain
+    output_dir = (
+        args.output_dir
+        or args.results_dir / "plots" / args.domain / "training_loss_plots"
+    )
 
     runs = [Path(run) for run in args.runs]
+    filenames = set()
     for run in runs:
-        if run.is_absolute() or ".." in run.parts or not run.parts:
-            parser.error(f"Run must be a relative directory under results_dir: {run}")
+        if run.is_absolute() or ".." in run.parts or len(run.parts) < 2:
+            parser.error(f"Run must be a relative model/run directory: {run}")
+        filename = f"{run.parts[0]}_{run.parts[1]}_loss_curve.png"
+        if filename in filenames:
+            parser.error(f"Multiple runs would write the same plot: {filename}")
+        filenames.add(filename)
         history_path = args.results_dir / run / "loss_history.csv"
         if not history_path.is_file():
             raise FileNotFoundError(f"Missing loss history: {history_path}")
 
+    plotter = ModelPlotter(output_dir, domain=args.domain)
     for run in runs:
         results_dir = args.results_dir / run
         history_path = results_dir / "loss_history.csv"
@@ -54,8 +63,10 @@ def main():
             if not validation.empty and "epoch" in validation.columns:
                 selected_epoch = validation.iloc[-1]["epoch"]
 
-        plot_path = ModelPlotter(output_root / run, domain=args.domain).plot_loss_history(
-            history, filename="val_loss_curve.png", early_stop_epoch=selected_epoch
+        plot_path = plotter.plot_loss_history(
+            history,
+            filename=f"{run.parts[0]}_{run.parts[1]}_loss_curve.png",
+            early_stop_epoch=selected_epoch,
         )
         print(f"Saved {plot_path}")
 

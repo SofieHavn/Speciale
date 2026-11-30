@@ -43,8 +43,30 @@ class TrainingLossCLITest(unittest.TestCase):
                 result = self.run_plotter(results, domain, *runs)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 for run in runs:
-                    image = results / "plots" / domain / run / "val_loss_curve.png"
+                    parts = Path(run).parts
+                    image = (
+                        results / "plots" / domain / "training_loss_plots"
+                        / f"{parts[0]}_{parts[1]}_loss_curve.png"
+                    )
                     self.assertTrue(image.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_conflicting_output_names_fail(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp)
+            for mode in ("raw", "ensemble"):
+                directory = results / "consistency_aware" / "example" / mode
+                directory.mkdir(parents=True)
+                (directory / "loss_history.csv").write_text(
+                    "epoch,train_loss,val_loss\n1,2.0,2.5\n"
+                )
+            result = self.run_plotter(
+                results, "insects",
+                "consistency_aware/example/raw",
+                "consistency_aware/example/ensemble",
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Multiple runs would write the same plot", result.stderr)
+            self.assertFalse((results / "plots").exists())
 
     def test_missing_and_empty_histories_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
