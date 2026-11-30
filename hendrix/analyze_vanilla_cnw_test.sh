@@ -5,6 +5,8 @@
 #SBATCH --time=48:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
+#SBATCH --partition=gpu
+#SBATCH --gres=gpu:titanrtx:1
 
 set -euo pipefail
 
