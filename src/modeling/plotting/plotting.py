@@ -867,6 +867,7 @@ class ModelPlotter:
         gbif_reference,
         filename="species_cross_dataset_examples.png",
         max_examples=5,
+        image_path=None,
     ):
         required_mistake_columns = {
             "image_path",
@@ -896,12 +897,25 @@ class ModelPlotter:
             misclassifications,
             ("true_species", "predicted_species"),
         ).copy()
+        if image_path is not None:
+            selected = selected.loc[
+                selected["image_path"].astype("string") == str(image_path)
+            ]
+            if selected.empty:
+                raise ValueError(
+                    f"Image path not found among known-species misclassifications: {image_path}"
+                )
+            if len(selected) != 1:
+                raise ValueError(
+                    f"Image path matches multiple misclassifications: {image_path}"
+                )
         if selected.empty:
             return None
 
         selected["true_species"] = selected["true_species"].astype("string")
         selected["predicted_species"] = selected["predicted_species"].astype("string")
-        selected = selected.drop_duplicates("true_species").head(max_examples)
+        if image_path is None:
+            selected = selected.drop_duplicates("true_species").head(max_examples)
 
         references = gbif_reference.dropna(subset=["species", "image_path"])
         requested_species = set(selected["true_species"].dropna().astype(str))
@@ -913,7 +927,10 @@ class ModelPlotter:
             f"requested species: {sorted(requested_species)}"
         )
         reference_paths = {}
-        for species, rows in references.groupby("species", sort=False):
+        matching_references = references.loc[
+            references["species"].astype(str).isin(requested_species)
+        ]
+        for species, rows in matching_references.groupby("species", sort=False):
             existing_paths = [
                 str(path)
                 for path in rows["image_path"]
@@ -952,10 +969,20 @@ class ModelPlotter:
                     f"{exact_rows['image_path'].astype(str).head(3).tolist()}"
                 )
 
+        if image_path is not None:
+            missing_species = sorted(requested_species - set(reference_paths))
+            if missing_species:
+                raise FileNotFoundError(
+                    f"No GBIF reference image found for: {', '.join(missing_species)}"
+                )
+            if not Path(image_path).is_file():
+                raise FileNotFoundError(f"Misclassified image not found: {image_path}")
+
+        num_rows = 1 if image_path is not None else max_examples
         fig, axes = plt.subplots(
-            max_examples,
+            num_rows,
             3,
-            figsize=(15, 3.8 * max_examples),
+            figsize=(15, 3.8 * num_rows),
             squeeze=False,
         )
         axes[0, 0].set_title("Mispredicted input", fontsize=12, fontweight="bold")
@@ -991,11 +1018,11 @@ class ModelPlotter:
                 ),
             )
 
-            for axis, (image_path, title, bbox) in zip(row_axes, image_specs):
+            for axis, (plot_image_path, title, bbox) in zip(row_axes, image_specs):
                 axis.axis("off")
                 if title is not None:
                     axis.set_xlabel(title, fontsize=9, labelpad=5)
-                if image_path is None or pd.isna(image_path):
+                if plot_image_path is None or pd.isna(plot_image_path):
                     axis.text(
                         0.5,
                         0.5,
@@ -1007,9 +1034,14 @@ class ModelPlotter:
                     continue
                 try:
                     axis.imshow(
-                        self._load_plot_image(image_path, bbox)
+                        self._load_plot_image(plot_image_path, bbox)
                     )
                 except (OSError, TypeError, ValueError) as error:
+                    if image_path is not None:
+                        plt.close(fig)
+                        raise ValueError(
+                            f"Could not load comparison image {plot_image_path}: {error}"
+                        ) from error
                     axis.text(
                         0.5,
                         0.5,
@@ -1019,7 +1051,7 @@ class ModelPlotter:
                         wrap=True,
                     )
 
-        for row_index in range(len(selected), max_examples):
+        for row_index in range(len(selected), num_rows):
             for axis in axes[row_index]:
                 axis.axis("off")
 
@@ -1056,6 +1088,11 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--domain", choices=("plants", "insects"), default="insects")
     parser.add_argument("--max_examples", type=int, default=5)
+    parser.add_argument(
+        "--image_path",
+        default=None,
+        help="Exact misclassified image path from the CSV; plots only that image.",
+    )
     args = parser.parse_args()
 
     for path in (args.misclassifications, args.gbif_reference_csv):
@@ -1071,6 +1108,7 @@ def main():
         gbif_reference,
         filename=output_path.name,
         max_examples=args.max_examples,
+        image_path=args.image_path,
     )
     if result is None:
         print("No misclassifications available to plot.")

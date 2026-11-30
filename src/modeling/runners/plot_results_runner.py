@@ -144,9 +144,16 @@ def main():
         default=None,
         help="Optional GBIF manifest CSV containing image_path and species columns.",
     )
+    parser.add_argument(
+        "--image_path",
+        default=None,
+        help="Exact misclassified image path for a single-row GBIF comparison.",
+    )
     add_ca_prediction_mode_argument(parser)
 
     args = parser.parse_args()
+    if args.image_path is not None and args.gbif_reference_csv is None:
+        parser.error("--image_path requires --gbif_reference_csv")
 
     run_directories = find_run_directories(
         args.results_dir, args.run_ids, args.disable_test_time_ensemble
@@ -315,6 +322,7 @@ def main():
                     mistakes,
                     gbif_reference,
                     filename=f"{args.dataset_key}_species_gbif_comparison.png",
+                    image_path=args.image_path,
                 )
             )
 

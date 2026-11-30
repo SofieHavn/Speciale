@@ -75,3 +75,27 @@ show their run paths.
 For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).
+
+HOW TO: Compare a misclassified image with GBIF examples
+sbatch hendrix/comparison.sh ip102 /path/to/misclassified_image.jpg
+sbatch hendrix/comparison.sh cnw /path/to/misclassified_image.jpg
+sbatch hendrix/comparison.sh bjerge /path/to/misclassified_image.jpg \
+  consistency_aware/ca_a0.25_b0.75/raw
+The default model is vanilla single. DATASET_VARIANT defaults to pad; resize
+and, for IP102 and CNW, discard are also supported. The analysis CSV must
+exist for the selected run and variant. Output is saved as
+plots/<domain>/test_data_comparisons/<dataset>_<image_name>_gbif_comparison.png;
+the same dataset and image name overwrite previous outputs across runs/variants.
+
+To run the Python script directly:
+python src/modeling/plotting/plotting.py \
+  --misclassifications /path/to/gbif_test_species_misclassifications.csv \
+  --gbif_reference_csv /path/to/train_moved.csv \
+  --image_path /path/to/misclassified_image.jpg \
+  --output /path/to/species_gbif_comparison.png \
+  --domain insects
+The image path must match exactly one row in the misclassifications CSV.
+The output contains one row: the image, a GBIF example of its true species,
+and a GBIF example of its predicted species. Omit --image_path to retain the
+automatic multi-row comparison. The main plot-results runner also accepts
+--image_path when --gbif_reference_csv is provided.
