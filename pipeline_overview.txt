@@ -62,3 +62,14 @@ MPLBACKEND=Agg python src/modeling/plotting/circle_diagram.py \
 Use --species "Species name" ... to select other species, and --domain plants
 for the plant palette. The run must contain the selected dataset's species
 performance, misclassifications, and correct examples CSV files.
+
+HOW TO: Compare species accuracy and support
+sbatch hendrix/support_correlation.sh
+This plots the four insect models on the GBIF test dataset. Set DATASET_KEY
+before submitting to use another analyzed dataset, such as val.
+Each run requires <dataset_key>_species_performance.csv from model analysis.
+Species with zero support are excluded. The plot is saved under
+analysis_results/plots/insects/support_correlation/.
+For other models or domains, run src/modeling/plotting/support_correlation.py
+with --results_dir, --output, --domain, and --runs (model/run paths relative
+to results_dir, including raw or ensemble for consistency-aware results).
