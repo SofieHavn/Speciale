@@ -11,6 +11,8 @@
 set -euo pipefail
 
 cd /home/gdx888/Speciale
+module load python/3.10.18
+
 source .venv/bin/activate
 
 python -u src/modeling/runners/ca_runner.py \
