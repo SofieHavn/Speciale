@@ -36,6 +36,18 @@ def parse_args():
         type=Path,
         default=Path("/home/gdx888/plants/analysis_results"),
     )
+    parser.add_argument(
+        "--examples-csv",
+        type=Path,
+        default=None,
+        help="Read existing Beta vulgaris example rows and crop their images.",
+    )
+    parser.add_argument(
+        "--row-index",
+        type=int,
+        default=None,
+        help="Optional zero-based data-row index within --examples-csv.",
+    )
     return parser.parse_args()
 
 
@@ -176,8 +188,107 @@ def save_examples(examples, counts, output_dir):
     print(f"Contact sheet: {sheet_path}")
 
 
+def crop_examples_from_csv(examples_csv, image_dir, output_dir, row_index=None):
+    if not examples_csv.is_file():
+        raise FileNotFoundError(f"Examples CSV not found: {examples_csv}")
+
+    with examples_csv.open(newline="") as input_file:
+        rows = list(csv.DictReader(input_file))
+    if not rows:
+        raise ValueError(f"Examples CSV has no data rows: {examples_csv}")
+
+    required_columns = {
+        "stage_id",
+        "stage",
+        "image_path",
+        "bbox_number",
+        "left",
+        "top",
+        "right",
+        "bottom",
+    }
+    missing_columns = required_columns - set(rows[0])
+    if missing_columns:
+        raise ValueError(
+            "Examples CSV is missing required columns: "
+            f"{sorted(missing_columns)}"
+        )
+    if row_index is not None:
+        if row_index < 0 or row_index >= len(rows):
+            raise IndexError(
+                f"Row index {row_index} is out of range for {len(rows)} rows."
+            )
+        rows = [rows[row_index]]
+
+    image_paths = index_images(image_dir) if image_dir.is_dir() else {}
+    output_dir.mkdir(parents=True, exist_ok=True)
+    columns = 3
+    rows_per_sheet = max(1, (len(rows) + columns - 1) // columns)
+    sheet = Image.new(
+        "RGB",
+        (columns * TILE_WIDTH, rows_per_sheet * TILE_HEIGHT),
+        "white",
+    )
+    draw = ImageDraw.Draw(sheet)
+
+    for tile_index, example in enumerate(rows):
+        image_path = Path(example["image_path"])
+        if not image_path.is_file():
+            image_path = image_paths.get(image_path.stem)
+        if image_path is None or not image_path.is_file():
+            raise FileNotFoundError(
+                "Could not locate image from CSV row: "
+                f"{example['image_path']}"
+            )
+
+        left, top, right, bottom = (
+            int(example[column])
+            for column in ("left", "top", "right", "bottom")
+        )
+        column = tile_index % columns
+        row = tile_index // columns
+        x = column * TILE_WIDTH
+        y = row * TILE_HEIGHT
+        with Image.open(image_path) as source_image:
+            image_width, image_height = source_image.size
+            crop_box = (
+                max(0, left),
+                max(0, top),
+                min(image_width, right),
+                min(image_height, bottom),
+            )
+            crop = source_image.convert("RGB").crop(crop_box)
+            crop.thumbnail((TILE_WIDTH - 20, TILE_HEIGHT - 65))
+            sheet.paste(crop, (x + 10, y + 10))
+
+        draw.text(
+            (x + 10, y + TILE_HEIGHT - 48),
+            f"{example['stage']} | {image_path.name}",
+            fill="black",
+        )
+        draw.text(
+            (x + 10, y + TILE_HEIGHT - 28),
+            f"bbox #{example['bbox_number']}",
+            fill="black",
+        )
+
+    sheet_path = output_dir / "beta_vulgaris_lifestage_contact_sheet.png"
+    sheet.save(sheet_path)
+    print(f"Read examples from: {examples_csv}")
+    print(f"Cropped {len(rows)} example(s) into: {sheet_path}")
+
+
 def main():
     args = parse_args()
+    if args.examples_csv is not None:
+        crop_examples_from_csv(
+            args.examples_csv,
+            args.image_dir,
+            args.output_dir,
+            args.row_index,
+        )
+        return
+
     if not args.image_dir.is_dir():
         raise FileNotFoundError(f"CropAndWeed image directory not found: {args.image_dir}")
     if not args.bbox_dir.is_dir():

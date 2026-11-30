@@ -14,4 +14,5 @@ module load python/3.10.18
 
 source .venv/bin/activate
 
-python -u hendrix/find_beta_vulgaris_lifestages.py
+python -u hendrix/find_beta_vulgaris_lifestages.py \
+	--examples-csv /home/gdx888/plants/analysis_results/beta_vulgaris_lifestage_examples.csv

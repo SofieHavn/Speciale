@@ -1162,6 +1162,7 @@ class ModelPlotter:
         filename="species_cross_dataset_examples.png",
         max_examples=5,
         image_path=None,
+        image_bbox=None,
         dataset_name="Test",
     ):
         required_mistake_columns = {
@@ -1300,7 +1301,11 @@ class ModelPlotter:
                     fontsize=10,
                 )
             image_specs = (
-                (mistake["image_path"], None, mistake.get("bbox")),
+                (
+                    mistake["image_path"],
+                    None,
+                    image_bbox if image_bbox is not None else mistake.get("bbox"),
+                ),
                 (
                     reference_paths.get(true_species),
                     f"GBIF: {true_species}",
@@ -1398,7 +1403,57 @@ def main():
         default=None,
         help="Exact misclassified image path from the CSV; plots only that image.",
     )
+    parser.add_argument(
+        "--image_csv",
+        type=Path,
+        default=None,
+        help="CSV containing an image_path and bbox coordinates for a single image.",
+    )
+    parser.add_argument(
+        "--row_index",
+        type=int,
+        default=None,
+        help="Zero-based data-row index to select from --image_csv.",
+    )
     args = parser.parse_args()
+    image_bbox = None
+    if args.image_csv is not None:
+        if args.image_path is not None:
+            parser.error("Use either --image_path or --image_csv, not both.")
+        if args.row_index is None:
+            parser.error("--row_index is required with --image_csv.")
+        if not args.image_csv.is_file():
+            parser.error(f"Image CSV does not exist: {args.image_csv}")
+        image_rows = pd.read_csv(args.image_csv)
+        required_image_columns = {
+            "image_path",
+            "left",
+            "top",
+            "right",
+            "bottom",
+        }
+        missing_image_columns = required_image_columns - set(image_rows.columns)
+        if missing_image_columns:
+            parser.error(
+                "Image CSV is missing columns: "
+                f"{sorted(missing_image_columns)}"
+            )
+        if args.row_index < 0 or args.row_index >= len(image_rows):
+            parser.error(
+                f"Row index {args.row_index} is out of range for "
+                f"{len(image_rows)} CSV rows."
+            )
+        image_row = image_rows.iloc[args.row_index]
+        args.image_path = str(image_row["image_path"])
+        image_bbox = (
+            f"Bbox(left={int(image_row['left'])}, "
+            f"top={int(image_row['top'])}, "
+            f"right={int(image_row['right'])}, "
+            f"bottom={int(image_row['bottom'])})"
+        )
+    elif args.row_index is not None:
+        parser.error("--row_index can only be used with --image_csv.")
+
     dataset_name = args.dataset
     if args.image_path is not None and dataset_name is None:
         prefix = args.misclassifications.name.split("_", 1)[0].lower()
@@ -1423,6 +1478,7 @@ def main():
         filename=output_path.name,
         max_examples=args.max_examples,
         image_path=args.image_path,
+        image_bbox=image_bbox,
         dataset_name=dataset_name,
     )
     if result is None:
