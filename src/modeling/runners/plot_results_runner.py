@@ -323,6 +323,7 @@ def main():
                     gbif_reference,
                     filename=f"{args.dataset_key}_species_gbif_comparison.png",
                     image_path=args.image_path,
+                    dataset_name=args.dataset_key,
                 )
             )
 

@@ -45,6 +45,11 @@ def _exclude_unknown_species(dataframe, columns, id_to_name=None):
     return filtered
 
 
+def _dataset_display_name(dataset):
+    names = {"ip102": "IP102", "cnw": "CNW", "bjerge": "Bjerge", "gbif": "GBIF"}
+    return names.get(dataset.lower().split("_", 1)[0], dataset)
+
+
 class ModelPlotter:
     def __init__(self, output_dir, domain="insects"):
         if domain not in {"plants", "insects"}:
@@ -868,6 +873,7 @@ class ModelPlotter:
         filename="species_cross_dataset_examples.png",
         max_examples=5,
         image_path=None,
+        dataset_name="Test",
     ):
         required_mistake_columns = {
             "image_path",
@@ -985,25 +991,25 @@ class ModelPlotter:
             figsize=(15, 3.8 * num_rows),
             squeeze=False,
         )
-        axes[0, 0].set_title("Mispredicted input", fontsize=12, fontweight="bold")
-
         for row_index, (_, mistake) in enumerate(selected.iterrows()):
             true_species = str(mistake["true_species"])
             predicted_species = str(mistake["predicted_species"])
             row_axes = axes[row_index]
-            row_axes[1].set_title(
-                f"GBIF reference: {true_species}",
-                fontsize=10,
-            )
-            row_axes[2].set_title(
-                f"GBIF reference: {predicted_species}",
-                fontsize=10,
-            )
-            row_axes[0].set_title(
-                f"Misclassified: {true_species} predicted as {predicted_species}",
-                color="#222222",
-                fontsize=10,
-            )
+            if image_path is not None:
+                row_axes[0].set_title(
+                    f"Misclassified {_dataset_display_name(dataset_name)} image",
+                    fontsize=10,
+                )
+                row_axes[1].set_title("True species (GBIF)", fontsize=10)
+                row_axes[2].set_title("Pred. species (GBIF)", fontsize=10)
+            else:
+                row_axes[1].set_title(f"GBIF reference: {true_species}", fontsize=10)
+                row_axes[2].set_title(f"GBIF reference: {predicted_species}", fontsize=10)
+                row_axes[0].set_title(
+                    f"Misclassified: {true_species} predicted as {predicted_species}",
+                    color="#222222",
+                    fontsize=10,
+                )
             image_specs = (
                 (mistake["image_path"], None, mistake.get("bbox")),
                 (
@@ -1020,7 +1026,7 @@ class ModelPlotter:
 
             for axis, (plot_image_path, title, bbox) in zip(row_axes, image_specs):
                 axis.axis("off")
-                if title is not None:
+                if title is not None and image_path is None:
                     axis.set_xlabel(title, fontsize=9, labelpad=5)
                 if plot_image_path is None or pd.isna(plot_image_path):
                     axis.text(
@@ -1055,11 +1061,16 @@ class ModelPlotter:
             for axis in axes[row_index]:
                 axis.axis("off")
 
-        fig.suptitle(
-            "Cross-dataset species misclassifications",
-            fontsize=16,
-        )
-        fig.tight_layout(rect=(0, 0, 1, 0.985))
+        if image_path is not None:
+            mistake = selected.iloc[0]
+            title = (
+                f"{_dataset_display_name(dataset_name)}: {mistake['true_species']} "
+                f"misclassified as {mistake['predicted_species']}"
+            )
+        else:
+            title = "Cross-dataset species misclassifications"
+        fig.suptitle(title, fontsize=16)
+        fig.tight_layout(rect=(0, 0, 1, 0.92 if image_path is not None else 0.985))
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
@@ -1089,11 +1100,25 @@ def main():
     parser.add_argument("--domain", choices=("plants", "insects"), default="insects")
     parser.add_argument("--max_examples", type=int, default=5)
     parser.add_argument(
+        "--dataset",
+        default=None,
+        help="Dataset name for the single-image title; inferred from standard CSV names.",
+    )
+    parser.add_argument(
         "--image_path",
         default=None,
         help="Exact misclassified image path from the CSV; plots only that image.",
     )
     args = parser.parse_args()
+    dataset_name = args.dataset
+    if args.image_path is not None and dataset_name is None:
+        prefix = args.misclassifications.name.split("_", 1)[0].lower()
+        if prefix in {"ip102", "cnw", "bjerge", "gbif"}:
+            dataset_name = prefix
+        else:
+            print("Dataset could not be inferred; use --dataset to label the plot.")
+    if dataset_name is None:
+        dataset_name = "Test"
 
     for path in (args.misclassifications, args.gbif_reference_csv):
         if not path.is_file():
@@ -1109,6 +1134,7 @@ def main():
         filename=output_path.name,
         max_examples=args.max_examples,
         image_path=args.image_path,
+        dataset_name=dataset_name,
     )
     if result is None:
         print("No misclassifications available to plot.")

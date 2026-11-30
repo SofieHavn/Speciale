@@ -58,15 +58,46 @@ class GBIFComparisonPlotTest(unittest.TestCase):
 
         with patch.object(plt, "close", capture_figure):
             output = ModelPlotter(self.root).plot_cross_dataset_species_examples(
-                self.mistakes, self.references, image_path=self.selected
+                self.mistakes, self.references, image_path=self.selected,
+                dataset_name="ip102_pad_test",
             )
         self.assertTrue(output.is_file())
         axes = figures[0].axes
         self.assertEqual(len(axes), 3)
         self.assertEqual(
+            figures[0]._suptitle.get_text(), "IP102: Species A misclassified as Species B"
+        )
+        self.assertEqual(
+            [axis.get_title() for axis in axes],
+            ["Misclassified IP102 image", "True species (GBIF)", "Pred. species (GBIF)"],
+        )
+        self.assertEqual(
             [tuple(axis.images[0].get_array()[0, 0]) for axis in axes],
             [(255, 0, 0), (0, 255, 0), (0, 0, 255)],
         )
+
+    def test_dataset_titles_change_dynamically(self):
+        close = plt.close
+        for dataset, display_name in (("cnw", "CNW"), ("bjerge_resize_test", "Bjerge")):
+            with self.subTest(dataset=dataset):
+                figures = []
+
+                def capture_figure(fig):
+                    figures.append(fig)
+                    close(fig)
+
+                with patch.object(plt, "close", capture_figure):
+                    ModelPlotter(self.root).plot_cross_dataset_species_examples(
+                        self.mistakes, self.references, image_path=self.selected,
+                        dataset_name=dataset,
+                    )
+                self.assertEqual(
+                    figures[0]._suptitle.get_text(),
+                    f"{display_name}: Species A misclassified as Species B",
+                )
+                self.assertEqual(
+                    figures[0].axes[0].get_title(), f"Misclassified {display_name} image"
+                )
 
     def test_selected_image_requires_unique_match_and_references(self):
         plotter = ModelPlotter(self.root)
@@ -101,7 +132,7 @@ class GBIFComparisonPlotTest(unittest.TestCase):
         self.assertEqual(len(figures[0].axes), 6)
 
     def test_cli_accepts_selected_image_path(self):
-        mistakes_path = self.root / "mistakes.csv"
+        mistakes_path = self.root / "ip102_pad_test_species_misclassifications.csv"
         references_path = self.root / "reference.csv"
         output = self.root / "output.png"
         self.mistakes.to_csv(mistakes_path, index=False)
@@ -118,6 +149,7 @@ class GBIFComparisonPlotTest(unittest.TestCase):
             env={**os.environ, "MPLBACKEND": "Agg"},
         )
         self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn("Dataset could not be inferred", result.stdout)
         self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
 

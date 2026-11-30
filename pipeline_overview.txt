@@ -96,6 +96,7 @@ python src/modeling/plotting/plotting.py \
   --misclassifications /path/to/gbif_test_species_misclassifications.csv \
   --gbif_reference_csv /path/to/train_moved.csv \
   --image_path /path/to/misclassified_image.jpg \
+  --dataset ip102 \
   --output /path/to/species_gbif_comparison.png \
   --domain insects
 The image path must match exactly one row in the misclassifications CSV.

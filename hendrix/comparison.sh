@@ -72,5 +72,6 @@ python src/modeling/plotting/plotting.py \
   --misclassifications "$results_dir/$model_run/${dataset_key}_species_misclassifications.csv" \
   --gbif_reference_csv "$home_dir/$domain/train_moved.csv" \
   --image_path "$image_path" \
+  --dataset "$dataset" \
   --output "$output" \
   --domain "$domain"
