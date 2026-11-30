@@ -33,6 +33,7 @@ class SupportCorrelationTest(unittest.TestCase):
                 pd.DataFrame({
                     "species_accuracy": [0.1 * (i + 1), 0.9, 0.0],
                     "support": [5, 10, 0],
+                    "class_name": ["Species A", "Species B", "No support"],
                 }).to_csv(directory / "val_species_performance.csv", index=False)
             output = root / "plots" / "support.png"
             args = [
@@ -57,7 +58,17 @@ class SupportCorrelationTest(unittest.TestCase):
             self.assertEqual(len(set(colors)), 5)
             self.assertEqual(
                 [text.get_text() for text in ax.get_legend().get_texts()],
-                ["VS", "VS*", "SH", "CA", "another_model/another_run"],
+                [
+                    r"VS ($\rho$ = 1.00)",
+                    r"VS* ($\rho$ = 1.00)",
+                    r"SH ($\rho$ = 1.00)",
+                    r"CA ($\rho$ = 1.00)",
+                    r"another_model/another_run ($\rho$ = 1.00)",
+                ],
+            )
+            self.assertEqual(
+                [text.get_text() for text in ax.texts],
+                ["Species A", "Species B"] * 5,
             )
             self.assertEqual(
                 matplotlib.colors.to_hex(colors[0]),
@@ -71,7 +82,9 @@ class SupportCorrelationTest(unittest.TestCase):
             for run in runs:
                 directory = root / run
                 directory.mkdir(parents=True)
-                pd.DataFrame({"species_accuracy": [0.5], "support": [5]}).to_csv(
+                pd.DataFrame({
+                    "species_accuracy": [0.5], "support": [5], "class_name": ["A"]
+                }).to_csv(
                     directory / "val_species_performance.csv", index=False
                 )
             args = [
@@ -91,15 +104,51 @@ class SupportCorrelationTest(unittest.TestCase):
             legend = figures[0].axes[0].get_legend()
             self.assertEqual(
                 [text.get_text() for text in legend.get_texts()],
-                ["CA (first/raw)", "CA (second/raw)"],
+                [r"CA (first/raw) ($\rho$ = undefined)", r"CA (second/raw) ($\rho$ = undefined)"],
             )
+
+    def test_tied_ranks_and_selected_species(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "vanilla_single" / "run"
+            directory.mkdir(parents=True)
+            pd.DataFrame({
+                "species_accuracy": [0.1, 0.2, 0.2],
+                "support": [1, 2, 3],
+                "class_name": ["Species A", "Species B", "Species C"],
+            }).to_csv(directory / "val_species_performance.csv", index=False)
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--runs", "vanilla_single/run", "--label-species", "Species B",
+            ]
+            figures = []
+            close = plt.close
+
+            def capture_figure(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
+                main()
+            ax = figures[0].axes[0]
+            self.assertEqual(ax.get_legend().get_texts()[0].get_text(), r"VS ($\rho$ = 0.87)")
+            self.assertEqual([text.get_text() for text in ax.texts], ["Species B"])
+            np.testing.assert_allclose(ax.texts[0].xy, [0.2, 2])
+
+            args[-1] = "Unknown"
+            with patch.object(sys, "argv", args):
+                with self.assertRaisesRegex(ValueError, "Species not found in any run: Unknown"):
+                    main()
 
     def test_rejects_invalid_accuracy(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             directory = root / "model" / "run"
             directory.mkdir(parents=True)
-            pd.DataFrame({"species_accuracy": [1.5], "support": [5]}).to_csv(
+            pd.DataFrame({
+                "species_accuracy": [1.5], "support": [5], "class_name": ["A"]
+            }).to_csv(
                 directory / "val_species_performance.csv", index=False
             )
             args = [

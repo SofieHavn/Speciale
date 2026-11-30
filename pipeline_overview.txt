@@ -71,7 +71,11 @@ Each run requires <dataset_key>_species_performance.csv from model analysis.
 Species with zero support are excluded. The plot is saved under
 analysis_results/plots/insects/support_correlation/.
 The legend uses VS, VS*, SH, and CA; multiple runs of the same model also
-show their run paths.
+show their run paths. Spearman's rank correlation is shown per run; it is
+undefined if there are fewer than two species or either variable is constant.
+By default, the species with lowest and highest support are labeled per run.
+To label specific species instead:
+sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
 For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).

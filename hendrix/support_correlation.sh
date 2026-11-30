@@ -14,13 +14,19 @@ source /home/wzp568/.venv/bin/activate
 export MPLBACKEND=Agg
 
 DATASET_KEY="${DATASET_KEY:-gbif_test}"
-python -u src/modeling/plotting/support_correlation.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output "/home/wzp568/insects/analysis_results/plots/insects/support_correlation/${DATASET_KEY}_support_correlation.png" \
-  --domain insects \
-  --dataset_key "$DATASET_KEY" \
-  --runs \
-    vanilla_single/100_epochs \
-    vanilla_single_small/small_100_epochs \
-    simple_hierarchical/spicy_100_epochs \
+plot_args=(
+  --results_dir /home/wzp568/insects/analysis_results
+  --output "/home/wzp568/insects/analysis_results/plots/insects/support_correlation/${DATASET_KEY}_support_correlation.png"
+  --domain insects
+  --dataset_key "$DATASET_KEY"
+  --runs
+    vanilla_single/100_epochs
+    vanilla_single_small/small_100_epochs
+    simple_hierarchical/spicy_100_epochs
     consistency_aware/ca_a0.25_b0.75/raw
+)
+if [[ $# -gt 0 ]]; then
+  plot_args+=(--label-species "$@")
+fi
+
+python -u src/modeling/plotting/support_correlation.py "${plot_args[@]}"
