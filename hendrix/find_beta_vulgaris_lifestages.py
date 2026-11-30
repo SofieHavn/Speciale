@@ -34,9 +34,7 @@ def parse_args():
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path(
-            "/home/gdx888/Speciale/analysis_results/cnw_beta_vulgaris_lifestages"
-        ),
+        default=Path("/home/gdx888/plants/analysis_results"),
     )
     return parser.parse_args()
 
