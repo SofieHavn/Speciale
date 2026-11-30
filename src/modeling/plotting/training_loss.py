@@ -1,0 +1,64 @@
+import argparse
+from pathlib import Path
+import sys
+
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from modeling.plotting.plotting import ModelPlotter
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Plot training and validation loss from saved run histories."
+    )
+    parser.add_argument("--results_dir", type=Path, required=True)
+    parser.add_argument(
+        "--output_dir",
+        type=Path,
+        default=None,
+        help="Output root; defaults to results_dir/plots/<domain>.",
+    )
+    parser.add_argument("--domain", choices=["plants", "insects"], required=True)
+    parser.add_argument(
+        "--runs",
+        nargs="+",
+        required=True,
+        help=(
+            "Run directories relative to results_dir, e.g. "
+            "vanilla_single/100_epochs or consistency_aware/my_run/raw."
+        ),
+    )
+    args = parser.parse_args()
+    output_root = args.output_dir or args.results_dir / "plots" / args.domain
+
+    runs = [Path(run) for run in args.runs]
+    for run in runs:
+        if run.is_absolute() or ".." in run.parts or not run.parts:
+            parser.error(f"Run must be a relative directory under results_dir: {run}")
+        history_path = args.results_dir / run / "loss_history.csv"
+        if not history_path.is_file():
+            raise FileNotFoundError(f"Missing loss history: {history_path}")
+
+    for run in runs:
+        results_dir = args.results_dir / run
+        history_path = results_dir / "loss_history.csv"
+        history = pd.read_csv(history_path)
+        if history.empty:
+            raise ValueError(f"Empty loss history: {history_path}")
+
+        selected_epoch = None
+        validation_path = results_dir / "val_history.csv"
+        if validation_path.is_file():
+            validation = pd.read_csv(validation_path)
+            if not validation.empty and "epoch" in validation.columns:
+                selected_epoch = validation.iloc[-1]["epoch"]
+
+        plot_path = ModelPlotter(output_root / run, domain=args.domain).plot_loss_history(
+            history, filename="val_loss_curve.png", early_stop_epoch=selected_epoch
+        )
+        print(f"Saved {plot_path}")
+
+
+if __name__ == "__main__":
+    main()

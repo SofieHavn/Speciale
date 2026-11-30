@@ -21,3 +21,19 @@ Matching rows in multimedia.txt:
 2162881
 
 missing 215
+
+HOW TO: Plot training and validation loss
+Run the insect selection on Hendrix with:
+sbatch hendrix/generate_loss_plots.sh
+
+For other runs or plants, provide the analysis results directory and run paths:
+python src/modeling/plotting/training_loss.py \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --domain plants \
+  --runs vanilla_single/vanilla_100_epochs simple_hierarchical/spicy_100_epochs
+
+For consistency-aware results, include the prediction mode directory (raw or
+ensemble) in the run path when present. Each run needs a nonempty
+loss_history.csv; val_history.csv is optional and marks the selected epoch.
+Plots are saved under results_dir/plots/<domain>/<run>/val_loss_curve.png;
+use --output_dir to choose a different output root.
