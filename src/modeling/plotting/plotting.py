@@ -1381,8 +1381,14 @@ def main():
     parser.add_argument(
         "--misclassifications",
         type=Path,
-        required=True,
+        default=None,
         help="Species misclassification CSV from any supported dataset.",
+    )
+    parser.add_argument(
+        "--matches_csv",
+        type=Path,
+        default=None,
+        help="Derived match CSV with corrected source labels and model predictions.",
     )
     parser.add_argument(
         "--gbif_reference_csv",
@@ -1416,8 +1422,50 @@ def main():
         help="Zero-based data-row index to select from --image_csv.",
     )
     args = parser.parse_args()
+    if (args.misclassifications is None) == (args.matches_csv is None):
+        parser.error("Provide exactly one of --misclassifications or --matches_csv.")
+
     image_bbox = None
-    if args.image_csv is not None:
+    if args.matches_csv is not None:
+        if args.image_csv is not None or args.image_path is not None:
+            parser.error(
+                "Do not combine --matches_csv with --image_csv or --image_path."
+            )
+        if args.row_index is None:
+            parser.error("--row_index is required with --matches_csv.")
+        if not args.matches_csv.is_file():
+            parser.error(f"Matches CSV does not exist: {args.matches_csv}")
+        match_rows = pd.read_csv(args.matches_csv)
+        required_match_columns = {
+            "image_path",
+            "left",
+            "top",
+            "right",
+            "bottom",
+            "true_species",
+            "predicted_species",
+        }
+        missing_match_columns = required_match_columns - set(match_rows.columns)
+        if missing_match_columns:
+            parser.error(
+                "Matches CSV is missing columns: "
+                f"{sorted(missing_match_columns)}"
+            )
+        if args.row_index < 0 or args.row_index >= len(match_rows):
+            parser.error(
+                f"Row index {args.row_index} is out of range for "
+                f"{len(match_rows)} CSV rows."
+            )
+        match_row = match_rows.iloc[args.row_index]
+        args.image_path = str(match_row["image_path"])
+        image_bbox = (
+            f"Bbox(left={int(match_row['left'])}, "
+            f"top={int(match_row['top'])}, "
+            f"right={int(match_row['right'])}, "
+            f"bottom={int(match_row['bottom'])})"
+        )
+        misclassifications = pd.DataFrame([match_row])
+    elif args.image_csv is not None:
         if args.image_path is not None:
             parser.error("Use either --image_path or --image_csv, not both.")
         if args.row_index is None:
@@ -1452,11 +1500,12 @@ def main():
             f"bottom={int(image_row['bottom'])})"
         )
     elif args.row_index is not None:
-        parser.error("--row_index can only be used with --image_csv.")
+        parser.error("--row_index requires --image_csv or --matches_csv.")
 
     dataset_name = args.dataset
     if args.image_path is not None and dataset_name is None:
-        prefix = args.misclassifications.name.split("_", 1)[0].lower()
+        input_path = args.matches_csv or args.misclassifications
+        prefix = input_path.name.split("_", 1)[0].lower()
         if prefix in {"ip102", "cnw", "bjerge", "gbif"}:
             dataset_name = prefix
         else:
@@ -1464,11 +1513,15 @@ def main():
     if dataset_name is None:
         dataset_name = "Test"
 
-    for path in (args.misclassifications, args.gbif_reference_csv):
+    input_paths = [args.gbif_reference_csv]
+    if args.misclassifications is not None:
+        input_paths.append(args.misclassifications)
+    for path in input_paths:
         if not path.is_file():
             parser.error(f"Input CSV does not exist: {path}")
 
-    misclassifications = pd.read_csv(args.misclassifications)
+    if args.matches_csv is None:
+        misclassifications = pd.read_csv(args.misclassifications)
     gbif_reference = pd.read_csv(args.gbif_reference_csv)
     output_path = args.output.resolve()
     plotter = ModelPlotter(output_path.parent, domain=args.domain)
