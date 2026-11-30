@@ -19,13 +19,24 @@ def read_species_file(path):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Plot the hierarchical performance heatmap for one model run."
+        description="Plot the hierarchical performance heatmap for each model run."
     )
     parser.add_argument(
         "--results_dir", type=Path, required=True,
-        help="Analysis results directory for one model run and prediction mode.",
+        help="Root analysis_results directory containing model/run folders.",
     )
-    parser.add_argument("--output_dir", type=Path, required=True)
+    parser.add_argument(
+        "--output_dir", type=Path, default=None,
+        help="Output folder; defaults to results_dir/plots/<domain>/performance_heatmaps.",
+    )
+    parser.add_argument(
+        "--runs", nargs="+", required=True,
+        help=(
+            "Run directories relative to results_dir, including the prediction mode "
+            "for consistency-aware runs, e.g. vanilla_single/100_epochs "
+            "or consistency_aware/ca_a0.25_b0.75/raw."
+        ),
+    )
     parser.add_argument("--domain", choices=["plants", "insects"], default="insects")
     parser.add_argument("--dataset_key", default="gbif_test")
     parser.add_argument(
@@ -45,14 +56,23 @@ def main():
         "--top_n", type=int, default=30,
         help="Plot the N species with the lowest species accuracy (default: 30).",
     )
-    parser.add_argument(
-        "--filename", default=None,
-        help="Output filename; defaults to a name describing the selection.",
-    )
     args = parser.parse_args()
 
-    performance = pd.read_csv(
-        args.results_dir / f"{args.dataset_key}_species_performance.csv"
+    runs = [Path(run) for run in args.runs]
+    if len(set(runs)) != len(runs):
+        parser.error("Each run must be specified only once")
+    for run in runs:
+        if run.is_absolute() or ".." in run.parts or len(run.parts) < 2:
+            parser.error(f"Run must be a relative model/run directory: {run}")
+        performance_path = (
+            args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
+        )
+        if not performance_path.is_file():
+            raise FileNotFoundError(f"Missing species performance: {performance_path}")
+
+    output_dir = (
+        args.output_dir
+        or args.results_dir / "plots" / args.domain / "performance_heatmaps"
     )
     species = read_species_file(args.species_file) if args.species_file else None
     training_support = (
@@ -60,25 +80,27 @@ def main():
         if args.train_csv is not None
         else None
     )
-    if args.filename is not None:
-        filename = args.filename
-    else:
-        selection_name = (
-            f"selected_{args.species_file.stem}" if species is not None else f"top{args.top_n}"
-        )
-        filename = (
-            f"{args.dataset_key}_species_hierarchical_performance_heatmap_{selection_name}.png"
-        )
-
-    path = ModelPlotter(args.output_dir, domain=args.domain).plot_hierarchical_performance_heatmap(
-        performance,
-        top_n=args.top_n,
-        filename=filename,
-        species=species,
-        training_support=training_support,
-        include_overall=not args.no_overall,
+    selection_name = (
+        f"selected_{args.species_file.stem}" if species is not None else f"top{args.top_n}"
     )
-    print(f"Saved {path}" if path else "Skipped: no species with positive support.")
+
+    plotter = ModelPlotter(output_dir, domain=args.domain)
+    for run in runs:
+        performance = pd.read_csv(
+            args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
+        )
+        path = plotter.plot_hierarchical_performance_heatmap(
+            performance,
+            top_n=args.top_n,
+            filename=(
+                f"{'_'.join(run.parts)}_{args.dataset_key}_"
+                f"performance_heatmap_{selection_name}.png"
+            ),
+            species=species,
+            training_support=training_support,
+            include_overall=not args.no_overall,
+        )
+        print(f"Saved {path}" if path else f"Skipped {run}: no species with positive support.")
 
 
 if __name__ == "__main__":

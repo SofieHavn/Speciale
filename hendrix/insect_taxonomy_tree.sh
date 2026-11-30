@@ -30,4 +30,5 @@ python -u src/modeling/plotting/taxonomy_tree.py "$1" \
     --taxonomy "${TAXONOMY_FILE:-data/insects_taxonomy.txt}" \
     --hierarchy "${HIERARCHY_CSV:-/home/wzp568/insects/occurrences.csv}" \
     --output "$output" \
-    --seed "${SEED:-42}"
+    --seed "${SEED:-42}" \
+    --n "${N:-10}"

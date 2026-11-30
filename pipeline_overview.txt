@@ -29,7 +29,10 @@ Both tasks use species from data/insects_taxonomy.txt and resolve their
 lineages using the insect occurrence CSV. Selection chooses one or two
 species per order, sampling families, genera, and species randomly and
 preferring distinct families or genera within an order. The default seed is
-42; set SEED to change it. The output is data/10insects_taxonomy.txt.
+42; set SEED to change it. Set N (default 10) for a longer list, e.g.
+N=30 sbatch hendrix/insect_taxonomy_tree.sh select (every order keeps at least
+one species; extra picks are spread across orders). Default output is
+data/10insects_taxonomy.txt; set OUTPUT_FILE to name a longer list.
 The separate plot covers all listed species and shows each family's number of
 genera and the median number of species per genus. Set TAXONOMY_FILE,
 HIERARCHY_CSV, or OUTPUT_FILE before submission to override the defaults.
@@ -84,18 +87,22 @@ Rows are labelled with training support, "Species (n=x)", counted from
 --gbif_reference_csv (the GBIF training manifest), and the top row "All
 species" shows each metric averaged over all evaluated species, weighted by
 evaluation support (so it equals the overall sample-level value).
-For other versions of one model run, use the dedicated script:
+For other versions or models, use the dedicated script. It plots every listed
+run (model/run paths relative to analysis_results, including raw or ensemble
+for consistency-aware runs); without arguments it uses the four insect models:
 sbatch hendrix/performance_heatmap.sh insects
+sbatch hendrix/performance_heatmap.sh insects vanilla_single/100_epochs consistency_aware/ca_a0.25_b0.75/raw
 TOP_N=15 sbatch hendrix/performance_heatmap.sh insects
 SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/performance_heatmap.sh insects
 TOP_N (N hardest species by species accuracy, default 30) and SPECIES_FILE (one
 species per line, plotted in file order) are mutually exclusive. Set
-RESULTS_DIR, DATASET_KEY, TRAIN_CSV, or OUTPUT_DIR to override the run, dataset,
-training manifest, or output folder. Python: src/modeling/plotting/
-performance_heatmap.py with --results_dir, --output_dir, --train_csv,
+RESULTS_DIR, DATASET_KEY, TRAIN_CSV, or OUTPUT_DIR to override the analysis
+root, dataset, training manifest, or output folder. Python: src/modeling/
+plotting/performance_heatmap.py with --results_dir, --runs, --train_csv,
 --top_n or --species_file, and --no_overall to drop the aggregated row.
-Output names include the selection: ..._heatmap_top15.png or
-..._heatmap_selected_<listname>.png.
+Plots are saved under analysis_results/plots/<domain>/performance_heatmaps/ as
+<model>_<run>[_<mode>]_<dataset>_performance_heatmap_top15.png or
+..._performance_heatmap_selected_<listname>.png.
 
 HOW TO: Compare species accuracy and support
 sbatch hendrix/support_correlation.sh

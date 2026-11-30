@@ -69,31 +69,37 @@ def weighted_sample_without_replacement(rng, items, weights, k):
     return selected
 
 
-def sample_species(mappings, seed):
+def sample_species(mappings, seed, n=10):
     by_order = defaultdict(list)
     for species, lineage in mappings.items():
         by_order[lineage[0]].append((species, lineage))
 
     orders = sorted(by_order)
-    extra_count = 10 - len(orders)
-    eligible = [order for order in orders if len(by_order[order]) >= 2]
-    if extra_count < 0 or extra_count > len(eligible):
-        raise ValueError("Cannot select 10 species with one or two per order")
+    extra_count = n - len(orders)
+    if extra_count < 0 or n > len(mappings):
+        raise ValueError(
+            f"Cannot select {n} species: need at least {len(orders)} (one per order) "
+            f"and at most {len(mappings)}"
+        )
 
     rng = random.Random(seed)
-    order_weights = [
-        len({lineage[1] for _, lineage in by_order[order]})
-        for order in eligible
-    ]
-    extra_orders = set(
-        weighted_sample_without_replacement(rng, eligible, order_weights, extra_count)
-    )
+    counts = {order: 1 for order in orders}
+    remaining = extra_count
+    while remaining:
+        eligible = [o for o in orders if counts[o] < len(by_order[o])]
+        weights = [len({lineage[1] for _, lineage in by_order[o]}) for o in eligible]
+        picked = weighted_sample_without_replacement(
+            rng, eligible, weights, min(remaining, len(eligible))
+        )
+        for order in picked:
+            counts[order] += 1
+        remaining -= len(picked)
 
     result = []
     for order in orders:
         candidates = sorted(by_order[order])
         chosen = []
-        for _ in range(1 + (order in extra_orders)):
+        for _ in range(counts[order]):
             available = [
                 item for item in candidates
                 if item[0] not in {name for name, _ in chosen}
@@ -209,13 +215,14 @@ def main():
     parser.add_argument("--hierarchy", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--n", type=int, default=10, help="Number of species to select")
     args = parser.parse_args()
 
     if args.task == "select":
         if not args.taxonomy:
             parser.error("--taxonomy is required for the 'select' task")
         mappings = load_taxonomy(args.taxonomy, args.hierarchy)
-        selected = sample_species(mappings, args.seed)
+        selected = sample_species(mappings, args.seed, args.n)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text("\n".join(selected) + "\n", encoding="utf-8")
         print(f"Saved {len(selected)} species to {args.output} (seed {args.seed})")

@@ -8,7 +8,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from modeling.plotting.insect_taxonomy_tree import (
+from modeling.plotting.taxonomy_tree import (
     family_summary, load_taxonomy, plot_taxonomy, sample_species,
 )
 
@@ -40,9 +40,21 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
                 file.write("Order,Other,Genus,Genus one\n")
             with self.assertRaisesRegex(ValueError, "Conflicting taxonomy"):
                 load_taxonomy(taxonomy, hierarchy)
+            hierarchy.write_text("order,family,genus,species\nOrder,Family,Genus,Genus one\n")
             taxonomy.write_text("species\nclass_name num_images num_gbifID\nMissing name 1 1\n")
             with self.assertRaisesRegex(ValueError, "missing from hierarchy"):
                 load_taxonomy(taxonomy, hierarchy)
+
+    def test_sample_supports_custom_n(self):
+        mappings = {
+            f"s-{o}-{i}": (f"order-{o}", f"family-{i % 2}", f"genus-{i}")
+            for o in range(3) for i in range(6)
+        }
+        result = sample_species(mappings, 1, n=12)
+        self.assertEqual(len(set(result)), 12)
+        self.assertEqual(len({mappings[n][0] for n in result}), 3)
+        with self.assertRaisesRegex(ValueError, "Cannot select"):
+            sample_species(mappings, 1, n=2)
 
     def test_sample_represents_every_order_and_prefers_distinct_families(self):
         mappings = {}
