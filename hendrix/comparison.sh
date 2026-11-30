@@ -1,6 +1,10 @@
 #!/bin/bash
+#SBATCH --job-name=gbif_comparison
+#SBATCH --output=/home/wzp568/logs/gbif_comparison_%j.out
+#SBATCH --error=/home/wzp568/logs/gbif_comparison_%j.err
 #SBATCH --time=00:30:00
 #SBATCH --mem=8G
+
 
 set -euo pipefail
 
