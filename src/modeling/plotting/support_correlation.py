@@ -85,9 +85,9 @@ def plot_support_correlation(
                 (row["species_accuracy"], row["support"]),
                 xytext=(8, vertical_offset),
                 textcoords="offset points",
-                color=color,
+                color=palette["accent"],
                 fontsize=8,
-                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.75, "pad": 1},
+                bbox={"facecolor": "white", "edgecolor": color, "linewidth": 0.8, "alpha": 0.85, "pad": 1.5},
                 arrowprops={"arrowstyle": "-", "color": color, "linewidth": 0.6},
             )
     ax.set(
