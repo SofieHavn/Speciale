@@ -85,6 +85,16 @@ def build_single_species_prediction_counts(
     return pd.DataFrame(counts)
 
 
+def species_example_images(correct_examples, mistakes, class_id):
+    return pd.concat(
+        [
+            examples.loc[examples["true_class_id"] == class_id]
+            for examples in (correct_examples, mistakes)
+        ],
+        ignore_index=True,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Create model plots from saved analysis CSV files."
@@ -245,6 +255,11 @@ def main():
             )
         )
         for species_name in species_to_plot:
+            class_id = int(
+                hardest_species.loc[
+                    hardest_species["class_name"] == species_name, "class_id"
+                ].iloc[0]
+            )
             prediction_counts = build_single_species_prediction_counts(
                 hardest_species,
                 mistakes,
@@ -263,6 +278,9 @@ def main():
                     filename=(
                         f"{args.dataset_key}_species_prediction_distribution_"
                         f"{file_slug}.png"
+                    ),
+                    example_images=species_example_images(
+                        correct_examples, mistakes, class_id
                     ),
                 )
             )

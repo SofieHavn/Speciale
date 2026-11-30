@@ -432,6 +432,7 @@ class ModelPlotter:
         prediction_counts,
         true_species,
         filename="species_prediction_distribution.png",
+        example_images=None,
     ):
         required_columns = {"predicted_species", "count"}
         missing_columns = required_columns - set(prediction_counts.columns)
@@ -492,7 +493,32 @@ class ModelPlotter:
                 )
                 next_species_color += 1
 
-        fig, ax = plt.subplots(figsize=(10, 7))
+        fig = plt.figure(figsize=(10, 7))
+        grid = fig.add_gridspec(2, 2, width_ratios=[1.5, 1], height_ratios=[1.5, 4.5])
+        ax = fig.add_subplot(grid[:, 0])
+        image_axis = fig.add_subplot(grid[0, 1])
+        legend_axis = fig.add_subplot(grid[1, 1])
+        image_axis.axis("off")
+        legend_axis.axis("off")
+        if example_images is not None:
+            if "image_path" not in example_images.columns:
+                raise ValueError("Species examples are missing the image_path column")
+            reported_error = False
+            for _, example in example_images.iterrows():
+                image_path = example["image_path"]
+                if pd.isna(image_path):
+                    continue
+                try:
+                    image = self._load_plot_image(image_path, example.get("bbox"))
+                except (OSError, TypeError, ValueError) as error:
+                    if not reported_error:
+                        print(f"Could not load species example {image_path}: {error}")
+                        reported_error = True
+                    continue
+                image_axis.imshow(image)
+                break
+            else:
+                print(f"No usable example image found for {true_species}")
         outer_radius = 1.0
         donut_width = 0.3
         inner_ring_radius = outer_radius - donut_width
@@ -549,12 +575,11 @@ class ModelPlotter:
             f"{label}: {count} ({count / total:.1%})"
             for label, count in zip(labels, counts)
         ]
-        ax.legend(
+        legend_axis.legend(
             wedges,
             legend_labels,
             title="Predicted class",
-            loc="center left",
-            bbox_to_anchor=(1.0, 0.5),
+            loc="upper left",
             frameon=False,
         )
         ax.set_aspect("equal")

@@ -39,3 +39,26 @@ Plots are saved as results_dir/plots/<domain>/training_loss_plots/
 <model>_<run_id>_loss_curve.png; use --output_dir to choose a different folder.
 The prediction mode is not included in the filename, so raw and ensemble
 results for the same model and run would overwrite each other in separate runs.
+
+Species prediction distribution plots include an example image of the true
+species from the analyzed dataset. Correct examples are preferred; otherwise a
+misclassified example is used. Missing or unreadable images are reported.
+
+To plot Bombus terrestris and Bombus hortorum for one insect model run:
+sbatch hendrix/circle_diagram.sh
+
+To select other species, pass the domain followed by quoted species names:
+sbatch hendrix/circle_diagram.sh insects "Bombus terrestris" "Bombus hortorum"
+sbatch hendrix/circle_diagram.sh plants "Avena fatua" "Avena sterilis"
+The default model is vanilla single; set RESULTS_DIR, OUTPUT_DIR, or
+DATASET_KEY in the environment to override the run, output folder, or dataset.
+
+Or run the Python script directly:
+MPLBACKEND=Agg python src/modeling/plotting/circle_diagram.py \
+  --results_dir /home/wzp568/insects/analysis_results/vanilla_single/100_epochs \
+  --output_dir /home/wzp568/insects/analysis_results/plots/insects/species_distributions \
+  --dataset_key gbif_test
+
+Use --species "Species name" ... to select other species, and --domain plants
+for the plant palette. The run must contain the selected dataset's species
+performance, misclassifications, and correct examples CSV files.
