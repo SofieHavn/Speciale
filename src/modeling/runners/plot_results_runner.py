@@ -139,6 +139,12 @@ def main():
         help="Dataset key used in analysis filenames, such as val or test.",
     )
     parser.add_argument(
+        "--level",
+        choices=["order", "family", "genus", "species"],
+        default="species",
+        help="Taxonomic level used for analysis and plot input CSV names.",
+    )
+    parser.add_argument(
         "--gbif_reference_csv",
         type=Path,
         default=None,
