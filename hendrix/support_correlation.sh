@@ -42,7 +42,7 @@ else
     vanilla_single/100_epochs
     vanilla_single_small/small_100_epochs
     simple_hierarchical/spicy_100_epochs
-    consistency-aware/ca_a0.25_b0.75/raw
+    consistency_aware/ca_a0.25_b0.75/raw
   )
   runs=()
   label_species=("$@")
