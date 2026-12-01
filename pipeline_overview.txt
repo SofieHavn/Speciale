@@ -120,14 +120,14 @@ analysis_results/plots/insects/support_correlation/.
 The legend uses VS, VS*, SH, and CA; multiple runs of the same model also
 show their run paths. Spearman's rank correlation is shown per run; it is
 undefined if there are fewer than two species or either variable is constant.
-By default, the species with lowest and highest support are labeled per run.
-To label specific species instead:
+By default, the species with lowest and highest support are highlighted per run
+and identified by color in the legend. To highlight specific species instead:
 sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
-To label the species in a text file (one name per line), set LABEL_SPECIES_FILE;
+To highlight the species in a text file (one name per line), set LABEL_SPECIES_FILE;
 it is combined with any names passed on the command line:
 LABEL_SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/support_correlation.sh
 Python: pass --label-species-file data/10insects_taxonomy.txt.
-To label N species per model, one nearest each accuracy of 0, 1/(N-1), ..., 1
+To highlight N species per model, one nearest each accuracy of 0, 1/(N-1), ..., 1
 (e.g. 0, 0.2, ..., 1 for N=6), set
 LABEL_ACCURACY_N (Python: --label-accuracy-n 10):
 LABEL_ACCURACY_N=10 sbatch hendrix/support_correlation.sh

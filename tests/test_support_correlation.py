@@ -51,10 +51,10 @@ class SupportCorrelationTest(unittest.TestCase):
                 main()
             self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
             ax = figures[0].axes[0]
-            self.assertEqual(len(ax.collections), 5)
-            for i, points in enumerate(ax.collections):
+            self.assertEqual(len(ax.collections), 10)
+            for i, points in enumerate(ax.collections[:5]):
                 np.testing.assert_allclose(points.get_offsets(), [[0.1 * (i + 1), 5], [0.9, 10]])
-            colors = [tuple(points.get_facecolors()[0]) for points in ax.collections]
+            colors = [tuple(points.get_facecolors()[0]) for points in ax.collections[:5]]
             self.assertEqual(len(set(colors)), 5)
             self.assertEqual(
                 [text.get_text() for text in ax.get_legend().get_texts()],
@@ -64,16 +64,16 @@ class SupportCorrelationTest(unittest.TestCase):
                     r"SH ($\rho$ = 1.00)",
                     r"CA ($\rho$ = 1.00)",
                     r"another_model/another_run ($\rho$ = 1.00)",
+                    "Species A",
+                    "Species B",
                 ],
             )
-            self.assertEqual(
-                [text.get_text() for text in ax.texts],
-                ["Species A", "Species B"] * 5,
-            )
+            self.assertEqual(len(ax.texts), 0)
             self.assertEqual(
                 matplotlib.colors.to_hex(colors[0]),
                 COLOR_PALETTE["insects"]["mid"].lower(),
             )
+            self.assertEqual(len(figures[0].axes[0].collections), 10)
 
     def test_multiple_runs_of_one_model_have_distinct_labels(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -104,7 +104,11 @@ class SupportCorrelationTest(unittest.TestCase):
             legend = figures[0].axes[0].get_legend()
             self.assertEqual(
                 [text.get_text() for text in legend.get_texts()],
-                [r"CA (first/raw) ($\rho$ = undefined)", r"CA (second/raw) ($\rho$ = undefined)"],
+                [
+                    r"CA (first/raw) ($\rho$ = undefined)",
+                    r"CA (second/raw) ($\rho$ = undefined)",
+                    "A",
+                ],
             )
 
     def test_tied_ranks_and_selected_species(self):
@@ -132,9 +136,17 @@ class SupportCorrelationTest(unittest.TestCase):
             with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
                 main()
             ax = figures[0].axes[0]
-            self.assertEqual(ax.get_legend().get_texts()[0].get_text(), r"VS ($\rho$ = 0.87)")
-            self.assertEqual([text.get_text() for text in ax.texts], ["Species B"])
-            np.testing.assert_allclose(ax.texts[0].xy, [0.2, 2])
+            legend = ax.get_legend()
+            self.assertEqual(
+                [text.get_text() for text in legend.get_texts()],
+                [r"VS ($\rho$ = 0.87)", "Species B"],
+            )
+            self.assertEqual(len(ax.texts), 0)
+            np.testing.assert_allclose(ax.collections[1].get_offsets(), [[0.2, 2]])
+            np.testing.assert_allclose(
+                ax.collections[1].get_facecolors()[0],
+                legend.get_lines()[0].get_markerfacecolor(),
+            )
 
             args[-1] = "Unknown"
             with patch.object(sys, "argv", args):
@@ -178,10 +190,14 @@ class SupportCorrelationTest(unittest.TestCase):
 
             with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
                 main()
+            legend_labels = [
+                text.get_text() for text in figures[0].axes[0].get_legend().get_texts()
+            ]
             self.assertEqual(
-                sorted(text.get_text() for text in figures[0].axes[0].texts),
+                legend_labels[-3:],
                 ["Species A", "Species B", "Species C"],
             )
+            self.assertEqual(len(figures[0].axes[0].texts), 0)
 
     def test_rejects_invalid_accuracy(self):
         with tempfile.TemporaryDirectory() as tmp:
