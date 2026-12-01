@@ -221,6 +221,10 @@ def main():
         missing = sorted(set(args.label_species) - available)
         if missing:
             raise ValueError(f"Species not found in any run: {', '.join(missing)}")
+        print(
+            f"Highlighting {len(args.label_species)} selected species: "
+            f"{', '.join(args.label_species)}"
+        )
     output_path = plot_support_correlation(
         run_data, args.output, args.domain, label_species=args.label_species,
         label_accuracy_n=args.label_accuracy_n,
