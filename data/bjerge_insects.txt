@@ -1,0 +1,17 @@
+genus
+class_name  num_images
+     Apis         2113
+    Bombus         672
+  Eupeodes         573
+   Bombus          533
+Episyrphus         406
+ Eristalis          31
+
+species
+          class_name  num_images
+      Apis mellifera        2113
+   Eupeodes corollae         573
+Episyrphus balteatus         406
+   Bombus terrestris         268
+   Bombus lapidarius         265
+     Eristalis tenax          31

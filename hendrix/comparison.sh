@@ -23,13 +23,13 @@ case "$dataset" in
     domain=insects
     home_dir=/home/wzp568
     venv="$home_dir/.venv"
-    default_run=vanilla_single/100_epochs
+    default_run=consistency_aware/ca_a0.25_b0.75/raw
     ;;
   cnw)
     domain=plants
     home_dir=/home/gdx888
     venv="$home_dir/Speciale/.venv"
-    default_run=vanilla_single/vanilla_100_epochs
+    default_run=consistency_aware/ca_a0.25_b0.75/raw
     ;;
   *)
     echo "Dataset must be ip102, cnw, or bjerge: $dataset" >&2

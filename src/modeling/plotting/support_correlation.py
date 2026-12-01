@@ -6,13 +6,37 @@ import sys
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.lines import Line2D
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from config import COLOR_PALETTE
 from modeling.plotting.tables import GBIF_MODEL_LABELS
 
 
-def plot_support_correlation(run_data, output_path, domain, label_species=None):
+def accuracy_interval_species(performance, n):
+    """Pick the species closest to each of n accuracy targets spaced evenly over 0..1."""
+    remaining = performance.sort_values(["species_accuracy", "class_name"])
+    chosen = []
+    for target in np.linspace(0, 1, n):
+        if remaining.empty:
+            break
+        index = (remaining["species_accuracy"] - target).abs().idxmin()
+        chosen.append(remaining.loc[index])
+        remaining = remaining.drop(index)
+    return pd.DataFrame(chosen)
+
+
+def output_path_for_run(output_path, run):
+    output_path = Path(output_path)
+    run_name = "_".join(run.parts)
+    return output_path.with_name(
+        f"{output_path.stem}_{run_name}{output_path.suffix}"
+    )
+
+
+def plot_support_correlation(
+    run_data, output_path, domain, label_species=None, label_accuracy_n=None
+):
     palette = COLOR_PALETTE[domain]
     colors = [
         palette["mid"],
@@ -29,8 +53,34 @@ def plot_support_correlation(run_data, output_path, domain, label_species=None):
     if len(run_data) > len(colors):
         raise ValueError(f"At most {len(colors)} model runs can be plotted with distinct colors")
 
-    fig, ax = plt.subplots(figsize=(10, 7))
-    for model_index, ((label, performance), color) in enumerate(zip(run_data, colors)):
+    selected_runs = []
+    for label, performance in run_data:
+        if label_accuracy_n is not None:
+            selected = accuracy_interval_species(performance, label_accuracy_n)
+            if label_species is not None:
+                extra = performance.loc[performance["class_name"].isin(label_species)]
+                selected = pd.concat([selected, extra]).drop_duplicates("class_name")
+        elif label_species is None:
+            ordered = performance.sort_values(["support", "class_name"])
+            selected = ordered.iloc[[0, -1]].drop_duplicates("class_name")
+        else:
+            selected = performance.loc[performance["class_name"].isin(label_species)]
+            missing = sorted(set(label_species) - set(selected["class_name"]))
+            if missing:
+                print(f"{label}: species not found with positive support: {', '.join(missing)}")
+        selected_runs.append(selected)
+
+    highlighted_species = sorted({
+        species for selected in selected_runs for species in selected["class_name"]
+    })
+    species_cmap = plt.get_cmap("tab20")
+    species_colors = {
+        species: species_cmap(index % 20)
+        for index, species in enumerate(highlighted_species)
+    }
+
+    fig, ax = plt.subplots(figsize=(12, 7))
+    for (label, performance), color in zip(run_data, colors):
         if (
             len(performance) < 2
             or performance["species_accuracy"].nunique() < 2
@@ -48,27 +98,17 @@ def plot_support_correlation(run_data, output_path, domain, label_species=None):
             alpha=0.65,
             s=24,
         )
-        if label_species is None:
-            ordered = performance.sort_values(["support", "class_name"])
-            selected = ordered.iloc[[0, -1]].drop_duplicates("class_name")
-        else:
-            selected = performance.loc[performance["class_name"].isin(label_species)]
-            missing = sorted(set(label_species) - set(selected["class_name"]))
-            if missing:
-                print(f"{label}: species not found with positive support: {', '.join(missing)}")
-        for _, row in selected.iterrows():
-            vertical_offset = (1 if model_index % 2 == 0 else -1) * (
-                10 + 9 * (model_index // 2)
-            )
-            ax.annotate(
-                row["class_name"],
-                (row["species_accuracy"], row["support"]),
-                xytext=(8, vertical_offset),
-                textcoords="offset points",
-                color=color,
-                fontsize=8,
-                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.75, "pad": 1},
-                arrowprops={"arrowstyle": "-", "color": color, "linewidth": 0.6},
+
+    for (_, performance), selected, color in zip(run_data, selected_runs, colors):
+        if not selected.empty:
+            ax.scatter(
+                selected["species_accuracy"],
+                selected["support"],
+                c=[species_colors[species] for species in selected["class_name"]],
+                edgecolors="black",
+                linewidths=1.2,
+                s=64,
+                zorder=3,
             )
     ax.set(
         xlabel="Species accuracy",
@@ -77,8 +117,23 @@ def plot_support_correlation(run_data, output_path, domain, label_species=None):
         xlim=(-0.02, 1.02),
     )
     ax.grid(True, alpha=0.3)
-    ax.legend(title="Model")
-    fig.tight_layout()
+    model_handles, model_labels = ax.get_legend_handles_labels()
+    species_handles = [
+        Line2D(
+            [0], [0], marker="o", linestyle="None", markersize=7,
+            markerfacecolor=species_colors[species], markeredgecolor="black",
+            label=species,
+        )
+        for species in highlighted_species
+    ]
+    ax.legend(
+        model_handles + species_handles,
+        model_labels + highlighted_species,
+        title="Models and highlighted species",
+        loc="upper left",
+        bbox_to_anchor=(1.02, 1),
+    )
+    fig.tight_layout(rect=(0, 0, 0.76, 1))
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(output_path, dpi=200, bbox_inches="tight")
@@ -98,7 +153,19 @@ def main():
         "--label-species",
         nargs="+",
         default=None,
-        help="Species names to label; defaults to the lowest and highest support per model.",
+        help="Species to highlight; defaults to the lowest and highest support per model.",
+    )
+    parser.add_argument(
+        "--label-species-file",
+        type=Path,
+        default=None,
+        help="Text file with one species name per line to highlight; combined with --label-species.",
+    )
+    parser.add_argument(
+        "--label-accuracy-n",
+        type=int,
+        default=None,
+        help="Highlight N species per model closest to accuracy 0, 1/(N-1), ..., 1.",
     )
     parser.add_argument(
         "--runs",
@@ -107,6 +174,18 @@ def main():
         help="Run directories relative to results_dir, including CA prediction mode if present.",
     )
     args = parser.parse_args()
+    if args.label_accuracy_n is not None and args.label_accuracy_n < 2:
+        parser.error("--label-accuracy-n must be at least 2")
+
+    if args.label_species_file is not None:
+        file_species = [
+            line.strip()
+            for line in args.label_species_file.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
+        if not file_species:
+            parser.error(f"No species in {args.label_species_file}")
+        args.label_species = list(dict.fromkeys([*(args.label_species or []), *file_species]))
 
     runs = [Path(run) for run in args.runs]
     if len(set(runs)) != len(runs):
@@ -150,10 +229,17 @@ def main():
         missing = sorted(set(args.label_species) - available)
         if missing:
             raise ValueError(f"Species not found in any run: {', '.join(missing)}")
-    output_path = plot_support_correlation(
-        run_data, args.output, args.domain, label_species=args.label_species
-    )
-    print(f"Saved {output_path}")
+        print(
+            f"Highlighting {len(args.label_species)} selected species: "
+            f"{', '.join(args.label_species)}"
+        )
+    for run, model_data in zip(runs, run_data):
+        output_path = output_path_for_run(args.output, run)
+        saved_path = plot_support_correlation(
+            [model_data], output_path, args.domain, label_species=args.label_species,
+            label_accuracy_n=args.label_accuracy_n,
+        )
+        print(f"Saved {saved_path}")
 
 
 if __name__ == "__main__":

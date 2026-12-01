@@ -177,12 +177,33 @@ class ModelPlotter:
         plt.close(fig)
         return output_path
 
+    @staticmethod
+    def training_support_from_manifest(manifest, species_column="species"):
+        """Count training images per species in a manifest with a species column."""
+        if species_column not in manifest.columns:
+            raise ValueError(f"Training manifest is missing column: {species_column}")
+        return manifest[species_column].dropna().astype(str).value_counts().to_dict()
+
     def plot_hierarchical_performance_heatmap(
         self,
         performance_df,
         top_n=30,
         filename="species_hierarchical_performance_heatmap.png",
+        species=None,
+        training_support=None,
+        include_overall=True,
+        title=None,
     ):
+        """Plot per-species hierarchical metrics.
+
+        title: figure title; defaults to a description of the species selection.
+        species: names to plot in the given order; overrides the top_n hardest
+            species (lowest species accuracy).
+        training_support: species name -> number of training images, shown as
+            "(n=x)" after each name.
+        include_overall: add an "All species" row at the top with each metric
+            averaged over all evaluated species, weighted by evaluation support.
+        """
         required_columns = {"class_name", "support", "species_accuracy"}
         missing_columns = required_columns - set(performance_df.columns)
         if missing_columns:
@@ -190,7 +211,7 @@ class ModelPlotter:
                 "Species performance data is missing columns: "
                 f"{sorted(missing_columns)}"
             )
-        if top_n <= 0:
+        if species is None and top_n <= 0:
             raise ValueError("top_n must be greater than zero")
 
         metric_columns = [
@@ -204,15 +225,56 @@ class ModelPlotter:
         available_columns = [
             column for column in metric_columns if column in performance_df.columns
         ]
-        selected = (
-            performance_df.loc[performance_df["support"] > 0]
-            .sort_values("species_accuracy", ascending=True)
-            .head(top_n)
-        )
+        evaluated = performance_df.loc[performance_df["support"] > 0]
+        if species is not None:
+            species = list(dict.fromkeys(species))
+            if not species:
+                raise ValueError("species must contain at least one name")
+            indexed = evaluated.drop_duplicates("class_name").set_index("class_name")
+            missing_species = [name for name in species if name not in indexed.index]
+            if missing_species:
+                raise ValueError(
+                    "Species not found with positive support: "
+                    f"{', '.join(missing_species)}"
+                )
+            selected = indexed.loc[species].reset_index()
+        else:
+            selected = evaluated.sort_values(
+                ["species_accuracy", "class_name"], ascending=True
+            ).head(top_n)
         if selected.empty:
             return None
 
-        heatmap_data = selected.set_index("class_name")[available_columns]
+        heatmap_data = selected.set_index("class_name")[available_columns].astype(float)
+        row_labels = [str(name) for name in heatmap_data.index]
+        if training_support is not None:
+            row_labels = [
+                f"{name} (n={int(training_support.get(name, 0)):,})"
+                for name in row_labels
+            ]
+        if include_overall:
+            weights = evaluated["support"].to_numpy(dtype=float)
+            overall = {}
+            for column in available_columns:
+                column_values = evaluated[column].to_numpy(dtype=float)
+                valid = ~np.isnan(column_values)
+                overall[column] = (
+                    np.average(column_values[valid], weights=weights[valid])
+                    if valid.any() and weights[valid].sum() > 0
+                    else np.nan
+                )
+            overall_label = "All species"
+            if training_support is not None:
+                total_training = sum(
+                    int(training_support.get(str(name), 0))
+                    for name in evaluated["class_name"].drop_duplicates()
+                )
+                overall_label += f" (n={total_training:,})"
+            heatmap_data = pd.concat(
+                [pd.DataFrame([overall], index=["All species"]), heatmap_data]
+            )
+            row_labels = [overall_label, *row_labels]
+
         values = heatmap_data.to_numpy(dtype=float)
         quality_values = values.copy()
         if "tice" in available_columns:
@@ -241,13 +303,22 @@ class ModelPlotter:
             for column in available_columns
         )
         ax.set_yticks(range(len(heatmap_data)))
-        ax.set_yticklabels(heatmap_data.index.astype(str))
-        ax.set_title(f"Hierarchical Performance: {len(heatmap_data)} Hardest Species")
+        ax.set_yticklabels(row_labels)
+        species_count = len(heatmap_data) - int(include_overall)
+        if title is not None:
+            ax.set_title(title)
+        elif species is not None:
+            ax.set_title(f"Hierarchical Performance: {species_count} Selected Species")
+        else:
+            ax.set_title(f"Hierarchical Performance: {species_count} Hardest Species")
         ax.set_xlabel("Metric")
         ax.set_ylabel("Species")
         ax.tick_params(axis="x", labelrotation=45)
         for label in ax.get_xticklabels():
             label.set_horizontalalignment("right")
+        if include_overall:
+            ax.axhline(0.5, color="black", linewidth=2)
+            ax.get_yticklabels()[0].set_fontweight("bold")
 
         for row_index in range(values.shape[0]):
             for column_index in range(values.shape[1]):
@@ -259,6 +330,7 @@ class ModelPlotter:
                         f"{value:.2f}",
                         ha="center",
                         va="center",
+                        fontweight="bold" if include_overall and row_index == 0 else None,
                     )
 
         colorbar = fig.colorbar(image, ax=ax)

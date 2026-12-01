@@ -184,6 +184,11 @@ def main():
         if args.gbif_reference_csv is not None
         else None
     )
+    training_support = (
+        ModelPlotter.training_support_from_manifest(gbif_reference)
+        if gbif_reference is not None
+        else None
+    )
 
     for model_name, run_id, results_dir in run_directories:
         output_dir = output_root / model_name / run_id
@@ -256,6 +261,7 @@ def main():
                 filename=(
                     f"{args.dataset_key}_species_hierarchical_performance_heatmap.png"
                 ),
+                training_support=training_support,
             )
         )
         distribution_path = (
