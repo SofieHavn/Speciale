@@ -256,11 +256,6 @@ def main():
                     f"{args.dataset_key}_species_hierarchical_performance_heatmap.png"
                 ),
                 training_support=training_support,
-                level_class_counts=(
-                    ModelPlotter.level_class_counts_from_manifest(gbif_reference)
-                    if gbif_reference is not None
-                    else None
-                ),
             )
         )
         distribution_path = (

@@ -6,7 +6,6 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from modeling.plotting.plotting import ModelPlotter
-from modeling.plotting.tables import _dataset_history
 
 
 def read_species_file(path):
@@ -18,7 +17,6 @@ def read_species_file(path):
     return species
 
 
-LEVELS = ("order", "family", "genus", "species")
 MODEL_NAMES = {
     "vanilla_single": "Vanilla single",
     "vanilla_single_small": "Vanilla single*",
@@ -38,19 +36,6 @@ def model_display_name(run):
 def dataset_display_name(dataset_key):
     parts = dataset_key.split("_")
     return " ".join([parts[0].upper() if len(parts[0]) <= 4 else parts[0].capitalize(), *parts[1:]])
-
-
-def read_overall_wap(run_dir, dataset_key):
-    history_filename, _ = _dataset_history(dataset_key)
-    path = run_dir / history_filename
-    if not path.is_file():
-        print(f"Warning: {path} not found; no overall wAP.")
-        return None
-    history = pd.read_csv(path)
-    if history.empty or "wap" not in history.columns:
-        print(f"Warning: no wap in {path}.")
-        return None
-    return float(history["wap"].iloc[-1])
 
 
 def _species_performance_path(results_dir, run, dataset_key):
@@ -133,13 +118,9 @@ def main():
     )
     species = read_species_file(args.species_file) if args.species_file else None
     training_support = None
-    class_counts = None
     if args.train_csv is not None:
         manifest = pd.read_csv(args.train_csv)
         training_support = ModelPlotter.training_support_from_manifest(manifest)
-        class_counts = ModelPlotter.level_class_counts_from_manifest(manifest)
-    if class_counts is None:
-        print("Warning: per-species wAP needs --train_csv with order, family, genus and species columns; only the All species row will have wAP.")
     selection_name = (
         f"selected_{args.species_file.stem}" if species is not None else f"top{args.top_n}"
     )
@@ -161,8 +142,6 @@ def main():
                 f"Hierarchical performance on {dataset_display_name(args.dataset_key)}: "
                 f"{args.model_labels[index] if args.model_labels else model_display_name(run)}"
             ),
-            level_class_counts=class_counts,
-            overall_wap=read_overall_wap(performance_path.parent, args.dataset_key),
         )
         print(f"Saved {path}" if path else f"Skipped {run}: no species with positive support.")
 

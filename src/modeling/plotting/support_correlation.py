@@ -65,11 +65,10 @@ def plot_support_correlation(
     highlighted_species = sorted({
         species for selected in selected_runs for species in selected["class_name"]
     })
-    species_cmap = plt.get_cmap("tab20")
-    species_colors = {
-        species: species_cmap(index % 20)
-        for index, species in enumerate(highlighted_species)
-    }
+    species_colors = {}
+    for selected, color in zip(selected_runs, colors):
+        for species in selected["class_name"]:
+            species_colors.setdefault(species, color)
 
     fig, ax = plt.subplots(figsize=(12, 7))
     for (label, performance), color in zip(run_data, colors):
@@ -96,8 +95,8 @@ def plot_support_correlation(
             ax.scatter(
                 selected["species_accuracy"],
                 selected["support"],
-                c=[species_colors[species] for species in selected["class_name"]],
-                edgecolors=color,
+                color=color,
+                edgecolors="black",
                 linewidths=1.2,
                 s=64,
                 zorder=3,

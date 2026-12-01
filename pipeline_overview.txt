@@ -106,9 +106,7 @@ Plots are saved under analysis_results/plots/<domain>/performance_heatmaps/ as
 ..._performance_heatmap_selected_<listname>.png.
 Titles read "Hierarchical performance on GBIF test: <model>" (Vanilla single,
 Vanilla single*, Simple hierarchical, Consistency-aware (loss) or (wAF1); wAF1
-when the run id contains macrof1; override with --model_labels). A wAP column
-(class-count weighted mean of the four level accuracies) is added when the
-training manifest has order, family, genus, and species columns.
+when the run id contains macrof1; override with --model_labels).
 
 HOW TO: Compare species accuracy and support
 sbatch hendrix/support_correlation.sh

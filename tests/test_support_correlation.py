@@ -144,8 +144,16 @@ class SupportCorrelationTest(unittest.TestCase):
             self.assertEqual(len(ax.texts), 0)
             np.testing.assert_allclose(ax.collections[1].get_offsets(), [[0.2, 2]])
             np.testing.assert_allclose(
-                ax.collections[1].get_facecolors()[0],
-                legend.get_lines()[0].get_markerfacecolor(),
+                ax.collections[1].get_facecolors()[0][:3],
+                ax.collections[0].get_facecolors()[0][:3],
+            )
+            np.testing.assert_allclose(
+                ax.collections[1].get_edgecolors()[0],
+                matplotlib.colors.to_rgba("black"),
+            )
+            self.assertEqual(
+                legend.get_lines()[0].get_markeredgecolor(),
+                "black",
             )
 
             args[-1] = "Unknown"

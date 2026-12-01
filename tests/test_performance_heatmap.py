@@ -48,7 +48,7 @@ class PerformanceHeatmapTest(unittest.TestCase):
             self.assertEqual(len(outputs), 1)
             self.assertTrue(outputs[0].read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
-    def plot(self, **kwargs):
+    def plot(self, performance_data=None, **kwargs):
         figures = []
         close = plt.close
 
@@ -58,7 +58,8 @@ class PerformanceHeatmapTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
             path = ModelPlotter(tmp).plot_hierarchical_performance_heatmap(
-                performance(), **kwargs
+                performance_data if performance_data is not None else performance(),
+                **kwargs
             )
             self.assertTrue(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
         return figures[0].axes[0]
@@ -71,35 +72,13 @@ class PerformanceHeatmapTest(unittest.TestCase):
         # Overall species accuracy: (0.5*10 + 0.2*30 + 0.8*20) / 60 = 0.45
         self.assertEqual(cells[:3], ["0.95", "0.45", "0.17"])
 
-    def test_wap_column_and_custom_title(self):
-        data = performance().assign(
-            family_accuracy=1.0, genus_accuracy=0.5
+    def test_wap_is_omitted_even_when_present_in_performance_data(self):
+        ax = self.plot(
+            performance().assign(wap=[0.1, 0.2, 0.3, 0.4]),
+            top_n=1,
         )
-        figures = []
-        close = plt.close
-
-        def capture(fig):
-            figures.append(fig)
-            close(fig)
-
-        counts = {"order": 1, "family": 1, "genus": 2, "species": 4}
-        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
-            ModelPlotter(tmp).plot_hierarchical_performance_heatmap(
-                data, species=["A"], include_overall=False,
-                title="Custom", level_class_counts=counts,
-            )
-        ax = figures[0].axes[0]
-        self.assertEqual(ax.get_title(), "Custom")
         labels = [label.get_text() for label in ax.get_xticklabels()]
-        self.assertEqual(labels[4], "wAP")
-        # A: (1*1.0 + 1*1.0 + 2*0.5 + 4*0.5) / 8 = 0.62
-        self.assertEqual(ax.texts[4].get_text(), "0.62")
-
-    def test_overall_wap_from_history_shows_column_without_class_counts(self):
-        ax = self.plot(top_n=1, overall_wap=0.77)
-        labels = [label.get_text() for label in ax.get_xticklabels()]
-        self.assertIn("wAP", labels)
-        self.assertEqual(ax.texts[labels.index("wAP")].get_text(), "0.77")
+        self.assertNotIn("wAP", labels)
 
     def test_species_list_overrides_top_n_and_keeps_order(self):
         ax = self.plot(species=["C", "A"], include_overall=False)
