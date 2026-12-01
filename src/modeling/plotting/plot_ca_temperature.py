@@ -16,13 +16,15 @@ DISTRIBUTIONS = [
         "label": "Classifier",
         "color": "#264653",
         "linestyle": "--",
+        "zorder": 4,
     },
     {
         "source": "induced",
         "temperature": 1.0,
-        "label": "Induced (T = 1)",
+        "label": "Raw induced",
         "color": "#E76F51",
         "linestyle": "-",
+        "zorder": 2,
     },
     {
         "source": "induced",
@@ -30,9 +32,9 @@ DISTRIBUTIONS = [
         "label": "Induced (T = 2)",
         "color": "#2A9D8F",
         "linestyle": "-",
+        "zorder": 3,
     },
 ]
-
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
@@ -68,7 +70,7 @@ def plot_temperature_distributions(
     fig, axes = plt.subplots(
         1,
         3,
-        figsize=(12, 4),
+        figsize=(12, 4.2),
         sharex=True,
         sharey=True,
     )
@@ -122,6 +124,7 @@ def plot_temperature_distributions(
                 color=distribution["color"],
                 linestyle=distribution["linestyle"],
                 label=distribution["label"],
+                zorder=distribution["zorder"],
                 linewidth=2,
                 marker="o",
                 markersize=3,
@@ -148,6 +151,8 @@ def plot_temperature_distributions(
             linewidth=0.7,
         )
 
+        ax.set_axisbelow(True)
+
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
 
@@ -164,7 +169,7 @@ def plot_temperature_distributions(
 
     fig.supxlabel(
         "Maximum class probability",
-        y=0.13,
+        y=0.11,
     )
 
     handles, labels = axes[0].get_legend_handles_labels()
@@ -173,19 +178,24 @@ def plot_temperature_distributions(
         handles,
         labels,
         loc="lower center",
-        bbox_to_anchor=(0.5, 0.01),
+        bbox_to_anchor=(0.5, 0.015),
         ncol=3,
         frameon=False,
     )
 
     fig.suptitle(
-        "Effect of temperature scaling on induced predictions",
+        "Effect of temperature scaling on induced prediction confidence",
         fontsize=14,
         fontweight="bold",
+        y=0.98,
     )
 
-    fig.tight_layout(
-        rect=[0, 0.17, 1, 0.93]
+    fig.subplots_adjust(
+        left=0.075,
+        right=0.985,
+        bottom=0.24,
+        top=0.84,
+        wspace=0.15,
     )
 
     output_dir.mkdir(
