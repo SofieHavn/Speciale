@@ -13,7 +13,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from config import COLOR_PALETTE
-from modeling.plotting.support_correlation import accuracy_interval_species, main
+from modeling.plotting.support_correlation import (
+    accuracy_interval_species,
+    main,
+    output_path_for_run,
+)
 
 
 class SupportCorrelationTest(unittest.TestCase):
@@ -49,37 +53,39 @@ class SupportCorrelationTest(unittest.TestCase):
 
             with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
                 main()
-            self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
-            ax = figures[0].axes[0]
-            self.assertEqual(len(ax.collections), 10)
-            highlighted_colors = ax.collections[5].get_facecolors()
-            self.assertEqual(len(highlighted_colors), 2)
-            self.assertNotEqual(
-                tuple(highlighted_colors[0][:3]),
-                tuple(highlighted_colors[1][:3]),
-            )
-            for i, points in enumerate(ax.collections[:5]):
-                np.testing.assert_allclose(points.get_offsets(), [[0.1 * (i + 1), 5], [0.9, 10]])
-            colors = [tuple(points.get_facecolors()[0]) for points in ax.collections[:5]]
-            self.assertEqual(len(set(colors)), 5)
-            self.assertEqual(
-                [text.get_text() for text in ax.get_legend().get_texts()],
-                [
-                    r"VS ($\rho$ = 1.00)",
-                    r"VS* ($\rho$ = 1.00)",
-                    r"SH ($\rho$ = 1.00)",
-                    r"CA ($\rho$ = 1.00)",
-                    r"another_model/another_run ($\rho$ = 1.00)",
-                    "Species A",
-                    "Species B",
-                ],
-            )
-            self.assertEqual(len(ax.texts), 0)
-            self.assertEqual(
-                matplotlib.colors.to_hex(colors[0]),
-                COLOR_PALETTE["insects"]["mid"].lower(),
-            )
-            self.assertEqual(len(figures[0].axes[0].collections), 10)
+            outputs = [output_path_for_run(output, Path(run)) for run in runs]
+            self.assertEqual(len(list(output.parent.glob("support_*.png"))), len(runs))
+            self.assertEqual(len(figures), len(runs))
+            model_labels = [
+                r"VS ($\rho$ = 1.00)",
+                r"VS* ($\rho$ = 1.00)",
+                r"SH ($\rho$ = 1.00)",
+                r"CA ($\rho$ = 1.00)",
+                r"another_model/another_run ($\rho$ = 1.00)",
+            ]
+            for i, (path, figure) in enumerate(zip(outputs, figures)):
+                self.assertTrue(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+                ax = figure.axes[0]
+                self.assertEqual(len(ax.collections), 2)
+                np.testing.assert_allclose(
+                    ax.collections[0].get_offsets(),
+                    [[0.1 * (i + 1), 5], [0.9, 10]],
+                )
+                highlighted_colors = ax.collections[1].get_facecolors()
+                self.assertEqual(len(highlighted_colors), 2)
+                self.assertNotEqual(
+                    tuple(highlighted_colors[0][:3]),
+                    tuple(highlighted_colors[1][:3]),
+                )
+                self.assertEqual(
+                    [text.get_text() for text in ax.get_legend().get_texts()],
+                    [model_labels[i], "Species A", "Species B"],
+                )
+                self.assertEqual(len(ax.texts), 0)
+                self.assertEqual(
+                    matplotlib.colors.to_hex(ax.collections[0].get_facecolors()[0]),
+                    COLOR_PALETTE["insects"]["mid"].lower(),
+                )
 
     def test_multiple_runs_of_one_model_have_distinct_labels(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -93,9 +99,10 @@ class SupportCorrelationTest(unittest.TestCase):
                 }).to_csv(
                     directory / "val_species_performance.csv", index=False
                 )
+            output = root / "plot.png"
             args = [
                 "support_correlation.py", "--results_dir", str(root),
-                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--output", str(output), "--domain", "insects",
                 "--runs", *runs,
             ]
             figures = []
@@ -107,15 +114,14 @@ class SupportCorrelationTest(unittest.TestCase):
 
             with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
                 main()
-            legend = figures[0].axes[0].get_legend()
-            self.assertEqual(
-                [text.get_text() for text in legend.get_texts()],
-                [
-                    r"CA (first/raw) ($\rho$ = undefined)",
-                    r"CA (second/raw) ($\rho$ = undefined)",
-                    "A",
-                ],
-            )
+            self.assertEqual(len(figures), 2)
+            for run, figure, run_name in zip(runs, figures, ("first/raw", "second/raw")):
+                self.assertTrue(output_path_for_run(output, Path(run)).is_file())
+                legend = figure.axes[0].get_legend()
+                self.assertEqual(
+                    [text.get_text() for text in legend.get_texts()],
+                    [f"CA ({run_name}) ($\\rho$ = undefined)", "A"],
+                )
 
     def test_tied_ranks_and_selected_species(self):
         with tempfile.TemporaryDirectory() as tmp:

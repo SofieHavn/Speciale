@@ -26,6 +26,14 @@ def accuracy_interval_species(performance, n):
     return pd.DataFrame(chosen)
 
 
+def output_path_for_run(output_path, run):
+    output_path = Path(output_path)
+    run_name = "_".join(run.parts)
+    return output_path.with_name(
+        f"{output_path.stem}_{run_name}{output_path.suffix}"
+    )
+
+
 def plot_support_correlation(
     run_data, output_path, domain, label_species=None, label_accuracy_n=None
 ):
@@ -225,11 +233,13 @@ def main():
             f"Highlighting {len(args.label_species)} selected species: "
             f"{', '.join(args.label_species)}"
         )
-    output_path = plot_support_correlation(
-        run_data, args.output, args.domain, label_species=args.label_species,
-        label_accuracy_n=args.label_accuracy_n,
-    )
-    print(f"Saved {output_path}")
+    for run, model_data in zip(runs, run_data):
+        output_path = output_path_for_run(args.output, run)
+        saved_path = plot_support_correlation(
+            [model_data], output_path, args.domain, label_species=args.label_species,
+            label_accuracy_n=args.label_accuracy_n,
+        )
+        print(f"Saved {saved_path}")
 
 
 if __name__ == "__main__":

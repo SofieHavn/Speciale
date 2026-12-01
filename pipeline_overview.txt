@@ -119,11 +119,11 @@ sbatch hendrix/support_correlation.sh plants
 sbatch hendrix/support_correlation.sh insects vanilla_single/100_epochs consistency-aware/ca_a0.25_b0.75
 Set DATASET_KEY before submitting to use another analyzed dataset, such as val.
 Each run requires <dataset_key>_species_performance.csv from model analysis.
-Species with zero support are excluded. The plot is saved under
-analysis_results/plots/<domain>/support_correlation/.
-The legend uses VS, VS*, SH, and CA; multiple runs of the same model also
-show their run paths. Spearman's rank correlation is shown per run; it is
-undefined if there are fewer than two species or either variable is constant.
+Species with zero support are excluded. One plot is saved per run under
+analysis_results/plots/<domain>/support_correlation/, with the model/run path
+appended to the output filename. The legend identifies the model and highlighted
+species. Spearman's rank correlation is shown per run; it is undefined if there
+are fewer than two species or either variable is constant.
 By default, the species with lowest and highest support are highlighted per run
 and identified by color in the legend. For the legacy insect invocation, specific species can be passed directly:
 sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
