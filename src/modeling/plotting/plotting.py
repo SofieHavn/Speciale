@@ -8,7 +8,7 @@ from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 import re
 
 PROJECT_SRC = Path(__file__).resolve().parents[2]
@@ -74,17 +74,13 @@ class ModelPlotter:
     @staticmethod
     def _prepare_plot_image(image):
         image = image.convert("RGB")
-        width, height = image.size
-        crop_size = min(width, height)
-        left = (width - crop_size) // 2
-        top = (height - crop_size) // 2
-        image = image.crop(
-            (left, top, left + crop_size, top + crop_size)
-        )
-        return image.resize(
-            (224, 224),
-            resample=Image.Resampling.BILINEAR,
-        )
+        image.thumbnail((224, 224), resample=Image.Resampling.BILINEAR)
+        canvas = Image.new("RGB", (224, 224), (255, 255, 255))
+        left = (224 - image.width) // 2
+        top = (224 - image.height) // 2
+        canvas.paste(image, (left, top))
+        return canvas
+
     @staticmethod
     def _load_plot_image(image_path, bbox=None):
         with Image.open(image_path) as image:
@@ -849,6 +845,7 @@ class ModelPlotter:
 
         predictions = predictions.copy()
         predictions["is_correct"] = predictions["is_correct"].astype(bool)
+        predictions["sample_index"] = np.arange(len(predictions))
         errors = predictions.loc[~predictions["is_correct"]].nlargest(
             top_outliers,
             "confidence",
@@ -862,65 +859,63 @@ class ModelPlotter:
             figsize=(14, 7),
             gridspec_kw={"width_ratios": [3, 2]},
         )
-        jitter = np.random.default_rng(42)
 
         def plot_points(frame, *, color, label, marker="o", size=15, alpha=0.35):
             if frame.empty:
                 return
-            x_values = frame["true_class_id"].to_numpy(dtype=float)
-            y_values = frame["predicted_class_id"].to_numpy(dtype=float)
-            if len(frame) > 1:
-                x_values += jitter.uniform(-0.15, 0.15, size=len(frame))
-                y_values += jitter.uniform(-0.15, 0.15, size=len(frame))
+            indices = frame["sample_index"].to_numpy(dtype=float)
             ax.scatter(
-                x_values,
-                y_values,
+                indices,
+                frame["true_class_id"].to_numpy(dtype=float),
                 c=color,
-                label=label,
-                marker=marker,
+                label=f"True label — {label}",
+                marker="o",
+                s=size,
+                alpha=alpha,
+                rasterized=True,
+            )
+            ax.scatter(
+                indices,
+                frame["predicted_class_id"].to_numpy(dtype=float),
+                c=color,
+                label=f"Predicted — {label}",
+                marker="x",
                 s=size,
                 alpha=alpha,
                 rasterized=True,
             )
 
-        plot_points(
-            correct,
-            color=self.colors["mid"],
-            label="Correct",
-        )
-        plot_points(
-            mistakes,
-            color=self.colors["complementary"],
-            label="Incorrect",
-        )
+        plot_points(correct, color=self.colors["mid"], label="Correct")
+        plot_points(mistakes, color=self.colors["complementary"], label="Incorrect")
         plot_points(
             errors,
             color=self.colors["accent"],
-            label=f"Top {len(errors)} confident errors",
+            label="Top confident errors",
             marker="*",
             size=130,
             alpha=0.95,
         )
 
-        class_ids = np.sort(
-            pd.concat(
-                [predictions["true_class_id"], predictions["predicted_class_id"]]
-            ).unique()
-        )
-        if len(class_ids):
-            ax.plot(
-                [class_ids[0], class_ids[-1]],
-                [class_ids[0], class_ids[-1]],
-                color=self.colors["dark"],
-                linestyle="--",
-                linewidth=1,
-                label="Correct-label diagonal",
-            )
         ax.set(
-            xlabel=f"True {level} class ID",
-            ylabel=f"Predicted {level} class ID",
-            title=f"All {level} predictions vs. true labels",
+            xlabel="Test sample index",
+            ylabel=f"True/predicted {level} class ID",
+            title=f"All {len(predictions)} test-sample predictions",
         )
+        ax.set_xlim(-0.5, max(len(predictions) - 0.5, 0.5))
+
+        id_to_name = {}
+        for _, row in predictions.iterrows():
+            id_to_name[int(row["true_class_id"])] = str(row["true_" + level])
+            id_to_name[int(row["predicted_class_id"])] = str(row["predicted_" + level])
+
+        if len(correct) <= 30:
+            tick_labels = [
+                id_to_name.get(int(class_id), str(int(class_id)))
+                for class_id in correct["true_class_id"]
+            ]
+            ax.set_xticks(correct["true_class_id"], labels=tick_labels, rotation=45, ha="right")
+            ax.set_yticks(correct["true_class_id"], labels=tick_labels)
+
         ax.legend(frameon=False, loc="best")
         ax.grid(True, alpha=0.2)
 

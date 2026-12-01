@@ -104,10 +104,10 @@ python -u src/modeling/plotting/tables.py \
   --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware
 
 python -u src/modeling/plotting/tables.py \
-  --results_dir /home/wzp568/insects/analysis_results \
-  --output_dir /home/wzp568/insects/analysis_results/plots/insects \
+  --results_dir /home/gdx888/plants/analysis_results \
+  --output_dir /home/gdx888/plants/analysis_results/plots/plants \
   --save_name val_ca_early_stopping_raw \
-  --domain insects \
+  --domain plants \
   --dataset test \
   --include-criterion \
   --include-ca-loss-weights \

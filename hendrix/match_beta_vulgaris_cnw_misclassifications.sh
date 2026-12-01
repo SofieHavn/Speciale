@@ -21,48 +21,42 @@ import pandas as pd
 
 results_dir = Path("/home/gdx888/plants/analysis_results")
 run_dir = results_dir / "vanilla_single" / "vanilla_100_epochs"
-beta_path = results_dir / "beta_vulgaris_lifestage_examples.csv"
 variant_paths = {
     "resize": run_dir / "cnw_resize_test_species_misclassifications.csv",
     "discard": run_dir / "cnw_discard_test_species_misclassifications.csv",
 }
-output_path = results_dir / "beta_vulgaris_cnw_matches_with_source_labels.csv"
+output_path = results_dir / "misclassified_beta_vulgaris_cnw.csv"
 
-for input_path in (beta_path, *variant_paths.values()):
-    if not input_path.is_file():
-        raise FileNotFoundError(f"Required input CSV not found: {input_path}")
-
-beta = pd.read_csv(beta_path).reset_index(names="beta_row_index")
-required_beta_columns = {
-    "image_path",
-    "stage",
-    "bbox_number",
-    "left",
-    "top",
-    "right",
-    "bottom",
-}
-missing_beta_columns = required_beta_columns - set(beta.columns)
-if missing_beta_columns:
-    raise ValueError(f"Beta CSV is missing columns: {sorted(missing_beta_columns)}")
-
-beta["_image_key"] = beta["image_path"].map(
-    lambda value: Path(str(value)).name.casefold()
-)
-coordinate_columns = ("left", "top", "right", "bottom")
-for column in coordinate_columns:
-    beta[f"_{column}"] = pd.to_numeric(beta[column], errors="raise").astype(int)
-
-output_rows = []
-for variant, misclassification_path in variant_paths.items():
-    errors = pd.read_csv(misclassification_path)
-    required_error_columns = {"image_path", "bbox", "true_species", "predicted_species"}
-    missing_error_columns = required_error_columns - set(errors.columns)
-    if missing_error_columns:
-        raise ValueError(
-            f"{misclassification_path} is missing columns: "
-            f"{sorted(missing_error_columns)}"
+for misclassification_path in variant_paths.values():
+    if not misclassification_path.is_file():
+        raise FileNotFoundError(
+            f"Required misclassification CSV not found: {misclassification_path}"
         )
+
+coordinate_columns = ("left", "top", "right", "bottom")
+output_rows = []
+
+for variant, misclassification_path in variant_paths.items():
+    misclassified = pd.read_csv(misclassification_path)
+    required_columns = {
+        "image_path",
+        "bbox",
+        "true_species",
+        "predicted_species",
+    }
+    missing_columns = required_columns - set(misclassified.columns)
+    if missing_columns:
+        raise ValueError(
+            f"{misclassification_path} is missing columns: {sorted(missing_columns)}"
+        )
+
+    beta_errors = misclassified[
+        misclassified["true_species"]
+        .astype("string")
+        .str.strip()
+        .str.casefold()
+        .eq("beta vulgaris")
+    ].copy()
 
     def parse_bbox(value):
         matches = {
@@ -75,27 +69,18 @@ for variant, misclassification_path in variant_paths.items():
             return None
         return matches
 
-    errors = errors.copy()
-    parsed_boxes = errors["bbox"].map(parse_bbox)
-    errors = errors.loc[parsed_boxes.notna()].copy()
-    parsed_boxes = parsed_boxes.loc[parsed_boxes.notna()]
-    for column in coordinate_columns:
-        errors[f"_{column}"] = parsed_boxes.map(lambda box: box[column])
-    errors["_image_key"] = errors["image_path"].map(
-        lambda value: Path(str(value)).name.casefold()
-    )
+    parsed_boxes = beta_errors["bbox"].map(parse_bbox)
+    beta_errors = beta_errors.loc[parsed_boxes.notna()].copy()
 
-    matches = beta.merge(
-        errors,
-        on=["_image_key", *(f"_{column}" for column in coordinate_columns)],
-        how="inner",
-        suffixes=("_beta", "_model"),
-    )
-    matches["variant"] = variant
-    output_rows.append(matches)
+    for column in coordinate_columns:
+        beta_errors[column] = parsed_boxes.loc[beta_errors.index].map(
+            lambda box, name=column: box[name]
+        )
+
+    beta_errors.insert(0, "variant", variant)
+    output_rows.append(beta_errors)
     print(
-        f"{variant}: {len(matches)} Beta crop(s) matched "
-        f"against {len(errors)} misclassified test crop(s)."
+        f"{variant}: found {len(beta_errors)} misclassified Beta vulgaris crop(s)"
     )
 
 if output_rows:
@@ -103,45 +88,20 @@ if output_rows:
 else:
     combined = pd.DataFrame()
 
-if not combined.empty:
-    combined = combined.rename(
-        columns={
-            "image_path_beta": "image_path",
-            "true_species": "model_recorded_true_species",
-        }
-    )
-    combined["true_species"] = "Beta vulgaris"
-    selected_columns = [
-        "beta_row_index",
-        "variant",
-        "stage",
-        "image_path",
-        "bbox_number",
-        "left",
-        "top",
-        "right",
-        "bottom",
-        "true_species",
-        "model_recorded_true_species",
-        "predicted_species",
-    ]
-    selected_columns = [column for column in selected_columns if column in combined]
-    combined[selected_columns].to_csv(output_path, index=False)
-else:
-    pd.DataFrame(
-        columns=[
-            "beta_row_index",
-            "variant",
-            "stage",
-            "image_path",
-            "bbox_number",
-            *coordinate_columns,
-            "true_species",
-            "model_recorded_true_species",
-            "predicted_species",
-        ]
-    ).to_csv(output_path, index=False)
+selected_columns = [
+    "variant",
+    "image_path",
+    "bbox",
+    "left",
+    "top",
+    "right",
+    "bottom",
+    "true_species",
+    "predicted_species",
+]
+selected_columns = [column for column in selected_columns if column in combined]
+combined[selected_columns].to_csv(output_path, index=False)
 
-print(f"Saved matches to: {output_path}")
+print(f"Saved misclassified Beta vulgaris crops to: {output_path}")
 print(f"Total matching rows: {len(combined)}")
 PY
