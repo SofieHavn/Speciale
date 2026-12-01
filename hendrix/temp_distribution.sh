@@ -17,15 +17,15 @@ source .venv/bin/activate
 python src/modeling/runners/ca_runner.py \
   --environment hendrix \
   --domain plants \
-  --run-id ca_a0.5_b0.5 \
+  --run-id ca_a0.25_b0.75 \
   --skip-training \
   --test \
   --analyze
 
-# Generate the GBIF test-set distribution plot from the saved analysis CSV.
-python src/modeling/runners/plot_results_runner.py \
-  --results_dir /home/gdx888/plants/analysis_results \
-  --run-id ca_a0.5_b0.5 \
-  --domain plants \
-  --dataset_key gbif_test \
-  --disable-test-time-ensemble False
+# # Generate the GBIF test-set distribution plot from the saved analysis CSV.
+# python src/modeling/runners/plot_results_runner.py \
+#   --results_dir /home/gdx888/plants/analysis_results \
+#   --run-id ca_a0.5_b0.5 \
+#   --domain plants \
+#   --dataset_key gbif_test \
+#   --disable-test-time-ensemble False
