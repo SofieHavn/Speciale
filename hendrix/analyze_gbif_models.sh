@@ -14,7 +14,7 @@ cd /home/wzp568/Speciale
 module load python/3.10.18
 source /home/wzp568/.venv/bin/activate
 
-results_root=/home/wzp568/plants/analysis_results
+results_root=/home/wzp568/insects/analysis_results
 required_files=(
   gbif_test_species_all_predictions.csv
   gbif_test_species_misclassifications.csv
@@ -51,7 +51,7 @@ analyze_if_missing() {
   if [[ "$model_type" == ca ]]; then
     python -u src/modeling/runners/ca_runner.py \
       --environment hendrix \
-      --domain plants \
+      --domain insects \
       --num_workers 4 \
       --run-id "$run_id" \
       --skip-training \
@@ -60,7 +60,7 @@ analyze_if_missing() {
   else
     python -u src/modeling/runners/vanilla_single_runner.py \
       --environment hendrix \
-      --domain plants \
+      --domain insects \
       --model "$model_type" \
       --num_workers 4 \
       --run-id "$run_id" \
