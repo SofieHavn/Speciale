@@ -773,6 +773,7 @@ class ModelPlotter:
 
         predictions = predictions.copy()
         predictions["is_correct"] = predictions["is_correct"].astype(bool)
+        predictions["sample_index"] = np.arange(len(predictions))
         errors = predictions.loc[~predictions["is_correct"]].nlargest(
             top_outliers,
             "confidence",
@@ -786,9 +787,6 @@ class ModelPlotter:
             figsize=(14, 7),
             gridspec_kw={"width_ratios": [3, 2]},
         )
-        predictions["sample_index"] = np.arange(len(predictions))
-        correct = predictions.loc[predictions["is_correct"]]
-        mistakes = predictions.loc[~predictions["is_correct"]]
 
         def plot_points(frame, *, color, label, marker="o", size=15, alpha=0.35):
             if frame.empty:
