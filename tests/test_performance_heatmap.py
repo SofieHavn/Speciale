@@ -2,6 +2,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from unittest.mock import patch
 
 import matplotlib
@@ -47,6 +49,67 @@ class PerformanceHeatmapTest(unittest.TestCase):
             outputs = list(output_dir.glob("*.png"))
             self.assertEqual(len(outputs), 1)
             self.assertTrue(outputs[0].read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_cli_omits_selected_species_without_positive_support_per_run(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results_dir = Path(tmp)
+            run = "vanilla_single/100_epochs"
+            run_dir = results_dir / run
+            run_dir.mkdir(parents=True)
+            performance().to_csv(run_dir / "gbif_test_species_performance.csv", index=False)
+            species_file = results_dir / "species.txt"
+            species_file.write_text("B\nUnsupported\nMissing\n")
+            output_dir = results_dir / "plots"
+            args = [
+                "performance_heatmap.py",
+                "--results_dir", str(results_dir),
+                "--runs", run,
+                "--output_dir", str(output_dir),
+                "--species_file", str(species_file),
+                "--no_overall",
+            ]
+            stdout = StringIO()
+            with patch("sys.argv", args), redirect_stdout(stdout):
+                performance_heatmap_main()
+
+            outputs = list(output_dir.glob("*.png"))
+            self.assertEqual(len(outputs), 1)
+            self.assertIn(
+                "selected species without positive support, omitting: Unsupported, Missing",
+                stdout.getvalue(),
+            )
+            self.assertIn("Saved", stdout.getvalue())
+
+    def test_cli_no_support_flag_hides_training_counts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results_dir = Path(tmp)
+            run_dir = results_dir / "vanilla_single" / "100_epochs"
+            run_dir.mkdir(parents=True)
+            performance().to_csv(run_dir / "gbif_test_species_performance.csv", index=False)
+            train_csv = results_dir / "train.csv"
+            pd.DataFrame({"species": ["A", "B", "B", "C"]}).to_csv(train_csv, index=False)
+            output_dir = results_dir / "plots"
+            figures = []
+            close = plt.close
+
+            def capture(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch("sys.argv", [
+                "performance_heatmap.py",
+                "--results_dir", str(results_dir),
+                "--runs", "vanilla_single/100_epochs",
+                "--output_dir", str(output_dir),
+                "--train_csv", str(train_csv),
+                "--no-support",
+                "--no_overall",
+            ]), patch.object(plt, "close", capture):
+                performance_heatmap_main()
+
+            labels = [label.get_text() for label in figures[0].axes[0].get_yticklabels()]
+            self.assertTrue(labels)
+            self.assertTrue(all("(n=" not in label for label in labels))
 
     def plot(self, performance_data=None, **kwargs):
         figures = []

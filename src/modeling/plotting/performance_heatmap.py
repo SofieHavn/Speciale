@@ -82,6 +82,12 @@ def main():
         help="Omit the aggregated 'All species' row.",
     )
     parser.add_argument(
+        "--no-support",
+        "--no_support",
+        action="store_true",
+        help="Hide training-support counts in species labels.",
+    )
+    parser.add_argument(
         "--model_labels", nargs="+", default=None,
         help="Display names for the runs, in order; defaults to names derived from the run path.",
     )
@@ -118,7 +124,7 @@ def main():
     )
     species = read_species_file(args.species_file) if args.species_file else None
     training_support = None
-    if args.train_csv is not None:
+    if args.train_csv is not None and not args.no_support:
         manifest = pd.read_csv(args.train_csv)
         training_support = ModelPlotter.training_support_from_manifest(manifest)
     selection_name = (
@@ -128,6 +134,27 @@ def main():
     plotter = ModelPlotter(output_dir, domain=args.domain)
     for index, (run, performance_path) in enumerate(zip(runs, performance_paths)):
         performance = pd.read_csv(performance_path)
+        run_species = species
+        if species is not None:
+            supported_species = set(
+                performance.loc[performance["support"] > 0, "class_name"]
+            )
+            missing_species = [
+                name for name in species if name not in supported_species
+            ]
+            if missing_species:
+                print(
+                    f"{run}: selected species without positive support, omitting: "
+                    f"{', '.join(missing_species)}"
+                )
+            run_species = [
+                name for name in species if name in supported_species
+            ]
+            if not run_species:
+                print(
+                    f"Skipped {run}: none of the selected species have positive support."
+                )
+                continue
         path = plotter.plot_hierarchical_performance_heatmap(
             performance,
             top_n=args.top_n,
@@ -135,7 +162,7 @@ def main():
                 f"{'_'.join(run.parts)}_{args.dataset_key}_"
                 f"performance_heatmap_{selection_name}.png"
             ),
-            species=species,
+            species=run_species,
             training_support=training_support,
             include_overall=not args.no_overall,
             title=(

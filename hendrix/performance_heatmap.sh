@@ -28,7 +28,7 @@ case "$domain" in
     default_runs=(vanilla_single/vanilla_100_epochs)
     ;;
   *)
-    echo "Usage: [TOP_N=30 | SPECIES_FILE=list.txt] sbatch hendrix/performance_heatmap.sh insects|plants [model/run ...]" >&2
+    echo "Usage: [TOP_N=30 | SPECIES_FILE=list.txt] sbatch hendrix/performance_heatmap.sh insects|plants [--no-support] [model/run ...]" >&2
     exit 2
     ;;
 esac
@@ -39,7 +39,18 @@ if [[ -n "${SPECIES_FILE:-}" && -n "${TOP_N:-}" ]]; then
   exit 2
 fi
 
-runs=("$@")
+no_support=false
+runs=()
+for arg in "$@"; do
+  case "$arg" in
+    --no-support|--no_support)
+      no_support=true
+      ;;
+    *)
+      runs+=("$arg")
+      ;;
+  esac
+done
 if [[ ${#runs[@]} -eq 0 ]]; then
   runs=("${default_runs[@]}")
 fi
@@ -68,6 +79,9 @@ plot_args=(
 )
 if [[ -n "${OUTPUT_DIR:-}" ]]; then
   plot_args+=(--output_dir "$OUTPUT_DIR")
+fi
+if [[ "$no_support" == true ]]; then
+  plot_args+=(--no-support)
 fi
 if [[ -n "${SPECIES_FILE:-}" ]]; then
   plot_args+=(--species_file "$SPECIES_FILE")

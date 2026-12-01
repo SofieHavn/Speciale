@@ -101,6 +101,8 @@ RESULTS_DIR, DATASET_KEY, TRAIN_CSV, or OUTPUT_DIR to override the analysis
 root, dataset, training manifest, or output folder. Python: src/modeling/
 plotting/performance_heatmap.py with --results_dir, --runs, --train_csv,
 --top_n or --species_file, and --no_overall to drop the aggregated row.
+Pass --no-support to omit training-support counts from species labels; the shell
+wrapper accepts it after the domain and before or after model/run paths.
 Plots are saved under analysis_results/plots/<domain>/performance_heatmaps/ as
 <model>_<run>[_<mode>]_<dataset>_performance_heatmap_top15.png or
 ..._performance_heatmap_selected_<listname>.png.
