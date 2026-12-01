@@ -73,3 +73,5 @@ analyze_if_missing() {
 analyze_if_missing ca consistency_aware ca_a0.5_b0.5
 analyze_if_missing vanilla vanilla_single vanilla_100_epochs
 analyze_if_missing spicy simple_hierarchical spicy_100_epochs
+analyze_if_missing ca consistency_aware ca_a0.25_b0.75
+analyze_if_missing ca consistency_aware ca_macrof1_a0.25_b0.75
