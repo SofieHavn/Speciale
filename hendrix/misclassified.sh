@@ -65,7 +65,9 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.patheffects as pe
 
-from matplotlib.ticker import MaxNLocator
+from matplotlib.colors import LinearSegmentedColormap, Normalize
+from matplotlib.cm import ScalarMappable
+from matplotlib.ticker import MaxNLocator, PercentFormatter
 from PIL import Image, ImageOps
 
 
@@ -87,7 +89,7 @@ if rank_by not in {"rate", "count"}:
 if top_n < 1 or min_support < 1:
     raise ValueError("top_n and min_support must be positive")
 
-prefix = f"{dataset_key}_species_openplant_confusion_examples"
+prefix = f"{dataset_key}_species_openplant_confusion_red_green"
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans",
@@ -131,9 +133,14 @@ if predictions.empty:
     raise ValueError("Predictions CSV is empty")
 
 for column in ["true_class_id", "predicted_class_id"]:
-    values = pd.to_numeric(predictions[column], errors="raise")
+    values = pd.to_numeric(
+        predictions[column],
+        errors="raise",
+    )
+
     if values.isna().any() or (values % 1 != 0).any():
         raise ValueError(f"Invalid IDs in {column}")
+
     predictions[column] = values.astype(int)
 
 print(f"Predictions: {len(predictions)}")
@@ -163,6 +170,7 @@ for id_column, name_column in [
     ("true_class_id", "true_species"),
     ("predicted_class_id", "predicted_species"),
 ]:
+
     mapping = (
         predictions[[id_column, name_column]]
         .dropna()
@@ -207,6 +215,11 @@ support = counts.sum(axis=1)
 
 assert counts.sum() == len(predictions)
 
+
+# --------------------------------------------------
+# Row normalization
+# --------------------------------------------------
+
 normalized = np.divide(
     counts,
     support[:, None],
@@ -216,7 +229,7 @@ normalized = np.divide(
 
 accuracy = np.trace(counts) / counts.sum()
 
-print(f"Accuracy: {accuracy:.2%}")
+print(f"Overall accuracy: {accuracy:.2%}")
 
 
 # --------------------------------------------------
@@ -229,7 +242,10 @@ ranking = (
     else counts.astype(float)
 )
 
+# Exclude correct predictions
 np.fill_diagonal(ranking, 0)
+
+# Exclude classes below minimum support
 ranking[support < min_support, :] = 0
 
 rows, cols = np.where(ranking > 0)
@@ -246,7 +262,10 @@ ranked_pairs = sorted(
 
 top_confusions = []
 
-for rank, (i, j) in enumerate(ranked_pairs, start=1):
+for rank, (i, j) in enumerate(
+    ranked_pairs,
+    start=1,
+):
 
     true_id = class_ids[i]
     predicted_id = class_ids[j]
@@ -257,7 +276,10 @@ for rank, (i, j) in enumerate(ranked_pairs, start=1):
         "predicted_matrix_index": j,
         "true_class_id": true_id,
         "predicted_class_id": predicted_id,
-        "true_species": id_to_name.get(true_id, str(true_id)),
+        "true_species": id_to_name.get(
+            true_id,
+            str(true_id),
+        ),
         "predicted_species": id_to_name.get(
             predicted_id,
             str(predicted_id),
@@ -305,6 +327,7 @@ def load_image(row):
         return None
 
     try:
+
         with Image.open(image_path) as source:
             image = source.convert("RGB")
 
@@ -321,15 +344,25 @@ def load_image(row):
             }
 
             if set(coordinates) == {
-                "left", "top", "right", "bottom"
+                "left",
+                "top",
+                "right",
+                "bottom",
             }:
 
                 left = max(0, coordinates["left"])
                 top = max(0, coordinates["top"])
-                right = min(image.width, coordinates["right"])
-                bottom = min(image.height, coordinates["bottom"])
+                right = min(
+                    image.width,
+                    coordinates["right"],
+                )
+                bottom = min(
+                    image.height,
+                    coordinates["bottom"],
+                )
 
                 if right > left and bottom > top:
+
                     image = image.crop((
                         left,
                         top,
@@ -337,29 +370,18 @@ def load_image(row):
                         bottom,
                     ))
 
-        image = ImageOps.contain(
+        # Square images without white padding
+        image = ImageOps.fit(
             image,
-            (224, 224),
-            method=Image.Resampling.BILINEAR,
+            (320, 320),
+            method=Image.Resampling.LANCZOS,
+            centering=(0.5, 0.5),
         )
 
-        canvas = Image.new(
-            "RGB",
-            (224, 224),
-            "white",
-        )
-
-        canvas.paste(
-            image,
-            (
-                (224 - image.width) // 2,
-                (224 - image.height) // 2,
-            ),
-        )
-
-        return canvas
+        return image
 
     except (OSError, ValueError, TypeError) as error:
+
         print(f"Could not load {image_path}: {error}")
         return None
 
@@ -381,8 +403,11 @@ def show_image(ax, image):
     ax.axis("off")
 
     if image is not None:
+
         ax.imshow(image)
+
     else:
+
         ax.text(
             0.5,
             0.5,
@@ -396,50 +421,127 @@ def show_image(ax, image):
 
 
 # --------------------------------------------------
+# Color maps
+# --------------------------------------------------
+
+green_cmap = LinearSegmentedColormap.from_list(
+    "correct_predictions",
+    [
+        "#FFFFFF",
+        "#C7E9C0",
+        "#74C476",
+        "#31A354",
+        "#006D2C",
+    ],
+)
+
+red_cmap = LinearSegmentedColormap.from_list(
+    "incorrect_predictions",
+    [
+        "#FFFFFF",
+        "#FCBBA1",
+        "#FB6A4A",
+        "#DE2D26",
+        "#A50F15",
+    ],
+)
+
+green_cmap.set_bad((0, 0, 0, 0))
+red_cmap.set_bad((0, 0, 0, 0))
+
+norm = Normalize(
+    vmin=0,
+    vmax=1,
+)
+
+
+# --------------------------------------------------
+# Separate correct and incorrect predictions
+# --------------------------------------------------
+
+diagonal_mask = np.eye(
+    n_classes,
+    dtype=bool,
+)
+
+correct_matrix = np.ma.masked_where(
+    ~diagonal_mask,
+    normalized,
+)
+
+incorrect_matrix = np.ma.masked_where(
+    diagonal_mask,
+    normalized,
+)
+
+
+# --------------------------------------------------
 # Figure layout
 # --------------------------------------------------
 
 n_rows = max(len(top_df), 1)
 
 fig = plt.figure(
-    figsize=(17, max(9, n_rows * 1.8)),
-    constrained_layout=True,
+    figsize=(16, max(8, n_rows * 1.65)),
+    constrained_layout=False,
 )
 
 outer_grid = fig.add_gridspec(
     1,
     2,
     width_ratios=[1.15, 1],
-    wspace=0.08,
+    left=0.055,
+    right=0.98,
+    bottom=0.08,
+    top=0.93,
+    wspace=0.22,
 )
 
 left_grid = outer_grid[0].subgridspec(
     1,
     2,
-    width_ratios=[1, 0.045],
-    wspace=0.05,
+    width_ratios=[1, 0.09],
+    wspace=0.04,
 )
 
 ax = fig.add_subplot(left_grid[0, 0])
-cax = fig.add_subplot(left_grid[0, 1])
 
 
 # --------------------------------------------------
 # Panel A: Confusion matrix
 # --------------------------------------------------
 
-image = ax.imshow(
-    normalized,
-    cmap="viridis",
-    vmin=0,
-    vmax=1,
+ax.set_facecolor("white")
+
+# Incorrect predictions: red
+ax.imshow(
+    incorrect_matrix,
+    cmap=red_cmap,
+    norm=norm,
     interpolation="nearest",
     aspect="equal",
     origin="upper",
 )
 
-ax.set_xlabel("Predicted class index")
-ax.set_ylabel("True class index")
+# Correct predictions: green
+ax.imshow(
+    correct_matrix,
+    cmap=green_cmap,
+    norm=norm,
+    interpolation="nearest",
+    aspect="equal",
+    origin="upper",
+)
+
+ax.set_xlabel(
+    "Predicted class index",
+    fontsize=12,
+)
+
+ax.set_ylabel(
+    "True class index",
+    fontsize=12,
+)
 
 ax.set_title(
     "(a) Species-level confusion matrix",
@@ -456,29 +558,59 @@ ax.yaxis.set_major_locator(
     MaxNLocator(nbins=8, integer=True)
 )
 
-ax.set_xlim(-0.5, n_classes - 0.5)
-ax.set_ylim(n_classes - 0.5, -0.5)
+ax.tick_params(
+    axis="both",
+    labelsize=10,
+)
+
+ax.set_xlim(
+    -0.5,
+    n_classes - 0.5,
+)
+
+ax.set_ylim(
+    n_classes - 0.5,
+    -0.5,
+)
+
+for spine in ax.spines.values():
+
+    spine.set_color("#555555")
+    spine.set_linewidth(0.7)
 
 
 # --------------------------------------------------
-# Mark top confusions
+# Highlight top confusions
 # --------------------------------------------------
 
-for rank, (i, j) in enumerate(ranked_pairs, start=1):
+for rank, (i, j) in enumerate(
+    ranked_pairs,
+    start=1,
+):
 
     ax.scatter(
         j,
         i,
-        s=95,
+        s=65,
         facecolors="none",
-        edgecolors="white",
-        linewidths=1.5,
+        edgecolors="black",
+        linewidths=1.2,
         zorder=5,
         clip_on=False,
     )
 
-    x_offset = -12 if j > n_classes * 0.85 else 12
-    y_offset = -12 if i < n_classes * 0.1 else 12
+    x_offset = (
+        -12
+        if j > n_classes * 0.85
+        else 12
+    )
+
+    # Keep annotations inside the matrix near edges
+    y_offset = (
+        -12
+        if i < n_classes * 0.85
+        else 12
+    )
 
     annotation = ax.annotate(
         str(rank),
@@ -487,45 +619,126 @@ for rank, (i, j) in enumerate(ranked_pairs, start=1):
         textcoords="offset points",
         fontsize=10,
         fontweight="bold",
-        color="white",
+        color="black",
         ha="center",
         va="center",
         annotation_clip=False,
         arrowprops={
             "arrowstyle": "-",
-            "color": "white",
-            "linewidth": 0.8,
-            "shrinkB": 6,
+            "color": "black",
+            "linewidth": 0.7,
+            "shrinkB": 5,
         },
         zorder=6,
     )
 
     annotation.set_path_effects([
         pe.withStroke(
-            linewidth=2,
-            foreground="black",
+            linewidth=2.5,
+            foreground="white",
         )
     ])
 
 
 # --------------------------------------------------
-# Colorbar
+# Separate colorbars
 # --------------------------------------------------
 
-colorbar = fig.colorbar(
-    image,
-    cax=cax,
+fig.canvas.draw()
+
+position = ax.get_position()
+
+bar_width = 0.012
+bar_gap = 0.012
+vertical_gap = 0.065
+
+bar_height = (
+    position.height - vertical_gap
+) / 2
+
+bar_x = position.x1 + bar_gap
+
+
+# Green colorbar: correct predictions
+green_cax = fig.add_axes([
+    bar_x,
+    position.y0 + bar_height + vertical_gap,
+    bar_width,
+    bar_height,
+])
+
+green_bar = fig.colorbar(
+    ScalarMappable(
+        norm=norm,
+        cmap=green_cmap,
+    ),
+    cax=green_cax,
 )
 
-colorbar.set_label("Normalized confusion rate")
+green_bar.set_label(
+    "Correct predictions",
+    fontsize=9,
+)
 
-colorbar.set_ticks([
+green_bar.set_ticks([
     0,
     0.25,
     0.50,
     0.75,
-    1.0,
+    1,
 ])
+
+green_bar.ax.yaxis.set_major_formatter(
+    PercentFormatter(xmax=1)
+)
+
+green_bar.ax.tick_params(
+    labelsize=8,
+    length=3,
+)
+
+green_bar.outline.set_linewidth(0.5)
+
+
+# Red colorbar: incorrect predictions
+red_cax = fig.add_axes([
+    bar_x,
+    position.y0,
+    bar_width,
+    bar_height,
+])
+
+red_bar = fig.colorbar(
+    ScalarMappable(
+        norm=norm,
+        cmap=red_cmap,
+    ),
+    cax=red_cax,
+)
+
+red_bar.set_label(
+    "Incorrect predictions",
+    fontsize=9,
+)
+
+red_bar.set_ticks([
+    0,
+    0.25,
+    0.50,
+    0.75,
+    1,
+])
+
+red_bar.ax.yaxis.set_major_formatter(
+    PercentFormatter(xmax=1)
+)
+
+red_bar.ax.tick_params(
+    labelsize=8,
+    length=3,
+)
+
+red_bar.outline.set_linewidth(0.5)
 
 
 # --------------------------------------------------
@@ -535,30 +748,99 @@ colorbar.set_ticks([
 right_grid = outer_grid[1].subgridspec(
     n_rows + 1,
     4,
-    width_ratios=[0.20, 1, 1, 0.65],
-    height_ratios=[0.25] + [1] * n_rows,
-    wspace=0.12,
-    hspace=0.35,
+    width_ratios=[0.13, 1.25, 1.25, 0.55],
+    height_ratios=[0.35] + [1] * n_rows,
+    wspace=0.06,
+    hspace=0.28,
 )
 
-header_ax = fig.add_subplot(right_grid[0, :])
+
+# Panel title
+header_ax = fig.add_subplot(
+    right_grid[0, :]
+)
+
 header_ax.axis("off")
 
 header_ax.set_title(
     f"(b) Top {len(top_df)} worst confusions",
     loc="left",
     fontweight="bold",
-    pad=8,
+    pad=12,
 )
 
+
+# Column headers
+true_header = fig.add_subplot(
+    right_grid[0, 1]
+)
+
+true_header.axis("off")
+
+true_header.text(
+    0.5,
+    0.1,
+    "True species",
+    ha="center",
+    va="center",
+    fontsize=10,
+    fontweight="bold",
+)
+
+predicted_header = fig.add_subplot(
+    right_grid[0, 2]
+)
+
+predicted_header.axis("off")
+
+predicted_header.text(
+    0.5,
+    0.1,
+    "Predicted species",
+    ha="center",
+    va="center",
+    fontsize=10,
+    fontweight="bold",
+)
+
+stats_header = fig.add_subplot(
+    right_grid[0, 3]
+)
+
+stats_header.axis("off")
+
+stats_header.text(
+    0.5,
+    0.1,
+    "Confusion",
+    ha="center",
+    va="center",
+    fontsize=10,
+    fontweight="bold",
+)
+
+
+# Handle models with no misclassifications
 if top_df.empty:
-    empty_ax = fig.add_subplot(right_grid[1, :])
-    empty_ax.axis("off")
-    empty_ax.text(
-        0.5, 0.5,
-        "No eligible misclassifications",
-        ha="center", va="center",
+
+    empty_ax = fig.add_subplot(
+        right_grid[1, :]
     )
+
+    empty_ax.axis("off")
+
+    empty_ax.text(
+        0.5,
+        0.5,
+        "No eligible misclassifications",
+        ha="center",
+        va="center",
+    )
+
+
+# --------------------------------------------------
+# Plot individual confusion examples
+# --------------------------------------------------
 
 for row_index, confusion in enumerate(
     top_confusions,
@@ -582,45 +864,80 @@ for row_index, confusion in enumerate(
         f"{true_name} -> {predicted_name}"
     )
 
-    # Select an actual error for this exact class pair
+
+    # ----------------------------------------------
+    # Find actual misclassified image
+    # ----------------------------------------------
+
     matching_mistakes = mistakes.loc[
         (mistakes["true_class_id"] == true_id)
-        & (mistakes["predicted_class_id"] == predicted_id)
+        & (
+            mistakes["predicted_class_id"]
+            == predicted_id
+        )
     ]
 
-    # Fall back to the full predictions CSV
     fallback_mistakes = predictions.loc[
         (predictions["true_class_id"] == true_id)
-        & (predictions["predicted_class_id"] == predicted_id)
+        & (
+            predictions["predicted_class_id"]
+            == predicted_id
+        )
     ]
 
     matching_mistakes = pd.concat(
-        [matching_mistakes, fallback_mistakes],
+        [
+            matching_mistakes,
+            fallback_mistakes,
+        ],
         ignore_index=True,
     )
 
-    # Select a correctly classified reference image
+
+    # ----------------------------------------------
+    # Find correctly classified reference image
+    # ----------------------------------------------
+
     matching_correct = correct_examples.loc[
-        correct_examples["true_class_id"] == predicted_id
+        correct_examples["true_class_id"]
+        == predicted_id
     ]
 
     if "predicted_class_id" in matching_correct.columns:
+
         matching_correct = matching_correct.loc[
-            matching_correct["predicted_class_id"] == predicted_id
+            matching_correct["predicted_class_id"]
+            == predicted_id
         ]
 
     fallback_correct = predictions.loc[
-        (predictions["true_class_id"] == predicted_id)
-        & (predictions["predicted_class_id"] == predicted_id)
+        (
+            predictions["true_class_id"]
+            == predicted_id
+        )
+        & (
+            predictions["predicted_class_id"]
+            == predicted_id
+        )
     ]
 
     matching_correct = pd.concat(
-        [matching_correct, fallback_correct],
+        [
+            matching_correct,
+            fallback_correct,
+        ],
         ignore_index=True,
     )
 
-    print(f"Matching mistakes: {len(matching_mistakes)}")
-    print(f"Matching references: {len(matching_correct)}")
+    print(
+        f"Matching mistakes: "
+        f"{len(matching_mistakes)}"
+    )
+
+    print(
+        f"Matching references: "
+        f"{len(matching_correct)}"
+    )
 
     true_image = first_available_image(
         matching_mistakes
@@ -630,7 +947,11 @@ for row_index, confusion in enumerate(
         matching_correct
     )
 
-    # Rank
+
+    # ----------------------------------------------
+    # Rank marker
+    # ----------------------------------------------
+
     rank_ax = fig.add_subplot(
         right_grid[row_index, 0]
     )
@@ -643,67 +964,63 @@ for row_index, confusion in enumerate(
         str(rank),
         ha="center",
         va="center",
-        fontsize=12,
+        fontsize=11,
         fontweight="bold",
         bbox={
-            "boxstyle": "circle,pad=0.35",
+            "boxstyle": "circle,pad=0.30",
             "facecolor": "white",
             "edgecolor": "black",
             "linewidth": 1.2,
         },
     )
 
-    # Misclassified image
+
+    # ----------------------------------------------
+    # True species image
+    # ----------------------------------------------
+
     true_ax = fig.add_subplot(
         right_grid[row_index, 1]
     )
 
-    show_image(true_ax, true_image)
+    show_image(
+        true_ax,
+        true_image,
+    )
 
     true_ax.set_title(
         true_name,
-        fontsize=9,
+        fontsize=10,
         fontstyle="italic",
         pad=5,
     )
 
-    if row_index == 1:
-        true_ax.text(
-            0.5,
-            1.25,
-            "True species",
-            transform=true_ax.transAxes,
-            ha="center",
-            fontsize=10,
-            fontweight="bold",
-        )
 
-    # Correctly classified reference
+    # ----------------------------------------------
+    # Predicted species image
+    # ----------------------------------------------
+
     predicted_ax = fig.add_subplot(
         right_grid[row_index, 2]
     )
 
-    show_image(predicted_ax, predicted_image)
+    show_image(
+        predicted_ax,
+        predicted_image,
+    )
 
     predicted_ax.set_title(
         predicted_name,
-        fontsize=9,
+        fontsize=10,
         fontstyle="italic",
         pad=5,
     )
 
-    if row_index == 1:
-        predicted_ax.text(
-            0.5,
-            1.25,
-            "Predicted species",
-            transform=predicted_ax.transAxes,
-            ha="center",
-            fontsize=10,
-            fontweight="bold",
-        )
 
-    # Statistics
+    # ----------------------------------------------
+    # Confusion statistics
+    # ----------------------------------------------
+
     stats_ax = fig.add_subplot(
         right_grid[row_index, 3]
     )
@@ -712,31 +1029,33 @@ for row_index, confusion in enumerate(
 
     stats_ax.text(
         0.5,
-        0.62,
+        0.60,
         f"{rate:.1%}",
         ha="center",
         va="center",
         fontsize=15,
         fontweight="bold",
+        color="#A50F15",
     )
 
     stats_ax.text(
         0.5,
-        0.40,
+        0.39,
         f"{count}/{class_support}",
         ha="center",
         va="center",
         fontsize=10,
+        color="#222222",
     )
 
     stats_ax.text(
         0.5,
-        0.25,
+        0.24,
         "samples",
         ha="center",
         va="center",
         fontsize=9,
-        color="gray",
+        color="#777777",
     )
 
 
@@ -751,12 +1070,14 @@ fig.savefig(
     png_path,
     dpi=400,
     bbox_inches="tight",
+    pad_inches=0.15,
 )
 
 fig.savefig(
     pdf_path,
     dpi=300,
     bbox_inches="tight",
+    pad_inches=0.15,
 )
 
 plt.close(fig)
@@ -766,29 +1087,48 @@ plt.close(fig)
 # Save confusion statistics
 # --------------------------------------------------
 
-csv_path = output_dir / f"{prefix}_top_confusions.csv"
+csv_path = (
+    output_dir
+    / f"{prefix}_top_confusions.csv"
+)
 
 top_df.to_csv(
     csv_path,
     index=False,
 )
 
+
+# --------------------------------------------------
+# Save class mapping
+# --------------------------------------------------
+
 class_mapping = pd.DataFrame({
     "matrix_index": np.arange(n_classes),
     "class_id": class_ids,
     "species": [
-        id_to_name.get(class_id, str(class_id))
+        id_to_name.get(
+            class_id,
+            str(class_id),
+        )
         for class_id in class_ids
     ],
     "support": support,
 })
 
-mapping_path = output_dir / f"{prefix}_class_index.csv"
+mapping_path = (
+    output_dir
+    / f"{prefix}_class_index.csv"
+)
 
 class_mapping.to_csv(
     mapping_path,
     index=False,
 )
+
+
+# --------------------------------------------------
+# Finished
+# --------------------------------------------------
 
 print("\nSaved:")
 print(png_path)
