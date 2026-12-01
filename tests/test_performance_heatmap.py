@@ -12,6 +12,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.plotting import ModelPlotter
+from modeling.plotting.performance_heatmap import main as performance_heatmap_main
 
 
 def performance():
@@ -26,6 +27,27 @@ def performance():
 
 
 class PerformanceHeatmapTest(unittest.TestCase):
+    def test_cli_reads_raw_species_performance_when_mode_is_omitted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results_dir = Path(tmp)
+            raw_dir = results_dir / "consistency-aware" / "ca_a0.25_b0.75" / "raw"
+            raw_dir.mkdir(parents=True)
+            performance().to_csv(raw_dir / "gbif_test_species_performance.csv", index=False)
+            output_dir = results_dir / "plots"
+
+            with patch("sys.argv", [
+                "performance_heatmap.py",
+                "--results_dir", str(results_dir),
+                "--runs", "consistency-aware/ca_a0.25_b0.75",
+                "--output_dir", str(output_dir),
+                "--no_overall",
+            ]):
+                performance_heatmap_main()
+
+            outputs = list(output_dir.glob("*.png"))
+            self.assertEqual(len(outputs), 1)
+            self.assertTrue(outputs[0].read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
     def plot(self, **kwargs):
         figures = []
         close = plt.close

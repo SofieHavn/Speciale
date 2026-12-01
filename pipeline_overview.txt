@@ -88,8 +88,9 @@ Rows are labelled with training support, "Species (n=x)", counted from
 species" shows each metric averaged over all evaluated species, weighted by
 evaluation support (so it equals the overall sample-level value).
 For other versions or models, use the dedicated script. It plots every listed
-run (model/run paths relative to analysis_results, including raw or ensemble
-for consistency-aware runs); without arguments it uses the four insect models:
+run (model/run paths relative to analysis_results; consistency-aware runs can
+include raw or ensemble, or omit the mode to use raw when its CSV is present);
+without arguments it uses the four insect models:
 sbatch hendrix/performance_heatmap.sh insects
 sbatch hendrix/performance_heatmap.sh insects vanilla_single/100_epochs consistency_aware/ca_a0.25_b0.75/raw
 TOP_N=15 sbatch hendrix/performance_heatmap.sh insects

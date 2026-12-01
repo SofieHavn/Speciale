@@ -53,6 +53,19 @@ def read_overall_wap(run_dir, dataset_key):
     return float(history["wap"].iloc[-1])
 
 
+def _species_performance_path(results_dir, run, dataset_key):
+    filename = f"{dataset_key}_species_performance.csv"
+    path = results_dir / run / filename
+    if (
+        path.is_file()
+        or run.parts[0] not in {"consistency_aware", "consistency-aware"}
+        or run.parts[-1] in {"raw", "ensemble"}
+    ):
+        return path
+    raw_path = results_dir / run / "raw" / filename
+    return raw_path if raw_path.is_file() else path
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Plot the hierarchical performance heatmap for each model run."
@@ -68,9 +81,9 @@ def main():
     parser.add_argument(
         "--runs", nargs="+", required=True,
         help=(
-            "Run directories relative to results_dir, including the prediction mode "
-            "for consistency-aware runs, e.g. vanilla_single/100_epochs "
-            "or consistency_aware/ca_a0.25_b0.75/raw."
+            "Run directories relative to results_dir, e.g. vanilla_single/100_epochs "
+            "or consistency_aware/ca_a0.25_b0.75/raw. If the prediction mode is "
+            "omitted for a consistency-aware run, raw results are used when present."
         ),
     )
     parser.add_argument("--domain", choices=["plants", "insects"], default="insects")
@@ -103,14 +116,16 @@ def main():
         parser.error("--model_labels must have one name per run")
     if len(set(runs)) != len(runs):
         parser.error("Each run must be specified only once")
+    performance_paths = []
     for run in runs:
         if run.is_absolute() or ".." in run.parts or len(run.parts) < 2:
             parser.error(f"Run must be a relative model/run directory: {run}")
-        performance_path = (
-            args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
+        performance_path = _species_performance_path(
+            args.results_dir, run, args.dataset_key
         )
         if not performance_path.is_file():
             raise FileNotFoundError(f"Missing species performance: {performance_path}")
+        performance_paths.append(performance_path)
 
     output_dir = (
         args.output_dir
@@ -130,10 +145,8 @@ def main():
     )
 
     plotter = ModelPlotter(output_dir, domain=args.domain)
-    for index, run in enumerate(runs):
-        performance = pd.read_csv(
-            args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
-        )
+    for index, (run, performance_path) in enumerate(zip(runs, performance_paths)):
+        performance = pd.read_csv(performance_path)
         path = plotter.plot_hierarchical_performance_heatmap(
             performance,
             top_n=args.top_n,
@@ -149,7 +162,7 @@ def main():
                 f"{args.model_labels[index] if args.model_labels else model_display_name(run)}"
             ),
             level_class_counts=class_counts,
-            overall_wap=read_overall_wap(args.results_dir / run, args.dataset_key),
+            overall_wap=read_overall_wap(performance_path.parent, args.dataset_key),
         )
         print(f"Saved {path}" if path else f"Skipped {run}: no species with positive support.")
 
