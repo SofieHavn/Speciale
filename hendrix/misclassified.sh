@@ -116,7 +116,7 @@ run_model() {
       --results_dir "$results_root"
       --run-id "$run_id"
       --domain plants
-      --dataset_key "$dataset_key"
+      --dataset_key "${dataset_key}_test"
     )
     if [[ "$model_type" == ca ]]; then
       plot_args+=(--disable-test-time-ensemble False)
