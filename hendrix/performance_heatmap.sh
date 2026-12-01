@@ -18,7 +18,7 @@ case "$domain" in
       vanilla_single/100_epochs
       vanilla_single_small/small_100_epochs
       simple_hierarchical/spicy_100_epochs
-      consistency_aware/ca_a0.25_b0.75/raw
+      consistency-aware/ca_a0.25_b0.75/raw
     )
     ;;
   plants)
@@ -43,6 +43,16 @@ runs=("$@")
 if [[ ${#runs[@]} -eq 0 ]]; then
   runs=("${default_runs[@]}")
 fi
+
+for i in "${!runs[@]}"; do
+  case "${runs[$i]}" in
+    consistency-aware/*|consistency_aware/*)
+      if [[ "${runs[$i]}" != */raw && "${runs[$i]}" != */ensemble ]]; then
+        runs[$i]+=/raw
+      fi
+      ;;
+  esac
+done
 
 cd "$project_dir"
 
