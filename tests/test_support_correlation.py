@@ -52,6 +52,12 @@ class SupportCorrelationTest(unittest.TestCase):
             self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
             ax = figures[0].axes[0]
             self.assertEqual(len(ax.collections), 10)
+            highlighted_colors = ax.collections[5].get_facecolors()
+            self.assertEqual(len(highlighted_colors), 2)
+            self.assertNotEqual(
+                tuple(highlighted_colors[0][:3]),
+                tuple(highlighted_colors[1][:3]),
+            )
             for i, points in enumerate(ax.collections[:5]):
                 np.testing.assert_allclose(points.get_offsets(), [[0.1 * (i + 1), 5], [0.9, 10]])
             colors = [tuple(points.get_facecolors()[0]) for points in ax.collections[:5]]
@@ -145,7 +151,7 @@ class SupportCorrelationTest(unittest.TestCase):
             np.testing.assert_allclose(ax.collections[1].get_offsets(), [[0.2, 2]])
             np.testing.assert_allclose(
                 ax.collections[1].get_facecolors()[0][:3],
-                ax.collections[0].get_facecolors()[0][:3],
+                legend.get_lines()[0].get_markerfacecolor()[:3],
             )
             np.testing.assert_allclose(
                 ax.collections[1].get_edgecolors()[0],
