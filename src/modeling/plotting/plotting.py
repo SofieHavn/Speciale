@@ -197,15 +197,10 @@ class ModelPlotter:
         training_support=None,
         include_overall=True,
         title=None,
-        level_class_counts=None,
     ):
         """Plot per-species hierarchical metrics.
 
         title: figure title; defaults to a description of the species selection.
-        level_class_counts: level -> number of classes (order, family, genus,
-            species). Adds a wAP column, the class-count weighted mean of the
-            four level accuracies, unless the data already has a "wap" column.
-
         species: names to plot in the given order; overrides the top_n hardest
             species (lowest species accuracy).
         training_support: species name -> number of training images, shown as
@@ -223,23 +218,11 @@ class ModelPlotter:
         if species is None and top_n <= 0:
             raise ValueError("top_n must be greater than zero")
 
-        levels = ("order", "family", "genus", "species")
-        if "wap" not in performance_df.columns and level_class_counts is not None:
-            level_columns = [f"{level}_accuracy" for level in levels]
-            if set(level_columns) <= set(performance_df.columns):
-                total = sum(level_class_counts[level] for level in levels)
-                performance_df = performance_df.assign(
-                    wap=sum(
-                        level_class_counts[level] / total * performance_df[column]
-                        for level, column in zip(levels, level_columns)
-                    )
-                )
         metric_columns = [
             "order_accuracy",
             "family_accuracy",
             "genus_accuracy",
             "species_accuracy",
-            "wap",
             "fpa",
             "tice",
         ]
@@ -318,7 +301,6 @@ class ModelPlotter:
                 "family_accuracy": "Family acc",
                 "genus_accuracy": "Genus acc",
                 "species_accuracy": "Species acc",
-                "wap": "wAP",
                 "fpa": "FPA",
                 "tice": "TICE",
             }[column]

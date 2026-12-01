@@ -1,0 +1,76 @@
+genus
+ class_name  num_images
+    Setaria       12132
+       Beta        6161
+        Zea        6018
+        Poa        4637
+    Glycine        4039
+ Amaranthus        3484
+Chenopodium        3180
+ Matricaria        2721
+    Cirsium        2693
+    Sonchus        2623
+  Galinsoga        2563
+   Fallopia        1985
+ Helianthus        1879
+  Centaurea        1780
+Echinochloa        1280
+     Bromus         962
+      Vicia         952
+    Papaver         655
+Convolvulus         533
+  Digitaria         473
+     Datura         469
+ Persicaria         428
+  Polygonum         408
+      Avena         390
+    Solanum         385
+   Veronica         345
+    Fumaria         227
+  Stellaria         219
+  Fagopyrum         211
+    Thlaspi         118
+     Lamium          47
+   Capsella           8
+    Lactuca           5
+
+species
+             class_name  num_images
+        Setaria viridis       12132
+          Beta vulgaris        6161
+               Zea mays        6018
+            Glycine max        4039
+ Amaranthus retroflexus        3484
+      Chenopodium album        3180
+        Cirsium arvense        2693
+       Sonchus arvensis        2623
+   Galinsoga parviflora        2563
+  Matricaria chamomilla        2113
+      Helianthus annuus        1879
+     Fallopia dumetorum        1790
+       Centaurea cyanus        1780
+ Echinochloa crus-galli        1280
+             Vicia faba         952
+         Papaver rhoeas         630
+   Matricaria discoidea         608
+       Bromus secalinus         594
+   Convolvulus arvensis         533
+  Digitaria sanguinalis         473
+      Datura stramonium         469
+              Poa annua         447
+    Persicaria maculosa         428
+    Polygonum aviculare         408
+          Poa trivialis         405
+            Avena fatua         390
+      Solanum tuberosum         371
+      Bromus hordeaceus         368
+   Veronica hederifolia         237
+    Fumaria officinalis         227
+        Stellaria media         219
+   Fagopyrum esculentum         211
+   Fallopia convolvulus         195
+        Thlaspi arvense         118
+       Lamium purpureum          47
+         Solanum nigrum          14
+Capsella bursa-pastoris           8
+       Lactuca serriola           5

@@ -1,0 +1,45 @@
+genus
+    class_name  num_images
+    Spodoptera         874
+       Agrotis         401
+     Cicadella         384
+      Mythimna         322
+     Heliothis         320
+      Mamestra         257
+         Lygus         246
+         Aphis         231
+        Icerya         217
+ Rhopalosiphum         213
+  Adelphocoris         197
+    Laodelphax         166
+        Hypera         158
+      Apolygus         115
+        Cephus         102
+Asproparthenis          93
+     Loxostege          81
+       Leucoma          45
+
+species
+                  class_name  num_images
+           Spodoptera exigua         482
+           Spodoptera litura         392
+           Cicadella viridis         384
+           Mythimna separata         322
+         Heliothis viriplaca         320
+             Agrotis ipsilon         257
+          Mamestra brassicae         257
+            Lygus lineolaris         246
+             Icerya purchasi         217
+          Rhopalosiphum padi         213
+     Adelphocoris lineolatus         197
+      Laodelphax striatellus         166
+              Hypera postica         158
+             Agrotis segetum         144
+            Apolygus lucorum         115
+            Aphis spiraecola         106
+              Cephus pygmeus         102
+Asproparthenis punctiventris          93
+       Loxostege sticticalis          81
+              Aphis aurantii          68
+            Aphis citricidus          57
+             Leucoma salicis          45

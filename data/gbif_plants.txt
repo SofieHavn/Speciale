@@ -1,0 +1,80 @@
+genus
+ class_name  num_images  num_gbifID
+    Cirsium       71689       71689
+     Lamium       60060       60060
+   Veronica       56076       56076
+Convolvulus       51967       51967
+   Capsella       41251       41251
+    Papaver       33326       33326
+ Matricaria       31522       31522
+  Stellaria       23784       23784
+    Solanum       22308       22308
+  Centaurea       21004       21004
+    Lactuca       20331       20331
+Chenopodium       20074       20074
+ Persicaria       14849       14849
+ Amaranthus       13888       13888
+     Datura       12583       12583
+    Thlaspi       11604       11604
+    Sonchus       11315       11315
+        Poa       10367       10367
+Echinochloa       10218       10218
+    Fumaria        9466        9466
+     Bromus        9152        9152
+  Galeopsis        8170        8170
+       Beta        7482        7482
+  Polygonum        6845        6845
+    Setaria        6526        6526
+  Galinsoga        5292        5292
+ Helianthus        5100        5100
+   Fallopia        4828        4828
+  Fagopyrum        4122        4122
+      Vicia        3224        3224
+  Digitaria        2719        2719
+      Avena        1982        1982
+        Zea         589         589
+    Glycine         157         157
+
+species
+             class_name  num_images  num_gbifID
+        Cirsium arvense       71689       71689
+       Lamium purpureum       60060       60060
+   Convolvulus arvensis       51967       51967
+       Veronica persica       44176       44176
+Capsella bursa-pastoris       41251       41251
+         Papaver rhoeas       33326       33326
+        Stellaria media       23784       23784
+         Solanum nigrum       21074       21074
+       Centaurea cyanus       21004       21004
+   Matricaria discoidea       20564       20564
+       Lactuca serriola       20331       20331
+      Chenopodium album       20074       20074
+ Amaranthus retroflexus       13888       13888
+      Datura stramonium       12583       12583
+        Thlaspi arvense       11604       11604
+       Sonchus arvensis       11315       11315
+  Matricaria chamomilla       10958       10958
+      Veronica arvensis       10829       10829
+              Poa annua       10367       10367
+ Echinochloa crus-galli       10218       10218
+    Fumaria officinalis        9466        9466
+    Persicaria maculosa        9252        9252
+      Bromus hordeaceus        8734        8734
+     Galeopsis tetrahit        8170        8170
+          Beta vulgaris        7482        7482
+    Polygonum aviculare        6845        6845
+        Setaria viridis        6526        6526
+Persicaria lapathifolia        5597        5597
+   Galinsoga parviflora        5292        5292
+      Helianthus annuus        5100        5100
+   Fallopia convolvulus        4828        4828
+   Fagopyrum esculentum        4122        4122
+             Vicia faba        3224        3224
+  Digitaria sanguinalis        2719        2719
+            Avena fatua        1982        1982
+      Solanum tuberosum        1234        1234
+      Veronica agrestis        1071        1071
+               Zea mays         589         589
+       Bromus secalinus         418         418
+            Glycine max         157         157
+            

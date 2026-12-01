@@ -17,7 +17,6 @@ def read_species_file(path):
     return species
 
 
-LEVELS = ("order", "family", "genus", "species")
 MODEL_NAMES = {
     "vanilla_single": "Vanilla single",
     "vanilla_single_small": "Vanilla single*",
@@ -39,10 +38,17 @@ def dataset_display_name(dataset_key):
     return " ".join([parts[0].upper() if len(parts[0]) <= 4 else parts[0].capitalize(), *parts[1:]])
 
 
-def level_class_counts(manifest):
-    if not set(LEVELS) <= set(manifest.columns):
-        return None
-    return {level: int(manifest[level].nunique()) for level in LEVELS}
+def _species_performance_path(results_dir, run, dataset_key):
+    filename = f"{dataset_key}_species_performance.csv"
+    path = results_dir / run / filename
+    if (
+        path.is_file()
+        or run.parts[0] not in {"consistency_aware", "consistency-aware"}
+        or run.parts[-1] in {"raw", "ensemble"}
+    ):
+        return path
+    raw_path = results_dir / run / "raw" / filename
+    return raw_path if raw_path.is_file() else path
 
 
 def main():
@@ -60,9 +66,9 @@ def main():
     parser.add_argument(
         "--runs", nargs="+", required=True,
         help=(
-            "Run directories relative to results_dir, including the prediction mode "
-            "for consistency-aware runs, e.g. vanilla_single/100_epochs "
-            "or consistency_aware/ca_a0.25_b0.75/raw."
+            "Run directories relative to results_dir, e.g. vanilla_single/100_epochs "
+            "or consistency_aware/ca_a0.25_b0.75/raw. If the prediction mode is "
+            "omitted for a consistency-aware run, raw results are used when present."
         ),
     )
     parser.add_argument("--domain", choices=["plants", "insects"], default="insects")
@@ -74,6 +80,12 @@ def main():
     parser.add_argument(
         "--no_overall", action="store_true",
         help="Omit the aggregated 'All species' row.",
+    )
+    parser.add_argument(
+        "--no-support",
+        "--no_support",
+        action="store_true",
+        help="Hide training-support counts in species labels.",
     )
     parser.add_argument(
         "--model_labels", nargs="+", default=None,
@@ -95,14 +107,16 @@ def main():
         parser.error("--model_labels must have one name per run")
     if len(set(runs)) != len(runs):
         parser.error("Each run must be specified only once")
+    performance_paths = []
     for run in runs:
         if run.is_absolute() or ".." in run.parts or len(run.parts) < 2:
             parser.error(f"Run must be a relative model/run directory: {run}")
-        performance_path = (
-            args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
+        performance_path = _species_performance_path(
+            args.results_dir, run, args.dataset_key
         )
         if not performance_path.is_file():
             raise FileNotFoundError(f"Missing species performance: {performance_path}")
+        performance_paths.append(performance_path)
 
     output_dir = (
         args.output_dir
@@ -110,22 +124,37 @@ def main():
     )
     species = read_species_file(args.species_file) if args.species_file else None
     training_support = None
-    class_counts = None
-    if args.train_csv is not None:
+    if args.train_csv is not None and not args.no_support:
         manifest = pd.read_csv(args.train_csv)
         training_support = ModelPlotter.training_support_from_manifest(manifest)
-        class_counts = level_class_counts(manifest)
-    if class_counts is None:
-        print("Warning: no order/family/genus/species columns in the training manifest; wAP omitted.")
     selection_name = (
         f"selected_{args.species_file.stem}" if species is not None else f"top{args.top_n}"
     )
 
     plotter = ModelPlotter(output_dir, domain=args.domain)
-    for index, run in enumerate(runs):
-        performance = pd.read_csv(
-            args.results_dir / run / f"{args.dataset_key}_species_performance.csv"
-        )
+    for index, (run, performance_path) in enumerate(zip(runs, performance_paths)):
+        performance = pd.read_csv(performance_path)
+        run_species = species
+        if species is not None:
+            supported_species = set(
+                performance.loc[performance["support"] > 0, "class_name"]
+            )
+            missing_species = [
+                name for name in species if name not in supported_species
+            ]
+            if missing_species:
+                print(
+                    f"{run}: selected species without positive support, omitting: "
+                    f"{', '.join(missing_species)}"
+                )
+            run_species = [
+                name for name in species if name in supported_species
+            ]
+            if not run_species:
+                print(
+                    f"Skipped {run}: none of the selected species have positive support."
+                )
+                continue
         path = plotter.plot_hierarchical_performance_heatmap(
             performance,
             top_n=args.top_n,
@@ -133,14 +162,13 @@ def main():
                 f"{'_'.join(run.parts)}_{args.dataset_key}_"
                 f"performance_heatmap_{selection_name}.png"
             ),
-            species=species,
+            species=run_species,
             training_support=training_support,
             include_overall=not args.no_overall,
             title=(
                 f"Hierarchical performance on {dataset_display_name(args.dataset_key)}: "
                 f"{args.model_labels[index] if args.model_labels else model_display_name(run)}"
             ),
-            level_class_counts=class_counts,
         )
         print(f"Saved {path}" if path else f"Skipped {run}: no species with positive support.")
 
