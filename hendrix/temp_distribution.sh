@@ -2,7 +2,7 @@
 #SBATCH --job-name=temp_distribution
 #SBATCH --output=temp_distribution_%j.out
 #SBATCH --error=temp_distribution_%j.err
-#SBATCH --time=48:00:00
+#SBATCH --time=10:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --partition=gpu
