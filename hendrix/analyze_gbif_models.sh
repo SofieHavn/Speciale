@@ -65,7 +65,7 @@ analyze_if_missing() {
     fi
     python -u src/modeling/runners/ca_runner.py \
       --environment hendrix \
-      --domain insects \
+      --domain plants \
       --num_workers 4 \
       --run-id "$run_id" \
       --skip-training \
@@ -75,7 +75,7 @@ analyze_if_missing() {
   else
     python -u src/modeling/runners/vanilla_single_runner.py \
       --environment hendrix \
-      --domain insects \
+      --domain plants \
       --model "$model_type" \
       --num_workers 4 \
       --run-id "$run_id" \
