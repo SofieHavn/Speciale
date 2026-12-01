@@ -8,7 +8,7 @@ from matplotlib.colors import LinearSegmentedColormap
 import numpy as np
 import pandas as pd
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 import re
 
 PROJECT_SRC = Path(__file__).resolve().parents[2]
@@ -74,17 +74,13 @@ class ModelPlotter:
     @staticmethod
     def _prepare_plot_image(image):
         image = image.convert("RGB")
-        width, height = image.size
-        crop_size = min(width, height)
-        left = (width - crop_size) // 2
-        top = (height - crop_size) // 2
-        image = image.crop(
-            (left, top, left + crop_size, top + crop_size)
-        )
-        return image.resize(
-            (224, 224),
-            resample=Image.Resampling.BILINEAR,
-        )
+        image.thumbnail((224, 224), resample=Image.Resampling.BILINEAR)
+        canvas = Image.new("RGB", (224, 224), (255, 255, 255))
+        left = (224 - image.width) // 2
+        top = (224 - image.height) // 2
+        canvas.paste(image, (left, top))
+        return canvas
+
     @staticmethod
     def _load_plot_image(image_path, bbox=None):
         with Image.open(image_path) as image:
@@ -845,10 +841,24 @@ class ModelPlotter:
                 label="Correct-label diagonal",
             )
         ax.set(
-            xlabel=f"True {level} class ID",
-            ylabel=f"Predicted {level} class ID",
+            xlabel=f"True {level} class",
+            ylabel=f"Predicted {level} class",
             title=f"All {level} predictions vs. true labels",
         )
+
+        id_to_name = {}
+        for _, row in predictions.iterrows():
+            id_to_name[int(row["true_class_id"])] = str(row["true_" + level])
+            id_to_name[int(row["predicted_class_id"])] = str(row["predicted_" + level])
+
+        if len(class_ids) <= 30:
+            tick_labels = [
+                id_to_name.get(int(class_id), str(int(class_id)))
+                for class_id in class_ids
+            ]
+            ax.set_xticks(class_ids, labels=tick_labels, rotation=45, ha="right")
+            ax.set_yticks(class_ids, labels=tick_labels)
+
         ax.legend(frameon=False, loc="best")
         ax.grid(True, alpha=0.2)
 
