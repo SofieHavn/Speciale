@@ -43,9 +43,19 @@ species = [
 manifest = pd.read_csv(manifest_path)
 hierarchy = pd.read_csv(hierarchy_path)
 
-keys = ["image_path", "left", "top", "right", "bottom"]
+keys = [
+    "image_path",
+    "left",
+    "top",
+    "right",
+    "bottom",
+]
 
 print("Total bounding boxes in manifest:", len(manifest))
+
+# --------------------------------------------------
+# Inspect hierarchy mapping
+# --------------------------------------------------
 
 print("\n===== HIERARCHY MAPPING =====")
 
@@ -59,26 +69,78 @@ print(
     ].to_string(index=False)
 )
 
+hierarchy_lookup = hierarchy[
+    ["scientific_label_id", "species"]
+].drop_duplicates()
+
 manifest = manifest.merge(
-    hierarchy[["scientific_label_id", "species"]]
-    .drop_duplicates(),
+    hierarchy_lookup,
     left_on="hierarchy_id",
     right_on="scientific_label_id",
     how="left",
     validate="many_to_one",
 )
 
+# --------------------------------------------------
+# Remove duplicate manifest rows
+# --------------------------------------------------
+
+print("\n===== MANIFEST DUPLICATES =====")
+
+manifest_lookup = manifest[
+    keys + ["species", "hierarchy_id"]
+].drop_duplicates()
+
+print("Original manifest rows:", len(manifest))
+print("Unique manifest rows:", len(manifest_lookup))
+
+print(
+    "Duplicate manifest rows removed:",
+    len(manifest) - len(manifest_lookup)
+)
+
+if manifest_lookup.duplicated(keys).any():
+
+    conflicts = manifest_lookup[
+        manifest_lookup.duplicated(keys, keep=False)
+    ]
+
+    print("\nConflicting bounding box labels:")
+
+    print(
+        conflicts.head(30).to_string(index=False)
+    )
+
+    raise ValueError(
+        "Same bounding box has conflicting labels."
+    )
+
+# --------------------------------------------------
+# Inspect original species support
+# --------------------------------------------------
+
 print("\n===== MANIFEST SUPPORT =====")
 
 for name in species:
-    count = manifest["species"].eq(name).sum()
-    print(f"{name}: {count}")
+
+    original_count = manifest["species"].eq(name).sum()
+
+    unique_count = manifest_lookup["species"].eq(name).sum()
+
+    print(f"\n{name}")
+    print(f"  Original manifest support: {original_count}")
+    print(f"  Unique bounding boxes: {unique_count}")
+
+# --------------------------------------------------
+# Compare manifest with saved predictions
+# --------------------------------------------------
 
 for dataset in [
     "cnw_pad_test",
     "cnw_discard_test",
     "cnw_resize_test",
 ]:
+
     print(f"\n===== {dataset} =====")
 
     prediction_path = (
@@ -100,10 +162,21 @@ for dataset in [
     )
 
     coordinates.columns = [
-        "left", "top", "right", "bottom"
+        "left",
+        "top",
+        "right",
+        "bottom",
     ]
 
     if coordinates.isna().any().any():
+
+        invalid = predictions.loc[
+            coordinates.isna().any(axis=1),
+            ["image_path", "bbox"],
+        ]
+
+        print(invalid.head(20).to_string(index=False))
+
         raise ValueError(
             f"Could not parse bounding boxes in {prediction_path}"
         )
@@ -113,7 +186,7 @@ for dataset in [
     print("Total predictions:", len(predictions))
 
     matched = predictions.merge(
-        manifest[keys + ["species", "hierarchy_id"]],
+        manifest_lookup,
         on=keys,
         how="left",
         validate="many_to_one",
@@ -130,32 +203,92 @@ for dataset in [
         matched["_merge"].ne("both").sum()
     )
 
+    print(
+        "Predictions without original species label:",
+        matched["species"].isna().sum()
+    )
+
+    # ----------------------------------------------
+    # Inspect the three selected unseen species
+    # ----------------------------------------------
+
+    print("\n===== SELECTED SPECIES SUPPORT =====")
+
     for name in species:
-        manifest_support = manifest["species"].eq(name).sum()
+
+        original_support = manifest[
+            manifest["species"] == name
+        ]
+
+        unique_support = manifest_lookup[
+            manifest_lookup["species"] == name
+        ]
 
         selected = matched[
             matched["species"] == name
         ]
 
-        prediction_support = len(selected)
+        matched_unique = selected[
+            keys
+        ].drop_duplicates()
 
         print(f"\n{name}")
-        print(f"  Manifest support: {manifest_support}")
-        print(f"  Prediction support: {prediction_support}")
+
         print(
-            f"  Missing observations: "
-            f"{manifest_support - prediction_support}"
+            "  Original manifest support:",
+            len(original_support)
+        )
+
+        print(
+            "  Unique manifest bounding boxes:",
+            len(unique_support)
+        )
+
+        print(
+            "  Prediction support:",
+            len(selected)
+        )
+
+        print(
+            "  Unique matched bounding boxes:",
+            len(matched_unique)
+        )
+
+        print(
+            "  Missing bounding boxes:",
+            len(unique_support) - len(matched_unique)
         )
 
         if not selected.empty:
+
             print("  Saved ground truth labels:")
+
             print(
                 selected["true_species"]
                 .value_counts(dropna=False)
                 .to_string()
             )
 
-    print("\nAll saved ground truth labels:")
+        else:
+
+            print(
+                "  No predictions found for this species."
+            )
+
+    # ----------------------------------------------
+    # Inspect all original and saved species labels
+    # ----------------------------------------------
+
+    print("\n===== ALL RECONSTRUCTED SPECIES =====")
+
+    print(
+        matched["species"]
+        .value_counts(dropna=False)
+        .to_string()
+    )
+
+    print("\n===== ALL SAVED GROUND TRUTH LABELS =====")
+
     print(
         predictions["true_species"]
         .value_counts(dropna=False)
