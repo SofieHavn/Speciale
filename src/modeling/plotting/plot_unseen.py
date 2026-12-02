@@ -374,13 +374,13 @@ def plot(result, output, title):
         fig.tight_layout()
 
     fig.savefig(
-        output.with_suffix(".png"),
+        Path(f"{output}.png"),
         dpi=300,
         bbox_inches="tight",
     )
 
     fig.savefig(
-        output.with_suffix(".pdf"),
+        Path(f"{output}.pdf"),
         bbox_inches="tight",
     )
 
@@ -487,7 +487,7 @@ def main():
         )
 
         result.to_csv(
-            output.with_suffix(".csv"),
+            Path(f"{output}.csv"),
             index=False,
         )
 
