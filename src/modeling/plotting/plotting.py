@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import torch
 from PIL import Image, ImageOps
+from torchvision import transforms
 import re
 
 PROJECT_SRC = Path(__file__).resolve().parents[2]
@@ -17,6 +18,12 @@ if str(PROJECT_SRC) not in sys.path:
     sys.path.insert(0, str(PROJECT_SRC))
 
 from config import COLOR_PALETTE
+from modeling.data_processing.image_transforms import evaluation_geometry
+from modeling.data_processing.preparation import (
+    BjergePreparationStrategy,
+    CropAndWeedPreparationStrategy,
+    IP102PreparationStrategy,
+)
 
 
 CORRECT_GENUS_OTHER_ERRORS = "Correct genus: other errors"
@@ -96,7 +103,7 @@ class ModelPlotter:
         return canvas
 
     @staticmethod
-    def _load_plot_image(image_path, bbox=None):
+    def _load_plot_image(image_path, bbox=None, transform=None):
         with Image.open(image_path) as image:
             image = image.convert("RGB")
 
@@ -119,6 +126,8 @@ class ModelPlotter:
                     coordinates["bottom"],
                 ))
 
+            if transform is not None:
+                return transform(image)
             return ModelPlotter._prepare_plot_image(image)
 
     def plot_training_history(self, history, filename="loss_curve.png"):
@@ -1270,6 +1279,7 @@ class ModelPlotter:
         image_path=None,
         image_bbox=None,
         dataset_name="Test",
+        preprocessing_variant=None,
     ):
         required_mistake_columns = {
             "image_path",
@@ -1295,6 +1305,38 @@ class ModelPlotter:
             )
         if max_examples <= 0:
             raise ValueError("max_examples must be greater than zero")
+        dataset_parts = dataset_name.lower().split("_")
+        strategies = {
+            "bjerge": BjergePreparationStrategy,
+            "ip102": IP102PreparationStrategy,
+            "cnw": CropAndWeedPreparationStrategy,
+        }
+        source_strategy = strategies.get(dataset_parts[0])
+        if preprocessing_variant is None:
+            preprocessing_variant = (
+                dataset_parts[1]
+                if len(dataset_parts) > 1 and dataset_parts[1] in {"pad", "resize", "discard"}
+                else "pad"
+            )
+        if preprocessing_variant not in {"pad", "resize", "discard"}:
+            raise ValueError(f"Unknown preprocessing variant: {preprocessing_variant}")
+        evaluation_transform = transforms.Compose(evaluation_geometry())
+
+        def source_transform(image):
+            if source_strategy is None:
+                if dataset_parts[0] == "gbif":
+                    return evaluation_transform(image)
+                return self._prepare_plot_image(image)
+            if preprocessing_variant == "pad":
+                image = source_strategy._pad_image(image)
+            elif preprocessing_variant == "resize":
+                image = source_strategy._resize_and_crop_image(image)
+            elif min(image.size) < 224:
+                raise ValueError(
+                    "Discard preprocessing requires an image at least 224 pixels on each side."
+                )
+            return evaluation_transform(image)
+
         selected = _exclude_unknown_species(
             misclassifications,
             ("true_species", "predicted_species"),
@@ -1424,7 +1466,9 @@ class ModelPlotter:
                 ),
             )
 
-            for axis, (plot_image_path, title, bbox) in zip(row_axes, image_specs):
+            for index, (axis, (plot_image_path, title, bbox)) in enumerate(
+                zip(row_axes, image_specs)
+            ):
                 axis.axis("off")
                 if title is not None and image_path is None:
                     axis.set_xlabel(title, fontsize=9, labelpad=5)
@@ -1440,7 +1484,8 @@ class ModelPlotter:
                     continue
                 try:
                     axis.imshow(
-                        self._load_plot_image(plot_image_path, bbox)
+                        self._load_plot_image(                        plot_image_path, bbox,
+                        source_transform if index == 0 else evaluation_transform,)
                     )
                 except (OSError, TypeError, ValueError) as error:
                     if image_path is not None:
@@ -1508,6 +1553,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--domain", choices=("plants", "insects"), default="insects")
     parser.add_argument("--max_examples", type=int, default=5)
+    parser.add_argument(
+        "--preprocessing_variant", choices=("pad", "resize", "discard"), default=None,
+        help="Test-image preprocessing; inferred from the CSV name, or pad by default.",
+    )
     parser.add_argument(
         "--dataset",
         default=None,
@@ -1633,6 +1682,11 @@ def main():
             print("Dataset could not be inferred; use --dataset to label the plot.")
     if dataset_name is None:
         dataset_name = "Test"
+    preprocessing_variant = args.preprocessing_variant
+    if preprocessing_variant is None and args.misclassifications is not None:
+        filename_parts = args.misclassifications.name.lower().split("_")
+        if len(filename_parts) > 1 and filename_parts[1] in {"pad", "resize", "discard"}:
+            preprocessing_variant = filename_parts[1]
 
     input_paths = [args.gbif_reference_csv]
     if args.misclassifications is not None:
@@ -1671,6 +1725,7 @@ def main():
         image_path=args.image_path,
         image_bbox=image_bbox,
         dataset_name=dataset_name,
+        preprocessing_variant=preprocessing_variant,
     )
     if result is None:
         print("No misclassifications available to plot.")

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import csv
 from pathlib import Path
 import pandas as pd
@@ -188,8 +190,8 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         )
 
 
+    @staticmethod
     def _pad_image(
-        self,
         image: PILImage,
         bbox: Bbox | None = None,
         target_size: int = 224,
@@ -508,8 +510,8 @@ class BjergePreparationStrategy(PreparationStrategy):
         else:
             raise ValueError(f"Unknown transform strategy: {self.transform_strategy}")
 
+    @staticmethod
     def _pad_image(
-        self,
         image: PILImage,
         bbox: Bbox | None = None,
         target_size: int = 224,
@@ -530,7 +532,8 @@ class BjergePreparationStrategy(PreparationStrategy):
         fill_color = (124, 116, 104) if use_imagenet_mean else (0, 0, 0)
         return ImageOps.expand(image, border=padding, fill=fill_color)
 
-    def _resize_and_crop_image(self, image: PILImage, target_size: int = 224) -> PILImage:
+    @staticmethod
+    def _resize_and_crop_image(image: PILImage, target_size: int = 224) -> PILImage:
         width, height = image.size
         if min(width, height) >= target_size:
             return image
@@ -699,7 +702,8 @@ class IP102PreparationStrategy(PreparationStrategy):
         
         return counts
 
-    def _pad_image(self, image: PILImage, bbox: Bbox | None = None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
+    @staticmethod
+    def _pad_image(image: PILImage, bbox: Bbox | None = None, target_size: int = 224, use_imagenet_mean = True) -> PILImage:
             width, height = image.size
             smallest_side = min(width, height)
             if smallest_side >= target_size:
