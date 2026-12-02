@@ -453,45 +453,63 @@ def reconstruct_external_performance(
     #         f"External manifest or taxonomy is missing "
     #         f"labels for predictions in {run_dir}"
     #     )
-    missing = predictions[list(LEVELS)].isna().any(axis=1)
+    # missing = predictions[list(LEVELS)].isna().any(axis=1)
 
-    if missing.any():
-        print(f"Total predictions: {len(predictions)}")
-        print(f"Predictions with missing taxonomy: {missing.sum()}")
+    # if missing.any():
+    #     print(f"Total predictions: {len(predictions)}")
+    #     print(f"Predictions with missing taxonomy: {missing.sum()}")
 
-        print("\nMissing labels per level:")
-        print(predictions[list(LEVELS)].isna().sum())
+    #     print("\nMissing labels per level:")
+    #     print(predictions[list(LEVELS)].isna().sum())
 
-        print("\nMissing taxonomy by hierarchy ID:")
-        print(
-            predictions.loc[missing, "hierarchy_id"]
-            .value_counts()
-            .to_string()
-        )
+    #     print("\nMissing taxonomy by hierarchy ID:")
+    #     print(
+    #         predictions.loc[missing, "hierarchy_id"]
+    #         .value_counts()
+    #         .to_string()
+    #     )
 
-        print("\nExamples of missing taxonomy:")
-        print(
-            predictions.loc[
-                missing,
-                [
-                    "image_path",
-                    "hierarchy_id",
-                    "scientific_label_id",
-                    *LEVELS,
-                ],
-            ].head(20).to_string(index=False)
-        )
+    #     print("\nExamples of missing taxonomy:")
+    #     print(
+    #         predictions.loc[
+    #             missing,
+    #             [
+    #                 "image_path",
+    #                 "hierarchy_id",
+    #                 "scientific_label_id",
+    #                 *LEVELS,
+    #             ],
+    #         ].head(20).to_string(index=False)
+    #     )
 
+    #     raise ValueError(
+    #         f"External manifest or taxonomy is missing "
+    #         f"labels for predictions in {run_dir}"
+    #     )
+
+    # print(
+    #     f"{run_dir.name}: successfully matched "
+    #     f"{len(predictions)} predictions to original "
+    #     f"{dataset_key} labels."
+    # )
+    if is_cnw:
+        missing_species = predictions["species"].isna()
+
+        if missing_species.any():
+            print(
+                f"Excluding {missing_species.sum()} CNW observations "
+                "without a species label from species-level heatmaps."
+            )
+
+            predictions = predictions.loc[
+                ~missing_species
+            ].copy()
+
+    if predictions[list(LEVELS)].isna().any().any():
         raise ValueError(
             f"External manifest or taxonomy is missing "
             f"labels for predictions in {run_dir}"
         )
-
-    print(
-        f"{run_dir.name}: successfully matched "
-        f"{len(predictions)} predictions to original "
-        f"{dataset_key} labels."
-    )
 
     # Calculate accuracy at each taxonomic level.
 
