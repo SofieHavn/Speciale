@@ -5,6 +5,7 @@ import sys
 import matplotlib.pyplot as plt
 from matplotlib.patches import Wedge
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.transforms import Bbox as MatplotlibBbox
 import numpy as np
 import pandas as pd
 import torch
@@ -506,6 +507,7 @@ class ModelPlotter:
         true_species,
         filename="species_prediction_distribution.png",
         example_images=None,
+        dataset_label=None,
     ):
         required_columns = {"predicted_species", "count"}
         missing_columns = required_columns - set(prediction_counts.columns)
@@ -544,7 +546,9 @@ class ModelPlotter:
                 for label in prediction_counts["predicted_species"]
                 if not label.startswith("Correct:")
             ),
-            key=_genus_of,
+            key=lambda label: (
+                not _is_correct_genus(label), -count_by_label[label], label.casefold()
+            ),
         )
         labels = correct_labels + error_labels
         counts = [count_by_label[label] for label in labels]
@@ -642,13 +646,21 @@ class ModelPlotter:
             color=self.colors["dark"],
             zorder=5,
         )
-        ax.set_title(f"Predictions for {true_species}", fontsize=18)
+        ax.set_title(
+            f"Predictions for {true_species}", fontsize=18,
+            pad=26 if dataset_label is not None else None,
+        )
+        if dataset_label is not None:
+            ax.text(
+                0.5, 1.02, dataset_label, transform=ax.transAxes,
+                ha="center", va="bottom", fontsize=11,
+            )
 
         legend_labels = [
             f"{label}: {count} ({count / total:.1%})"
             for label, count in zip(labels, counts)
         ]
-        legend_axis.legend(
+        legend = legend_axis.legend(
             wedges,
             legend_labels,
             title="Predicted class",
@@ -657,9 +669,20 @@ class ModelPlotter:
         )
         ax.set_aspect("equal")
         fig.tight_layout()
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        bounds = [
+            artist.get_window_extent(renderer)
+            for artist in [*wedges, *ax.texts, ax.title, legend]
+        ]
+        if image_axis.images:
+            bounds.append(image_axis.images[0].get_window_extent(renderer))
+        tight_bbox = MatplotlibBbox.union(bounds).transformed(
+            fig.dpi_scale_trans.inverted()
+        ).padded(0.1)
 
         output_path = self.output_dir / filename
-        fig.savefig(output_path, dpi=200, bbox_inches="tight")
+        fig.savefig(output_path, dpi=200, bbox_inches=tight_bbox)
         plt.close(fig)
         return output_path
 
