@@ -75,6 +75,9 @@ class GBIFComparisonPlotTest(unittest.TestCase):
             [tuple(axis.images[0].get_array()[0, 0]) for axis in axes],
             [(255, 0, 0), (0, 255, 0), (0, 0, 255)],
         )
+        positions = [axis.get_position() for axis in axes]
+        for left, right in zip(positions, positions[1:]):
+            self.assertLess(right.x0 - left.x1, 0.15 * left.width)
 
     def test_dataset_titles_change_dynamically(self):
         close = plt.close
