@@ -35,9 +35,9 @@ case "$domain" in
     data_dir=/home/gdx888/plants
 
     default_runs=(
-      vanilla_single/vanilla_100_epochs
-      vanilla_single_small/small_100_epochs
-      simple_hierarchical/spicy_100_epochs
+      #vanilla_single/vanilla_100_epochs
+      #vanilla_single_small/small_100_epochs
+      #simple_hierarchical/spicy_100_epochs
       consistency_aware/ca_a0.25_b0.75/raw
     )
 
