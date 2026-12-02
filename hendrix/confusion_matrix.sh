@@ -8,28 +8,70 @@
 
 set -euo pipefail
 
-cd /home/gdx888/Speciale
+project_dir=/home/gdx888/Speciale
+venv=/home/gdx888/Speciale/.venv
+data_dir=/home/gdx888/plants
+
+default_runs=(
+  vanilla_single/vanilla_100_epochs
+  vanilla_single_small/small_100_epochs
+  simple_hierarchical/spicy_100_epochs
+  consistency_aware/ca_a0.25_b0.75/raw
+)
+
+runs=("$@")
+
+if [[ ${#runs[@]} -eq 0 ]]; then
+  runs=("${default_runs[@]}")
+fi
+
+for i in "${!runs[@]}"; do
+  case "${runs[$i]}" in
+    consistency-aware/*|consistency_aware/*)
+      if [[ "${runs[$i]}" != */raw && "${runs[$i]}" != */ensemble ]]; then
+        runs[$i]+=/raw
+      fi
+      ;;
+  esac
+done
+
+cd "$project_dir"
 
 module load python/3.10.18
-source .venv/bin/activate
+source "$venv/bin/activate"
 
 export XDG_CACHE_HOME=/tmp/gdx888_cache
 mkdir -p "$XDG_CACHE_HOME"
 export MPLBACKEND=Agg
 
-results_root=/home/gdx888/plants/analysis_results
+results_root="${RESULTS_DIR:-$data_dir/analysis_results}"
+dataset_key="${DATASET_KEY:-gbif_test}"
 
-model_name=vanilla_single
-run_id=vanilla_100_epochs
-dataset_key=gbif_test
+for run in "${runs[@]}"; do
 
-analysis_dir="$results_root/$model_name/$run_id"
+  analysis_dir="$results_root/$run"
+  output_dir="$results_root/plot_results/plants/$run"
+  predictions="$analysis_dir/${dataset_key}_species_all_predictions.csv"
 
-output_dir="$results_root/plot_results/plants/$model_name/$run_id"
+  echo "========================================"
+  echo "Running: $run"
+  echo "Dataset: $dataset_key"
+  echo "Predictions: $predictions"
+  echo "Output: $output_dir"
+  echo "========================================"
 
-mkdir -p "$output_dir"
+  if [[ ! -f "$predictions" ]]; then
+    echo "WARNING: Predictions not found: $predictions" >&2
+    continue
+  fi
 
-python -u src/modeling/plotting/plot_openplant_confusion.py \
-  --predictions "$analysis_dir/${dataset_key}_species_all_predictions.csv" \
-  --output-dir "$output_dir" \
-  --dataset-key "$dataset_key"
+  mkdir -p "$output_dir"
+
+  python -u src/modeling/plotting/plot_openplant_confusion.py \
+    --predictions "$predictions" \
+    --output-dir "$output_dir" \
+    --dataset-key "$dataset_key"
+
+done
+
+echo "Finished processing runs."
