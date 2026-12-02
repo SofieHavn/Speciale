@@ -229,3 +229,24 @@ class ConsistencyAwareTrainer(AbstractTrainer):
         label = "Best checkpoint" if is_best else "Checkpoint"
         print(f"{label} saved at epoch {epoch + 1}")
 
+    @torch.no_grad()
+    def _collect_logit_distributions(self, preds):
+        distributions = {}
+
+        for k, level in enumerate(self.levels[:-1]):
+            parent_logits = preds[level]
+            child_logits = preds[self.levels[k + 1]]
+
+            H = self.cafl_criterion.H_matrices[k]
+
+            induced_logits = child_logits @ H.T
+            scaled_logits = induced_logits / 2.0
+
+            distributions[level] = {
+                "classifier": parent_logits.detach().float().cpu(),
+                "raw_induced": induced_logits.detach().float().cpu(),
+                "scaled_induced": scaled_logits.detach().float().cpu(),
+            }
+
+        return distributions
+

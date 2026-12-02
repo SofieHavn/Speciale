@@ -179,6 +179,15 @@ class AbstractTrainer(ABC):
         self.metrics.reset()
         if analyze:
             self.analyzer.reset()
+            # Collect logits before softmax
+            logit_distributions = (
+                self._collect_logit_distributions(preds)
+            )
+
+            if logit_distributions:
+                self.analyzer.update_logit_distributions(
+                    logit_distributions
+                )
 
         for inputs, targets, metadata in valloader:
             inputs = inputs.to(self.device)
@@ -213,6 +222,8 @@ class AbstractTrainer(ABC):
         return preds
 
     def _prediction_distribution_histograms(self, preds):
+        return None
+    def _collect_logit_distributions(self, preds):
         return None
 
     def _save_checkpoint(self, epoch, val_loss, is_best=False):
