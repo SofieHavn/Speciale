@@ -24,6 +24,5 @@ python -u src/modeling/runners/ca_runner.py \
     --beta-in 0.75 \
     --run-id ca_a0.25_b0.75 \
     --disable-test-time-ensemble \
-    --analyze \
     --test
 
