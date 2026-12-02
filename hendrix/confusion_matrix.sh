@@ -8,12 +8,12 @@
 
 set -euo pipefail
 
-project_dir=/home/gdx888/Speciale
-venv=/home/gdx888/Speciale/.venv
-data_dir=/home/gdx888/plants
+project_dir=/home/wzp568/Speciale
+venv=/home/wzp568/.venv
+data_dir=/home/wzp568/insects
 
 default_runs=(
-  vanilla_single/vanilla_100_epochs
+  vanilla_single/100_epochs
   vanilla_single_small/small_100_epochs
   simple_hierarchical/spicy_100_epochs
   consistency_aware/ca_a0.25_b0.75/raw
@@ -40,7 +40,7 @@ cd "$project_dir"
 module load python/3.10.18
 source "$venv/bin/activate"
 
-export XDG_CACHE_HOME=/tmp/gdx888_cache
+export XDG_CACHE_HOME=/tmp/wzp568_cache
 mkdir -p "$XDG_CACHE_HOME"
 export MPLBACKEND=Agg
 
@@ -50,7 +50,7 @@ dataset_key="${DATASET_KEY:-gbif_test}"
 for run in "${runs[@]}"; do
 
   analysis_dir="$results_root/$run"
-  output_dir="$results_root/plot_results/plants/$run"
+  output_dir="$results_root/plot_results/insects/$run"
   predictions="$analysis_dir/${dataset_key}_species_all_predictions.csv"
 
   echo "========================================"
