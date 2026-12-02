@@ -16,6 +16,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.plotting import ModelPlotter
 from modeling.plotting.performance_heatmap import (
+    dataset_display_name,
     main as performance_heatmap_main,
     reconstruct_ip102_performance,
 )
@@ -99,6 +100,10 @@ class PerformanceHeatmapTest(unittest.TestCase):
             self.assertEqual(len(figures), 1)
             ax = figures[0].axes[0]
             self.assertEqual(
+                ax.get_title(),
+                "Hierarchical performance on IP102 (resize): Vanilla single",
+            )
+            self.assertEqual(
                 [label.get_text() for label in ax.get_yticklabels()],
                 ["All species", "Unseen X", "Unseen Y"],
             )
@@ -116,6 +121,9 @@ class PerformanceHeatmapTest(unittest.TestCase):
                 reconstruct_ip102_performance(
                     run_dir, dataset, manifest, hierarchy, tree
                 )
+
+    def test_ip102_dataset_name_is_always_capitalized(self):
+        self.assertEqual(dataset_display_name("ip102_pad_test"), "IP102 pad test")
 
     def test_cli_reads_raw_species_performance_when_mode_is_omitted(self):
         with tempfile.TemporaryDirectory() as tmp:
