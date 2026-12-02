@@ -1,7 +1,7 @@
 #!/bin/bash
-#SBATCH --job-name=gbif_model_analysis
-#SBATCH --output=/home/wzp568/logs/gbif_model_analysis_%j.out
-#SBATCH --error=/home/wzp568/logs/gbif_model_analysis_%j.err
+#SBATCH --job-name=gbif_model_analysis_extended
+#SBATCH --output=gbif_model_analysis_extended_%j.out
+#SBATCH --error=gbif_model_analysis_extended_%j.err
 #SBATCH --time=10:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=12G
@@ -10,11 +10,11 @@
 
 set -euo pipefail
 
-cd /home/wzp568/Speciale
+cd /home/gdx888/Speciale
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
-results_root=/home/wzp568/insects/analysis_results
+results_root=/home/gdx888/plants/analysis_results
 required_files=(
   gbif_test_species_all_predictions.csv
   gbif_test_species_misclassifications.csv
@@ -66,7 +66,7 @@ analyze_if_missing() {
     fi
     python -u src/modeling/runners/ca_runner.py \
       --environment hendrix \
-      --domain insects \
+      --domain plants \
       --num_workers 4 \
       --run-id "$run_id" \
       --skip-training \
@@ -76,7 +76,7 @@ analyze_if_missing() {
   else
     python -u src/modeling/runners/vanilla_single_runner.py \
       --environment hendrix \
-      --domain insects \
+      --domain plants \
       --model "$model_type" \
       --num_workers 4 \
       --run-id "$run_id" \
