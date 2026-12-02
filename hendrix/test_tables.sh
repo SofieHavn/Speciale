@@ -22,7 +22,7 @@ echo "Node: $(hostname)"
     --results_dir /home/wzp568/insects/analysis_results \
     --output_dir /home/wzp568/insects/analysis_results/plots/insects \
     --domain insects \
-    --dataset test \
+    --dataset gbif_test \
     --gbif-model-run-ids 100_epochs small_100_epochs spicy_100_epochs ca_a0.25_b0.75 \
     --gbif-models vanilla_single vanilla_single_small simple_hierarchical consistency_aware \
     --disable-test-time-ensemble True \
