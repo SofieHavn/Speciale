@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from modeling.plotting.plotting import ModelPlotter
 from modeling.runners.plot_results_runner import (
     build_single_species_prediction_counts,
+    dataset_label_for_key,
     species_example_images,
 )
 
@@ -56,6 +57,7 @@ def main():
                 f"{species.lower().replace(' ', '_')}.png"
             ),
             example_images=species_example_images(correct, mistakes, class_id),
+            dataset_label=dataset_label_for_key(args.dataset_key),
         )
         print(f"Saved {path}")
 
