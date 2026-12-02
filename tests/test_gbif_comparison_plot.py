@@ -155,6 +155,93 @@ class GBIFComparisonPlotTest(unittest.TestCase):
         self.assertNotIn("Dataset could not be inferred", result.stdout)
         self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
 
+    def test_cli_selects_first_known_misclassification_for_species(self):
+        mistakes_path = self.root / "bjerge_pad_test_species_misclassifications.csv"
+        references_path = self.root / "reference.csv"
+        output = self.root / "species.png"
+        pd.concat([
+            pd.DataFrame([{
+                "image_path": self.selected, "true_species": "Species A",
+                "predicted_species": "<UNK>",
+            }]),
+            self.mistakes,
+        ]).to_csv(mistakes_path, index=False)
+        self.references.to_csv(references_path, index=False)
+        script = Path(__file__).resolve().parents[1] / "src/modeling/plotting/plotting.py"
+        result = subprocess.run(
+            [
+                sys.executable, str(script), "--misclassifications", str(mistakes_path),
+                "--gbif_reference_csv", str(references_path), "--species", "Species A",
+                "--output", str(output),
+            ],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "MPLBACKEND": "Agg"},
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(self.other, result.stdout)
+        self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+        missing = subprocess.run(
+            [
+                sys.executable, str(script), "--misclassifications", str(mistakes_path),
+                "--gbif_reference_csv", str(references_path), "--species", "Missing",
+                "--output", str(output),
+            ],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "MPLBACKEND": "Agg"},
+        )
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("No known-species misclassification found for: Missing", missing.stderr)
+
+    def test_comparison_job_passes_species_and_optional_run(self):
+        project = self.root / "Speciale"
+        project.mkdir()
+        activate = self.root / ".venv/bin/activate"
+        activate.parent.mkdir(parents=True)
+        activate.write_text("")
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        for name, content in (
+            ("module", "#!/bin/sh\nexit 0\n"),
+            ("python", "#!/bin/sh\nprintf '%s\\n' \"$@\"\n"),
+        ):
+            executable = bin_dir / name
+            executable.write_text(content)
+            executable.chmod(0o755)
+        source = Path(__file__).resolve().parents[1] / "hendrix/comparison.sh"
+        script = self.root / "comparison.sh"
+        script.write_text(
+            source.read_text().replace(
+                "home_dir=/home/wzp568", f'home_dir="{self.root}"'
+            )
+        )
+        env = {**os.environ, "PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}"}
+        for extra, expected_run in (
+            ([], "consistency_aware/ca_a0.25_b0.75/raw"),
+            (["vanilla_single/100_epochs"], "vanilla_single/100_epochs"),
+        ):
+            with self.subTest(extra=extra):
+                result = subprocess.run(
+                    ["bash", str(script), "bjerge", "--species", "Bombus terrestris", *extra],
+                    capture_output=True, text=True, env=env,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("--species\nBombus terrestris\n", result.stdout)
+                self.assertIn(
+                    f"/{expected_run}/bjerge_pad_test_species_misclassifications.csv",
+                    result.stdout,
+                )
+                self.assertIn("bjerge_species_Bombus_terrestris_gbif_comparison.png", result.stdout)
+
+        missing = subprocess.run(
+            ["bash", str(script), "bjerge", "--species"],
+            capture_output=True, text=True, env=env,
+        )
+        self.assertNotEqual(missing.returncode, 0)
+        self.assertIn("Species mode requires", missing.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

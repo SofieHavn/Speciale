@@ -9,8 +9,9 @@
 
 set -euo pipefail
 
-if [[ $# -lt 2 || $# -gt 3 ]]; then
+if [[ $# -lt 2 || $# -gt 4 ]]; then
   echo 'Usage: sbatch hendrix/comparison.sh <ip102|cnw|bjerge> <image_path> [model/run[/mode]]' >&2
+  echo '   or: sbatch hendrix/comparison.sh <ip102|cnw|bjerge> --species "Species name" [model/run[/mode]]' >&2
   echo '   or: sbatch hendrix/comparison.sh cnw <matches_with_source_labels.csv> <row_index>' >&2
   exit 2
 fi
@@ -46,7 +47,16 @@ esac
 
 matches_csv=""
 row_index=""
-if [[ "$image_input" == *.csv ]]; then
+species_name=""
+if [[ "$image_input" == --species ]]; then
+  if [[ $# -lt 3 || $# -gt 4 || ! "$3" =~ [^[:space:]] ]]; then
+    echo 'Species mode requires: <dataset> --species "Species name" [model/run[/mode]]' >&2
+    exit 2
+  fi
+  species_name="$3"
+  model_run="${4:-$default_run}"
+  image_name="species_${species_name//[^[:alnum:]_-]/_}"
+elif [[ "$image_input" == *.csv ]]; then
   if [[ "$dataset" != cnw || $# -ne 3 ]]; then
     echo 'CSV-row mode requires: cnw <matches_with_source_labels.csv> <row_index>' >&2
     exit 2
@@ -69,6 +79,15 @@ else
   fi
   image_path="$image_input"
   model_run="${3:-$default_run}"
+  image_name="${image_path##*/}"
+  image_name="${image_name%.*}"
+  if [[ -z "$image_name" ]]; then
+    echo "Image path must include a filename: $image_path" >&2
+    exit 2
+  fi
+fi
+
+if [[ -z "$matches_csv" ]]; then
   case "$model_run" in
     /*|..|../*|*/..|*/../*|*//*|*/)
       echo "Model run must be a relative model/run path: $model_run" >&2
@@ -77,12 +96,6 @@ else
   esac
   if [[ "$model_run" != */* ]]; then
     echo "Model run must include a model and run ID: $model_run" >&2
-    exit 2
-  fi
-  image_name="${image_path##*/}"
-  image_name="${image_name%.*}"
-  if [[ -z "$image_name" ]]; then
-    echo "Image path must include a filename: $image_path" >&2
     exit 2
   fi
 fi
@@ -106,8 +119,12 @@ if [[ -n "$matches_csv" ]]; then
 else
   plot_args+=(
     --misclassifications "$results_dir/$model_run/${dataset_key}_species_misclassifications.csv"
-    --image_path "$image_path"
   )
+  if [[ -n "$species_name" ]]; then
+    plot_args+=(--species "$species_name")
+  else
+    plot_args+=(--image_path "$image_path")
+  fi
 fi
 
 python src/modeling/plotting/plotting.py "${plot_args[@]}"
