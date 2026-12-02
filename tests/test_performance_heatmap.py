@@ -169,6 +169,10 @@ class PerformanceHeatmapTest(unittest.TestCase):
                     dataset_display_name(f"ip102_{variant}_test"), f"IP102 ({variant})"
                 )
 
+    def test_bjerge_heatmap_titles_use_tl(self):
+        self.assertEqual(dataset_display_name("bjerge_pad_test"), "TL (pad)")
+        self.assertEqual(dataset_display_name("bjerge_resize_test"), "TL (resize)")
+
     def test_cli_reads_raw_species_performance_when_mode_is_omitted(self):
         with tempfile.TemporaryDirectory() as tmp:
             results_dir = Path(tmp)

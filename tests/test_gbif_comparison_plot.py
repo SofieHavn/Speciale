@@ -81,7 +81,7 @@ class GBIFComparisonPlotTest(unittest.TestCase):
 
     def test_dataset_titles_change_dynamically(self):
         close = plt.close
-        for dataset, display_name in (("cnw", "CNW"), ("bjerge_resize_test", "Bjerge")):
+        for dataset, display_name in (("cnw", "CNW"), ("bjerge_resize_test", "TL")):
             with self.subTest(dataset=dataset):
                 figures = []
 

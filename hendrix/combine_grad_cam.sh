@@ -142,7 +142,7 @@ for panel in "${PANELS[@]}"; do
             dataset_label="GBIF test"
             ;;
         bjerge)
-            dataset_label="Bjerge test"
+            dataset_label="TL test"
             ;;
         ip102)
             dataset_label="IP102 test"

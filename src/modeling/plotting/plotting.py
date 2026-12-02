@@ -19,6 +19,19 @@ if str(PROJECT_SRC) not in sys.path:
 from config import COLOR_PALETTE
 
 
+CORRECT_GENUS_OTHER_ERRORS = "Correct genus: other errors"
+OTHER_ERRORS = "Other errors"
+
+
+def prediction_matches_genus(prediction, true_species):
+    target_parts = true_species.split()
+    prediction_parts = prediction.removeprefix("Correct: ").split()
+    return bool(target_parts) and (
+        prediction == CORRECT_GENUS_OTHER_ERRORS
+        or bool(prediction_parts) and prediction_parts[0] == target_parts[0]
+    )
+
+
 def _exclude_unknown_species(dataframe, columns, id_to_name=None):
     filtered = dataframe
     for column in columns:
@@ -47,7 +60,7 @@ def _exclude_unknown_species(dataframe, columns, id_to_name=None):
 
 
 def _dataset_display_name(dataset):
-    names = {"ip102": "IP102", "cnw": "CNW", "bjerge": "Bjerge", "gbif": "GBIF"}
+    names = {"ip102": "IP102", "cnw": "CNW", "bjerge": "TL", "gbif": "GBIF"}
     return names.get(dataset.lower().split("_", 1)[0], dataset)
 
 
@@ -526,14 +539,19 @@ class ModelPlotter:
             .astype(int)
             .to_dict()
         )
-        target_genus = true_species.split()[0] if true_species.split() else ""
-
-        def _genus_of(label):
-            parts = str(label).removeprefix("Correct: ").split()
-            return parts[0] if parts else ""
-
         def _is_correct_genus(label):
-            return bool(target_genus) and _genus_of(label) == target_genus
+            return prediction_matches_genus(label, true_species)
+
+        def _error_order(label):
+            if label == CORRECT_GENUS_OTHER_ERRORS:
+                group = 1
+            elif _is_correct_genus(label):
+                group = 0
+            elif label == OTHER_ERRORS:
+                group = 3
+            else:
+                group = 2
+            return group, -count_by_label[label], label.casefold()
 
         correct_labels = [
             label
@@ -546,9 +564,7 @@ class ModelPlotter:
                 for label in prediction_counts["predicted_species"]
                 if not label.startswith("Correct:")
             ),
-            key=lambda label: (
-                not _is_correct_genus(label), -count_by_label[label], label.casefold()
-            ),
+            key=_error_order,
         )
         labels = correct_labels + error_labels
         counts = [count_by_label[label] for label in labels]

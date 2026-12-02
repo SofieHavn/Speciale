@@ -6,7 +6,12 @@ import pandas as pd
 
 sys.path.append(str(Path(__file__).resolve().parents[2]))
 
-from modeling.plotting.plotting import ModelPlotter
+from modeling.plotting.plotting import (
+    CORRECT_GENUS_OTHER_ERRORS,
+    OTHER_ERRORS,
+    ModelPlotter,
+    prediction_matches_genus,
+)
 from modeling.plotting.tables import (
     TEST_DATASET_LABELS,
     TEST_HISTORY_KEYS,
@@ -76,13 +81,28 @@ def build_single_species_prediction_counts(
             .size()
             .rename("count")
             .reset_index()
-            .sort_values("count", ascending=False)
+            .sort_values("count", ascending=False, kind="stable")
         )
-        for _, prediction in predicted_counts.iterrows():
+        other_counts = {CORRECT_GENUS_OTHER_ERRORS: 0, OTHER_ERRORS: 0}
+        for index, (_, prediction) in enumerate(predicted_counts.iterrows()):
             label = prediction["predicted_species"]
             if pd.isna(label):
                 label = f"Class {int(prediction['predicted_class_id'])}"
-            counts.append({"predicted_species": str(label), "count": int(prediction["count"])})
+            label = str(label)
+            count = int(prediction["count"])
+            if index < 12:
+                counts.append({"predicted_species": label, "count": count})
+            else:
+                group = (
+                    CORRECT_GENUS_OTHER_ERRORS
+                    if prediction_matches_genus(label, species_name)
+                    else OTHER_ERRORS
+                )
+                other_counts[group] += count
+        counts.extend(
+            {"predicted_species": label, "count": count}
+            for label, count in other_counts.items() if count
+        )
 
     return pd.DataFrame(counts)
 

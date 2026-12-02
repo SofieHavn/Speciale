@@ -11,8 +11,9 @@ from modeling.result_paths import add_ca_prediction_mode_argument, resolve_ca_re
 CLASS_LEVELS = ("order", "family", "genus", "species")
 CA_LOSS_WEIGHTS_HEADER = r"$\alpha_{loss}$ / $\beta_{loss}$"
 TEST_DATASET_LABELS = {
-	"bjerge_pad": "Bjerge (pad)",
-	"bjerge_resize": "Bjerge (resize)",
+	"bjerge": "TL test",
+	"bjerge_pad": "TL (pad)",
+	"bjerge_resize": "TL (resize)",
 	"cnw_pad": "CNW (pad)",
 	"cnw_discard": "CNW (discard)",
 	"cnw_resize": "CNW (resize)",
@@ -22,7 +23,7 @@ TEST_DATASET_LABELS = {
 	"ip102_resize": "IP102 (resize)",
 }
 VALIDATION_SUBSET_LABELS = {
-	"bjerge_species": "Validation subset: Bjerge species",
+	"bjerge_species": "Validation subset: TL species",
 }
 METRIC_COLUMNS = (
 	"loss",

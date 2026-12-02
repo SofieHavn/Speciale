@@ -17,6 +17,11 @@ from PIL import Image, ImageChops
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.plotting import ModelPlotter
 from modeling.plotting.circle_diagram import main as circle_diagram_main
+from modeling.plotting.tables import (
+    _dataset_history,
+    create_comparison_table,
+    create_evaluation_table,
+)
 from config import COLOR_PALETTE
 from modeling.runners.plot_results_runner import (
     build_single_species_prediction_counts,
@@ -26,6 +31,53 @@ from modeling.runners.plot_results_runner import (
 
 
 class SpeciesPredictionPlotTest(unittest.TestCase):
+    def test_tail_errors_are_grouped_by_genus_after_top_twelve(self):
+        performance = pd.DataFrame([
+            {"class_id": 1, "class_name": "Bombus terrestris", "support": 61}
+        ])
+        predictions = [
+            (2, "Bombus hortorum", 9),
+            (3, "Bombus lucorum", 7),
+            *[(class_id, f"Genus{class_id} species", 3) for class_id in range(4, 14)],
+            (14, "Bombus rarus", 1),
+            (15, "Bombus minor", 1),
+            *[(class_id, f"Genus{class_id} species", 1) for class_id in range(16, 21)],
+        ]
+        mistakes = pd.DataFrame([
+            {"true_class_id": 1, "predicted_class_id": class_id, "predicted_species": label}
+            for class_id, label, count in predictions
+            for _ in range(count)
+        ])
+        counts = build_single_species_prediction_counts(
+            performance, mistakes, "Bombus terrestris"
+        )
+        by_label = counts.set_index("predicted_species")["count"].to_dict()
+        self.assertEqual(len(by_label), 15)
+        self.assertEqual(by_label["Correct genus: other errors"], 2)
+        self.assertEqual(by_label["Other errors"], 5)
+        self.assertEqual(sum(by_label.values()), 61)
+
+        figures = []
+        close = plt.close
+
+        def capture_figure(fig):
+            figures.append(fig)
+            close(fig)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
+            ModelPlotter(tmp).plot_species_prediction_donut(counts, "Bombus terrestris")
+        ax, _, legend_axis = figures[0].axes
+        labels = [
+            text.get_text().rsplit(": ", 1)[0]
+            for text in legend_axis.get_legend().get_texts()
+        ]
+        self.assertEqual(labels[:4], [
+            "Correct: Bombus terrestris", "Bombus hortorum", "Bombus lucorum",
+            "Correct genus: other errors",
+        ])
+        self.assertEqual(labels[-1], "Other errors")
+        self.assertIn("61 images\nGenus 43%", [text.get_text() for text in ax.texts])
+
     def test_dataset_subtitle_and_bottom_margin(self):
         counts = pd.DataFrame([
             {"predicted_species": "Correct: Bombus terrestris", "count": 3},
@@ -40,7 +92,7 @@ class SpeciesPredictionPlotTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
             output = ModelPlotter(tmp).plot_species_prediction_donut(
-                counts, "Bombus terrestris", dataset_label="Bjerge (pad)"
+                counts, "Bombus terrestris", dataset_label="TL (pad)"
             )
             with Image.open(output) as image:
                 image = image.convert("RGB")
@@ -48,14 +100,14 @@ class SpeciesPredictionPlotTest(unittest.TestCase):
                     image, Image.new("RGB", image.size, "white")
                 ).getbbox()
                 self.assertLessEqual(image.height - bounds[3], 40)
-        self.assertIn("Bjerge (pad)", [
+        self.assertIn("TL (pad)", [
             text.get_text() for text in figures[0].axes[0].texts
         ])
 
     def test_test_dataset_labels(self):
         for key, expected in (
             ("gbif_test", "GBIF test"),
-            ("bjerge_pad_test", "Bjerge (pad)"),
+            ("bjerge_pad_test", "TL (pad)"),
             ("ip102_discard_test", "IP102 (discard)"),
         ):
             with self.subTest(key=key):
@@ -66,7 +118,7 @@ class SpeciesPredictionPlotTest(unittest.TestCase):
             root = Path(tmp)
             for key, expected in (
                 ("gbif_test", "GBIF test"),
-                ("bjerge_pad_test", "Bjerge (pad)"),
+                ("bjerge_pad_test", "TL (pad)"),
             ):
                 pd.DataFrame([
                     {"class_id": 1, "class_name": "Bombus terrestris", "support": 1}
@@ -86,6 +138,33 @@ class SpeciesPredictionPlotTest(unittest.TestCase):
                 ) as plot:
                     circle_diagram_main()
                     self.assertEqual(plot.call_args.kwargs["dataset_label"], expected)
+
+    def test_evaluation_tables_use_tl_for_bjerge_keys(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in (
+                "test_history_bjerge.csv",
+                "test_history_bjerge_pad.csv",
+                "test_history_bjerge_resize.csv",
+                "val_subset_history_bjerge_species.csv",
+                "test_subset_history_bjerge_species.csv",
+            ):
+                pd.DataFrame([{"species_acc": 0.5}]).to_csv(root / name, index=False)
+            output_paths = [
+                create_evaluation_table(root, root),
+                create_comparison_table([("model", "run", root)], root, "insects"),
+            ]
+            for output in output_paths:
+                text = output.read_text()
+                self.assertIn("TL (pad)", text)
+                self.assertIn("TL (resize)", text)
+                self.assertIn("TL test", text)
+                self.assertIn("Validation subset: TL species", text)
+                self.assertNotIn("Bjerge", text)
+            self.assertEqual(
+                _dataset_history("bjerge_pad_test"),
+                ("test_history_bjerge_pad.csv", "TL (pad) test"),
+            )
 
     def test_donut_sorts_classes_before_assigning_colors(self):
         counts = pd.DataFrame([
