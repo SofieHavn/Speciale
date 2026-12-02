@@ -2,11 +2,11 @@
 #SBATCH --job-name=vanilla_single
 #SBATCH --output=vanilla_single_%j.out
 #SBATCH --error=vanilla_single_%j.err
-#SBATCH --time=48:00:00
+#SBATCH --time=05:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --partition=gpu
-#SBATCH --gres=gpu:a100:1
+#SBATCH --gres=gpu:titanrtx:1
 
 cd /home/gdx888/Speciale
 
@@ -16,9 +16,9 @@ source .venv/bin/activate
 python -u src/modeling/runners/vanilla_single_runner.py \
     --environment hendrix \
     --domain plants \
-    --model spicy \
+    --model vanilla \
     --skip_training \
-    --run-id spicy_100_epochs \
+    --run-id vanilla_100_epochs \
     --analyze \
     --test 
 
