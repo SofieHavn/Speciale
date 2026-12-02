@@ -170,7 +170,7 @@ if [[ -n "${SPECIES_FILE:-}" ]]; then
 
       --cnw_manifest "${CNW_MANIFEST:-$data_dir/prepared_data_cnw.csv}"
 
-      --cnw_hierarchy "${CNW_HIERARCHY:-$project_dir/data/cnw/cnw_hierarchy_label.csv}"
+      --cnw_hierarchy "${CNW_HIERARCHY:-$project_dir/data/cnw/cnw_hierarchy_label_crop_or_weed.csv}"
 
       --prediction_tree "${PREDICTION_TREE:-$data_dir/prediction_tree.json}"
 
