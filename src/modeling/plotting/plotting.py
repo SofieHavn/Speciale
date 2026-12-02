@@ -1480,6 +1480,11 @@ def main():
         help="Exact misclassified image path from the CSV; plots only that image.",
     )
     parser.add_argument(
+        "--species",
+        default=None,
+        help="Select the first known-species misclassification for this true species.",
+    )
+    parser.add_argument(
         "--image_csv",
         type=Path,
         default=None,
@@ -1494,6 +1499,13 @@ def main():
     args = parser.parse_args()
     if (args.misclassifications is None) == (args.matches_csv is None):
         parser.error("Provide exactly one of --misclassifications or --matches_csv.")
+    if args.species is not None and (
+        args.matches_csv is not None or args.image_path is not None
+        or args.image_csv is not None or args.row_index is not None
+    ):
+        parser.error("--species cannot be combined with image or CSV-row selection.")
+    if args.species is not None and not args.species.strip():
+        parser.error("--species must not be empty.")
 
     image_bbox = None
     if args.matches_csv is not None:
@@ -1573,7 +1585,7 @@ def main():
         parser.error("--row_index requires --image_csv or --matches_csv.")
 
     dataset_name = args.dataset
-    if args.image_path is not None and dataset_name is None:
+    if (args.image_path is not None or args.species is not None) and dataset_name is None:
         input_path = args.matches_csv or args.misclassifications
         prefix = input_path.name.split("_", 1)[0].lower()
         if prefix in {"ip102", "cnw", "bjerge", "gbif"}:
@@ -1592,6 +1604,23 @@ def main():
 
     if args.matches_csv is None:
         misclassifications = pd.read_csv(args.misclassifications)
+    if args.species is not None:
+        selected = _exclude_unknown_species(
+            misclassifications, ("true_species", "predicted_species")
+        )
+        selected = selected.loc[
+            selected["true_species"].astype("string").str.strip() == args.species.strip()
+        ]
+        if selected.empty:
+            raise ValueError(
+                f"No known-species misclassification found for: {args.species.strip()}"
+            )
+        misclassifications = selected.iloc[[0]].copy()
+        selected_path = misclassifications.iloc[0]["image_path"]
+        if pd.isna(selected_path) or not str(selected_path).strip():
+            raise ValueError(f"Selected misclassification has no image path: {args.species.strip()}")
+        args.image_path = str(selected_path)
+        print(f"Selected misclassified image: {args.image_path}")
     gbif_reference = pd.read_csv(args.gbif_reference_csv)
     output_path = args.output.resolve()
     plotter = ModelPlotter(output_path.parent, domain=args.domain)
