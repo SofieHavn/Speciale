@@ -18,6 +18,7 @@ class ModelAnalyzer:
         self.targets = {level: [] for level in self.levels}
         self.confidences = {level: [] for level in self.levels}
         self.prediction_distribution_histograms = {}
+        self.logit_distributions = {}
 
     def update_prediction_distribution_histograms(self, histograms):
         for key, counts in histograms.items():
@@ -225,6 +226,44 @@ class ModelAnalyzer:
             },
 
         }
+    def update_logit_distributions(self, distributions):
+        for level, sources in distributions.items():
+
+            if level not in self.logit_distributions:
+                self.logit_distributions[level] = {}
+
+            for source, logits in sources.items():
+
+                if source not in self.logit_distributions[level]:
+                    self.logit_distributions[level][source] = []
+
+                self.logit_distributions[level][source].append(
+                    logits.detach().cpu()
+                )
+    def save_logit_distributions(self, output_dir, dataset_key):
+        for level, sources in self.logit_distributions.items():
+
+            arrays = {
+                source: torch.cat(batches, dim=0).numpy()
+                for source, batches in sources.items()
+            }
+
+            arrays["targets"] = torch.cat(
+                self.targets[level]
+            ).numpy()
+
+            arrays["dataset_index"] = np.arange(
+                len(arrays["targets"])
+            )
+
+            output_path = (
+                output_dir
+                / f"{dataset_key}_{level}_ca_logits.npz"
+            )
+
+            np.savez_compressed(output_path, **arrays)
+
+            print(f"Saved logits: {output_path}")
 
     def save(self, results, mappings, output_dir, dataset_key):         
         # Print and save macro F1 summary
@@ -295,28 +334,12 @@ class ModelAnalyzer:
                 index=False
             )
 
-        if self.prediction_distribution_histograms:
-            histogram_rows = []
-            for (level, source, temperature), counts in sorted(
-                self.prediction_distribution_histograms.items()
-            ):
-                total = int(counts.sum())
-                for bin_index, count in enumerate(counts):
-                    histogram_rows.append(
-                        {
-                            "level": level,
-                            "source": source,
-                            "temperature": temperature,
-                            "bin_left": bin_index / len(counts),
-                            "bin_right": (bin_index + 1) / len(counts),
-                            "count": int(count),
-                            "fraction": count / total if total else 0.0,
-                        }
-                    )
-            pd.DataFrame(histogram_rows).to_csv(
-                output_dir
-                / f"{dataset_key}_ca_prediction_confidence_distributions.csv",
-                index=False,
+        if self.logit_distributions:
+            self.save_logit_distributions(
+                output_dir,
+                dataset_key,
             )
+
+        
         
         print(f"\nAnalysis for {dataset_key} saved to: {output_dir}")
