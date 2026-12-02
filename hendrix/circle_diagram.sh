@@ -53,3 +53,4 @@ if [[ $# -gt 0 ]]; then
 fi
 
 python -u src/modeling/plotting/circle_diagram.py "${plot_args[@]}"
+
