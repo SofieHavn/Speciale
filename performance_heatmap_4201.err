@@ -1,6 +1,0 @@
-Traceback (most recent call last):
-  File "/home/wzp568/Speciale/src/modeling/plotting/performance_heatmap.py", line 177, in <module>
-    main()
-  File "/home/wzp568/Speciale/src/modeling/plotting/performance_heatmap.py", line 118, in main
-    raise FileNotFoundError(f"Missing species performance: {performance_path}")
-FileNotFoundError: Missing species performance: /home/wzp568/insects/analysis_results/simple_hierarchical/spicy_100_epochs/ip102_resize_test_species_performance.csv
