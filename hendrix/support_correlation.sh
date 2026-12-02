@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=support_correlation
-#SBATCH --output=/home/wzp568/logs/support_correlation_%j.out
-#SBATCH --error=/home/wzp568/logs/support_correlation_%j.err
+#SBATCH --output=support_correlation_%j.out
+#SBATCH --error=support_correlation_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
@@ -28,7 +28,12 @@ if [[ "$domain" == "insects" || "$domain" == "plants" ]]; then
       project_dir=/home/gdx888/Speciale
       venv=/home/gdx888/Speciale/.venv
       data_dir=/home/gdx888/plants
-      default_runs=(vanilla_single/vanilla_100_epochs)
+      default_runs=(
+        vanilla_single/vanilla_100_epochs
+        vanilla_single_small/small_100_epochs
+        simple_hierarchical/spicy_100_epochs
+        consistency_aware/ca_a0.25_b0.75/raw
+      )
       ;;
   esac
   runs=("$@")

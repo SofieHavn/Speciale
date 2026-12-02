@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=plant_taxonomy
-#SBATCH --output=/home/gdx888/logs/plant_taxonomy_%j.out
-#SBATCH --error=/home/gdx888/logs/plant_taxonomy_%j.err
+#SBATCH --output=plant_taxonomy_%j.out
+#SBATCH --error=plant_taxonomy_%j.err
 #SBATCH --time=00:30:00
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=4G
