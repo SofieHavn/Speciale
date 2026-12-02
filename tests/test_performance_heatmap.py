@@ -123,7 +123,11 @@ class PerformanceHeatmapTest(unittest.TestCase):
                 )
 
     def test_ip102_dataset_name_is_always_capitalized(self):
-        self.assertEqual(dataset_display_name("ip102_pad_test"), "IP102 pad test")
+        for variant in ("pad", "resize", "discard"):
+            with self.subTest(variant=variant):
+                self.assertEqual(
+                    dataset_display_name(f"ip102_{variant}_test"), f"IP102 ({variant})"
+                )
 
     def test_cli_reads_raw_species_performance_when_mode_is_omitted(self):
         with tempfile.TemporaryDirectory() as tmp:
