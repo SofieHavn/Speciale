@@ -8,6 +8,8 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from modeling.plotting.plotting import ModelPlotter
 from modeling.plotting.tables import (
+    TEST_DATASET_LABELS,
+    TEST_HISTORY_KEYS,
     create_comparison_table,
     create_gbif_model_comparison_table,
     generate_latex_tables,
@@ -48,11 +50,15 @@ def find_run_directories(results_root, run_ids, disable_test_time_ensemble=None)
     return run_directories
 
 
+def dataset_label_for_key(dataset_key):
+    key = TEST_HISTORY_KEYS.get(dataset_key, dataset_key.removesuffix("_test"))
+    return TEST_DATASET_LABELS.get(key, dataset_key.replace("_", " "))
+
+
 def build_single_species_prediction_counts(
     hardest_species,
     mistakes,
     species_name,
-    top_n=8,
 ):
     selected = hardest_species.loc[hardest_species["class_name"] == species_name]
     if selected.empty:
@@ -72,15 +78,11 @@ def build_single_species_prediction_counts(
             .reset_index()
             .sort_values("count", ascending=False)
         )
-        for _, prediction in predicted_counts.head(top_n).iterrows():
+        for _, prediction in predicted_counts.iterrows():
             label = prediction["predicted_species"]
             if pd.isna(label):
                 label = f"Class {int(prediction['predicted_class_id'])}"
             counts.append({"predicted_species": str(label), "count": int(prediction["count"])})
-
-        other_errors = int(predicted_counts.iloc[top_n:]["count"].sum())
-        if other_errors:
-            counts.append({"predicted_species": "Other errors", "count": other_errors})
 
     return pd.DataFrame(counts)
 
@@ -328,6 +330,7 @@ def main():
                     example_images=species_example_images(
                         correct_examples, mistakes, class_id
                     ),
+                    dataset_label=dataset_label_for_key(args.dataset_key),
                 )
             )
 

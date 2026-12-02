@@ -10,15 +10,154 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.colors import to_rgba
 import pandas as pd
-from PIL import Image
+from PIL import Image, ImageChops
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.plotting import ModelPlotter
-from modeling.runners.plot_results_runner import species_example_images
+from modeling.plotting.circle_diagram import main as circle_diagram_main
+from config import COLOR_PALETTE
+from modeling.runners.plot_results_runner import (
+    build_single_species_prediction_counts,
+    dataset_label_for_key,
+    species_example_images,
+)
 
 
 class SpeciesPredictionPlotTest(unittest.TestCase):
+    def test_dataset_subtitle_and_bottom_margin(self):
+        counts = pd.DataFrame([
+            {"predicted_species": "Correct: Bombus terrestris", "count": 3},
+            {"predicted_species": "Bombus lucorum", "count": 1},
+        ])
+        figures = []
+        close = plt.close
+
+        def capture_figure(fig):
+            figures.append(fig)
+            close(fig)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
+            output = ModelPlotter(tmp).plot_species_prediction_donut(
+                counts, "Bombus terrestris", dataset_label="Bjerge (pad)"
+            )
+            with Image.open(output) as image:
+                image = image.convert("RGB")
+                bounds = ImageChops.difference(
+                    image, Image.new("RGB", image.size, "white")
+                ).getbbox()
+                self.assertLessEqual(image.height - bounds[3], 40)
+        self.assertIn("Bjerge (pad)", [
+            text.get_text() for text in figures[0].axes[0].texts
+        ])
+
+    def test_test_dataset_labels(self):
+        for key, expected in (
+            ("gbif_test", "GBIF test"),
+            ("bjerge_pad_test", "Bjerge (pad)"),
+            ("ip102_discard_test", "IP102 (discard)"),
+        ):
+            with self.subTest(key=key):
+                self.assertEqual(dataset_label_for_key(key), expected)
+
+    def test_circle_cli_passes_dataset_subtitle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for key, expected in (
+                ("gbif_test", "GBIF test"),
+                ("bjerge_pad_test", "Bjerge (pad)"),
+            ):
+                pd.DataFrame([
+                    {"class_id": 1, "class_name": "Bombus terrestris", "support": 1}
+                ]).to_csv(root / f"{key}_species_performance.csv", index=False)
+                pd.DataFrame(columns=[
+                    "true_class_id", "predicted_class_id", "predicted_species"
+                ]).to_csv(root / f"{key}_species_misclassifications.csv", index=False)
+                pd.DataFrame([
+                    {"true_class_id": 1, "image_path": "example.jpg"}
+                ]).to_csv(root / f"{key}_species_correct_examples.csv", index=False)
+                with self.subTest(key=key), patch("sys.argv", [
+                    "circle_diagram.py", "--results_dir", str(root),
+                    "--output_dir", str(root / "plots"),
+                    "--dataset_key", key, "--species", "Bombus terrestris",
+                ]), patch.object(
+                    ModelPlotter, "plot_species_prediction_donut", return_value=root / "plot.png"
+                ) as plot:
+                    circle_diagram_main()
+                    self.assertEqual(plot.call_args.kwargs["dataset_label"], expected)
+
+    def test_donut_sorts_classes_before_assigning_colors(self):
+        counts = pd.DataFrame([
+            {"predicted_species": "Zeta species", "count": 8},
+            {"predicted_species": "Bombus z", "count": 1},
+            {"predicted_species": "Alpha species", "count": 3},
+            {"predicted_species": "Correct: Bombus terrestris", "count": 10},
+            {"predicted_species": "Bombus a", "count": 4},
+            {"predicted_species": "Omega species", "count": 6},
+        ])
+        figures = []
+        close = plt.close
+
+        def capture_figure(fig):
+            figures.append(fig)
+            close(fig)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
+            ModelPlotter(tmp).plot_species_prediction_donut(counts, "Bombus terrestris")
+
+        ax, _, legend_axis = figures[0].axes
+        labels = [
+            text.get_text().rsplit(": ", 1)[0]
+            for text in legend_axis.get_legend().get_texts()
+        ]
+        self.assertEqual(labels, [
+            "Correct: Bombus terrestris", "Bombus a", "Bombus z",
+            "Zeta species", "Omega species", "Alpha species",
+        ])
+        self.assertEqual(
+            [wedge.get_facecolor() for wedge in ax.patches[:6]],
+            [to_rgba(color) for color in [
+                COLOR_PALETTE["eval"]["correct"], *COLOR_PALETTE["teal"].values(),
+                COLOR_PALETTE["blue"]["light"], COLOR_PALETTE["blue"]["mid"],
+            ]],
+        )
+
+    def test_all_error_classes_contribute_to_genus_percentage(self):
+        performance = pd.DataFrame([
+            {"class_id": 1, "class_name": "Bombus terrestris", "support": 22}
+        ])
+        mistakes = pd.DataFrame([
+            {
+                "true_class_id": 1,
+                "predicted_class_id": class_id,
+                "predicted_species": f"Genus{class_id} species",
+            }
+            for class_id in range(2, 10)
+            for _ in range(2)
+        ] + [{
+            "true_class_id": 1, "predicted_class_id": 10,
+            "predicted_species": "Bombus lucorum",
+        }])
+        counts = build_single_species_prediction_counts(
+            performance, mistakes, "Bombus terrestris"
+        )
+        self.assertIn("Bombus lucorum", counts["predicted_species"].tolist())
+        self.assertNotIn("Other errors", counts["predicted_species"].tolist())
+
+        figures = []
+        close = plt.close
+
+        def capture_figure(fig):
+            figures.append(fig)
+            close(fig)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
+            ModelPlotter(tmp).plot_species_prediction_donut(counts, "Bombus terrestris")
+        self.assertIn("22 images\nGenus 27%", [
+            text.get_text() for text in figures[0].axes[0].texts
+        ])
+
     def test_circle_diagram_cli_for_selected_species(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
