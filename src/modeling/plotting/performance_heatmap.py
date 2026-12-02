@@ -37,8 +37,8 @@ def model_display_name(run):
 def dataset_display_name(dataset_key):
     parts = dataset_key.split("_")
     if parts[0].lower() == "ip102":
-        if parts[1:] == ["resize", "test"]:
-            return "IP102 (resize)"
+        if len(parts) == 3 and parts[1] in {"pad", "resize", "discard"} and parts[2] == "test":
+            return f"IP102 ({parts[1]})"
         return " ".join(["IP102", *parts[1:]])
     return " ".join([parts[0].upper() if len(parts[0]) <= 4 else parts[0].capitalize(), *parts[1:]])
 
@@ -150,7 +150,8 @@ def main():
         help=(
             "Run directories relative to results_dir, e.g. vanilla_single/100_epochs "
             "or consistency_aware/ca_a0.25_b0.75/raw. If the prediction mode is "
-            "omitted for a consistency-aware run, raw results are used when present."
+            "omitted for a consistency-aware run, raw results are used when present. "
+            "Runs without species performance files are skipped."
         ),
     )
     parser.add_argument("--domain", choices=["plants", "insects"], default="insects")
@@ -212,9 +213,12 @@ def main():
         performance_path = _species_performance_path(
             args.results_dir, run, args.dataset_key
         )
-        if not performance_path.is_file():
-            raise FileNotFoundError(f"Missing species performance: {performance_path}")
         performance_paths.append(performance_path)
+    if not any(path.is_file() for path in performance_paths):
+        raise FileNotFoundError(
+            "No species performance files found:\n"
+            + "\n".join(str(path) for path in performance_paths)
+        )
 
     output_dir = (
         args.output_dir
@@ -231,6 +235,12 @@ def main():
 
     plotter = ModelPlotter(output_dir, domain=args.domain)
     for index, (run, performance_path) in enumerate(zip(runs, performance_paths)):
+        if not performance_path.is_file():
+            print(
+                f"Skipped {run}: missing species performance: {performance_path}",
+                file=sys.stderr,
+            )
+            continue
         performance = pd.read_csv(performance_path)
         run_species = species
         if species is not None:
