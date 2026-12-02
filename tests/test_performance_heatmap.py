@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import sys
 import tempfile
 import unittest
@@ -14,7 +15,10 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.plotting import ModelPlotter
-from modeling.plotting.performance_heatmap import main as performance_heatmap_main
+from modeling.plotting.performance_heatmap import (
+    main as performance_heatmap_main,
+    reconstruct_ip102_performance,
+)
 
 
 def performance():
@@ -29,6 +33,90 @@ def performance():
 
 
 class PerformanceHeatmapTest(unittest.TestCase):
+    def test_cli_reconstructs_unseen_ip102_species_from_predictions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = "vanilla_single/100_epochs"
+            run_dir = root / run
+            run_dir.mkdir(parents=True)
+            dataset = "ip102_resize_test"
+            pd.DataFrame({
+                "class_name": ["A", "<UNK>"],
+                "support": [1, 2],
+                "species_accuracy": [1.0, 0.0],
+            }).to_csv(run_dir / f"{dataset}_species_performance.csv", index=False)
+            images = ["/ip102/0/a.jpg", "/ip102/1/b.jpg", "/ip102/2/c.jpg"]
+            manifest = root / "manifest.csv"
+            pd.DataFrame({"image_path": images, "label_id": [0, 1, 2]}).to_csv(
+                manifest, index=False
+            )
+            hierarchy = root / "hierarchy.csv"
+            pd.DataFrame({
+                "label_id": [0, 1, 2],
+                "species": ["A", "Unseen X", "Unseen Y"],
+                "order": ["O", "O", "O"],
+                "family": ["F", "F", "F"],
+                "genus": ["G", "G", "G"],
+            }).to_csv(hierarchy, index=False)
+            tree = root / "tree.json"
+            tree.write_text(json.dumps([[0, 0, 0, 0], [0, 0, 0, 2]]))
+            for level, correct_name in (
+                ("order", "O"), ("family", "F"), ("genus", "G"), ("species", "A")
+            ):
+                predictions = [correct_name, correct_name, correct_name]
+                ids = [0, 0, 0]
+                if level in ("family", "genus"):
+                    predictions[2] = "Other"
+                    ids[2] = 1
+                if level == "species":
+                    predictions[1] = "<UNK>"
+                    ids[1] = 2
+                pd.DataFrame({
+                    "dataset_index": [0, 1, 2],
+                    "image_path": images,
+                    "predicted_class_id": ids,
+                    f"predicted_{level}": predictions,
+                }).to_csv(run_dir / f"{dataset}_{level}_all_predictions.csv", index=False)
+            species_file = root / "species.txt"
+            species_file.write_text("Unseen X\nUnseen Y\n")
+            figures = []
+            close = plt.close
+
+            def capture(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch("sys.argv", [
+                "performance_heatmap.py", "--results_dir", str(root),
+                "--runs", run, "--dataset_key", dataset,
+                "--output_dir", str(root / "plots"),
+                "--species_file", str(species_file), "--no-support",
+                "--ip102_manifest", str(manifest), "--ip102_hierarchy", str(hierarchy),
+                "--prediction_tree", str(tree),
+            ]), patch.object(plt, "close", capture):
+                performance_heatmap_main()
+
+            self.assertEqual(len(figures), 1)
+            ax = figures[0].axes[0]
+            self.assertEqual(
+                [label.get_text() for label in ax.get_yticklabels()],
+                ["All species", "Unseen X", "Unseen Y"],
+            )
+            self.assertEqual(
+                [text.get_text() for text in ax.texts],
+                ["1.00", "0.67", "0.67", "0.33", "0.33", "0.33",
+                 "1.00", "1.00", "1.00", "0.00", "0.00", "0.00",
+                 "1.00", "0.00", "0.00", "0.00", "0.00", "1.00"],
+            )
+            genus_path = run_dir / f"{dataset}_genus_all_predictions.csv"
+            genus_predictions = pd.read_csv(genus_path)
+            genus_predictions.loc[0, "image_path"] = "/wrong.jpg"
+            genus_predictions.to_csv(genus_path, index=False)
+            with self.assertRaisesRegex(ValueError, "Prediction rows do not match"):
+                reconstruct_ip102_performance(
+                    run_dir, dataset, manifest, hierarchy, tree
+                )
+
     def test_cli_reads_raw_species_performance_when_mode_is_omitted(self):
         with tempfile.TemporaryDirectory() as tmp:
             results_dir = Path(tmp)
