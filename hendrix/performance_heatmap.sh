@@ -85,6 +85,13 @@ if [[ "$no_support" == true ]]; then
 fi
 if [[ -n "${SPECIES_FILE:-}" ]]; then
   plot_args+=(--species_file "$SPECIES_FILE")
+  if [[ "$domain" == insects && "${DATASET_KEY:-gbif_test}" == ip102_* ]]; then
+    plot_args+=(
+      --ip102_manifest "${IP102_MANIFEST:-$project_dir/../ip102/IP102_prepared_test.csv}"
+      --ip102_hierarchy "${IP102_HIERARCHY:-$project_dir/../ip102/IP102_hierarchy_all_matches.csv}"
+      --prediction_tree "${PREDICTION_TREE:-$data_dir/prediction_tree.json}"
+    )
+  fi
 elif [[ -n "${TOP_N:-}" ]]; then
   plot_args+=(--top_n "$TOP_N")
 fi

@@ -1,4 +1,5 @@
 import argparse
+import json
 from pathlib import Path
 import sys
 
@@ -51,6 +52,83 @@ def _species_performance_path(results_dir, run, dataset_key):
     return raw_path if raw_path.is_file() else path
 
 
+def reconstruct_ip102_performance(run_dir, dataset_key, manifest_path, hierarchy_path, tree_path):
+    levels = ("order", "family", "genus", "species")
+    manifest = pd.read_csv(manifest_path, usecols=["image_path", "label_id"]).drop_duplicates()
+    if manifest["image_path"].duplicated().any():
+        raise ValueError(f"IP102 manifest has conflicting labels for an image: {manifest_path}")
+    hierarchy = pd.read_csv(hierarchy_path, usecols=["label_id", *levels])
+    hierarchy = hierarchy.drop_duplicates("label_id")
+    manifest = manifest.merge(hierarchy, on="label_id", how="left", validate="many_to_one")
+
+    predictions = None
+    for level in levels:
+        path = run_dir / f"{dataset_key}_{level}_all_predictions.csv"
+        data = pd.read_csv(
+            path,
+            usecols=["dataset_index", "image_path", "predicted_class_id", f"predicted_{level}"],
+        )
+        if data["dataset_index"].isna().any() or data["dataset_index"].duplicated().any():
+            raise ValueError(f"Invalid or duplicate dataset_index in {path}")
+        if data["image_path"].isna().any() or data[f"predicted_{level}"].isna().any():
+            raise ValueError(f"Missing prediction names or image paths in {path}")
+        ids = pd.to_numeric(data["predicted_class_id"], errors="raise")
+        if ids.isna().any() or (ids < 0).any() or (ids % 1 != 0).any():
+            raise ValueError(f"Invalid predicted class IDs in {path}")
+        data["predicted_class_id"] = ids.astype(int)
+        data = data.rename(columns={"predicted_class_id": f"{level}_prediction_id"})
+        if predictions is None:
+            predictions = data
+        else:
+            predictions = predictions.merge(
+                data, on="dataset_index", how="outer", validate="one_to_one",
+                suffixes=("", "_other"), indicator=True,
+            )
+            if not predictions["_merge"].eq("both").all() or not predictions[
+                "image_path"
+            ].eq(predictions["image_path_other"]).all():
+                raise ValueError(f"Prediction rows do not match across levels: {path}")
+            predictions = predictions.drop(columns=["image_path_other", "_merge"])
+
+    predictions = predictions.merge(
+        manifest, on="image_path", how="left", validate="many_to_one"
+    )
+    if predictions[["label_id", *levels]].isna().any().any():
+        raise ValueError(
+            f"IP102 manifest or taxonomy is missing labels for predictions in {run_dir}"
+        )
+    for level in levels:
+        predictions[level] = predictions[level].astype(str).str.strip()
+        if predictions[level].eq("").any():
+            raise ValueError(f"IP102 taxonomy contains empty {level} labels in {hierarchy_path}")
+        predictions[f"{level}_accuracy"] = (
+            predictions[level] == predictions[f"predicted_{level}"].astype(str).str.strip()
+        )
+    predictions["fpa"] = predictions[
+        [f"{level}_accuracy" for level in levels]
+    ].all(axis=1)
+
+    with tree_path.open(encoding="utf-8") as file:
+        tree = json.load(file)
+    if not isinstance(tree, list) or not tree or any(
+        not isinstance(path, list) or len(path) != len(levels)
+        or any(not isinstance(value, int) or value < 0 for value in path)
+        for path in tree
+    ):
+        raise ValueError(f"Invalid prediction tree: {tree_path}")
+    valid_paths = {tuple(path) for path in tree}
+    predictions["tice"] = [
+        tuple(path) not in valid_paths
+        for path in predictions[[f"{level}_prediction_id" for level in levels]].itertuples(
+            index=False, name=None
+        )
+    ]
+    metrics = [f"{level}_accuracy" for level in levels] + ["fpa", "tice"]
+    result = predictions.groupby("species", sort=False)[metrics].mean()
+    result.insert(0, "support", predictions.groupby("species", sort=False).size())
+    return result.rename_axis("class_name").reset_index()
+
+
 def main():
     parser = argparse.ArgumentParser(
         description="Plot the hierarchical performance heatmap for each model run."
@@ -91,10 +169,26 @@ def main():
         "--model_labels", nargs="+", default=None,
         help="Display names for the runs, in order; defaults to names derived from the run path.",
     )
+    parser.add_argument(
+        "--ip102_manifest", type=Path,
+        help="IP102 image manifest used to reconstruct unseen-species metrics.",
+    )
+    parser.add_argument(
+        "--ip102_hierarchy", type=Path,
+        help="IP102 taxonomy CSV used to reconstruct unseen-species metrics.",
+    )
+    parser.add_argument(
+        "--prediction_tree", type=Path,
+        help="Model prediction tree JSON used to reconstruct TICE.",
+    )
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument(
         "--species_file", type=Path, default=None,
-        help="Text file with one species per line; rows follow the file order.",
+        help=(
+            "Text file with one species per line; rows follow the file order. "
+            "Missing IP102 species are reconstructed from per-level predictions "
+            "using --ip102_manifest, --ip102_hierarchy, and --prediction_tree."
+        ),
     )
     selection.add_argument(
         "--top_n", type=int, default=30,
@@ -142,6 +236,23 @@ def main():
             missing_species = [
                 name for name in species if name not in supported_species
             ]
+            if missing_species and args.dataset_key.startswith("ip102_"):
+                if not all((args.ip102_manifest, args.ip102_hierarchy, args.prediction_tree)):
+                    raise ValueError(
+                        "Reconstructing missing IP102 species requires --ip102_manifest, "
+                        "--ip102_hierarchy, and --prediction_tree, plus the saved "
+                        "per-level all_predictions CSVs."
+                    )
+                print(
+                    f"{run}: reconstructing IP102 species metrics from saved predictions; "
+                    "an <UNK> prediction is not an exact species match."
+                )
+                performance = reconstruct_ip102_performance(
+                    performance_path.parent, args.dataset_key, args.ip102_manifest,
+                    args.ip102_hierarchy, args.prediction_tree,
+                )
+                supported_species = set(performance["class_name"])
+                missing_species = [name for name in species if name not in supported_species]
             if missing_species:
                 print(
                     f"{run}: selected species without positive support, omitting: "
