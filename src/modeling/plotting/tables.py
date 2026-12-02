@@ -11,8 +11,9 @@ from modeling.result_paths import add_ca_prediction_mode_argument, resolve_ca_re
 CLASS_LEVELS = ("order", "family", "genus", "species")
 CA_LOSS_WEIGHTS_HEADER = r"$\alpha_{loss}$ / $\beta_{loss}$"
 TEST_DATASET_LABELS = {
-	"bjerge_pad": "Bjerge (pad)",
-	"bjerge_resize": "Bjerge (resize)",
+	"bjerge": "TL test",
+	"bjerge_pad": "TL (pad)",
+	"bjerge_resize": "TL (resize)",
 	"cnw_pad": "CNW (pad)",
 	"cnw_discard": "CNW (discard)",
 	"cnw_resize": "CNW (resize)",
@@ -22,7 +23,7 @@ TEST_DATASET_LABELS = {
 	"ip102_resize": "IP102 (resize)",
 }
 VALIDATION_SUBSET_LABELS = {
-	"bjerge_species": "Validation subset: Bjerge species",
+	"bjerge_species": "Validation subset: TL species",
 }
 METRIC_COLUMNS = (
 	"loss",
@@ -396,9 +397,13 @@ def create_gbif_model_comparison_table(
 	include_ca_loss_weights=False,
 	include_criterion=False,
 	checkpoint_dir=None,
+	datasets=None,
 ):
 	if (include_ca_loss_weights or include_criterion) and checkpoint_dir is None:
 		raise ValueError("A checkpoint directory is required to include checkpoint metadata.")
+	datasets = [dataset] if datasets is None else list(datasets)
+	if not datasets or len(datasets) != len(set(datasets)):
+		raise ValueError("Datasets must be nonempty and must not contain duplicates.")
 	model_runs = []
 	seen_runs = set()
 	for model_name, run_id, results_dir in run_directories:
@@ -415,13 +420,17 @@ def create_gbif_model_comparison_table(
 		return None
 
 	rows = []
-	is_validation = dataset == "val"
-	history_filename, dataset_set_label = _dataset_history(dataset)
+	dataset_labels = [_dataset_history(key)[1] for key in datasets]
 
 	for model_name, display_name in GBIF_MODEL_LABELS:
 		runs = [(run_id, results_dir) for name, run_id, results_dir in model_runs
 			if name == model_name]
-		for run_id, results_dir in runs:
+		for run_id, results_dir, dataset_key in (
+			(run_id, results_dir, dataset_key)
+			for run_id, results_dir in runs
+			for dataset_key in datasets
+		):
+			history_filename, dataset_set_label = _dataset_history(dataset_key)
 			csv_path = results_dir / history_filename
 			latest = {}
 			if not csv_path.is_file():
@@ -473,6 +482,7 @@ def create_gbif_model_comparison_table(
 					)
 					else display_name
 				),
+				**({"Dataset": dataset_set_label} if len(datasets) > 1 else {}),
 				**metadata,
 				**{
 					metric: latest.get(metric, pd.NA)
@@ -524,8 +534,9 @@ def create_gbif_model_comparison_table(
 			table[renamed_col] = pd.to_numeric(table[renamed_col], errors="coerce")
 	output_dir = Path(output_dir)
 	output_dir.mkdir(parents=True, exist_ok=True)
+	dataset_name = "_".join(datasets)
 	output_path = output_dir / (
-		f"{save_name}.tex" if save_name else f"{dataset}_model_comparison.tex"
+		f"{save_name}.tex" if save_name else f"{dataset_name}_model_comparison.tex"
 	)
 	
 	# Determine label suffix based on flags
@@ -542,7 +553,8 @@ def create_gbif_model_comparison_table(
 		output_path,
 		caption=(
 			f"{domain.title()}: Model evaluation metrics on the "
-			f"{dataset_set_label} set. Level metrics refers to the accuracy at that level"
+			f"{', '.join(dataset_labels)} {'set' if len(datasets) == 1 else 'sets'}. "
+			"Level metrics refers to the accuracy at that level"
 			+ (
 				f" ({ca_prediction_mode} predictions)"
 				if ca_prediction_mode and any(
@@ -551,7 +563,7 @@ def create_gbif_model_comparison_table(
 				else ""
 			)
 		),
-		label=f"tab:{domain}-{dataset}-model-comparison{label_suffix}",
+		label=f"tab:{domain}-{dataset_name}-model-comparison{label_suffix}",
 		float_format="%.3f".__mod__,
 		highlight_best=True,
 		plain_tabular=include_criterion,
@@ -781,13 +793,16 @@ def main():
 	)
 	parser.add_argument(
 		"--dataset",
-		default="gbif_test",
-		help="Test dataset to compare (default: gbif_test).",
+		nargs="+",
+		default=["gbif_test"],
+		help="Datasets to compare (default: gbif_test); multiple datasets require --gbif-model-run-ids.",
 	)
 	add_ca_prediction_mode_argument(parser)
 	args = parser.parse_args()
 
 	if args.ca_mode_comparison_run_id:
+		if len(args.dataset) != 1:
+			parser.error("--ca-mode-comparison-run-id requires exactly one dataset")
 		if (
 			args.gbif_models is not None
 			or args.disable_test_time_ensemble is not None
@@ -803,7 +818,7 @@ def main():
 		run_dir = args.results_dir / "consistency_aware" / args.ca_mode_comparison_run_id
 		output_dir = args.output_dir or args.results_dir / "plots" / args.domain
 		output_path = create_ca_prediction_mode_comparison_table(
-			run_dir, output_dir, args.domain, args.dataset, save_name=args.save_name
+			run_dir, output_dir, args.domain, args.dataset[0], save_name=args.save_name
 		)
 		print(f"Saved {output_path}")
 		return
@@ -841,7 +856,8 @@ def main():
 			model_runs,
 			output_dir,
 			args.domain,
-			dataset=args.dataset,
+			dataset=args.dataset[0],
+			datasets=args.dataset,
 			ca_prediction_mode=ca_mode,
 			save_name=args.save_name,
 			include_ca_loss_weights=args.include_ca_loss_weights,
@@ -853,6 +869,8 @@ def main():
 
 	if args.gbif_models is not None:
 		parser.error("--gbif-models requires --gbif-model-run-ids")
+	if len(args.dataset) != 1:
+		parser.error("Multiple datasets require --gbif-model-run-ids")
 	if args.include_ca_loss_weights:
 		parser.error("--include-ca-loss-weights requires --gbif-model-run-ids")
 	if args.include_criterion:

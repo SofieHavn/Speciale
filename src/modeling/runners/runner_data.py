@@ -15,6 +15,7 @@ from modeling.data_processing.datasets import (
     HierarchicalTrainingDataset,
     IP102,
 )
+from modeling.data_processing.image_transforms import evaluation_geometry
 from modeling.data_processing.preparation import (
     BjergePreparationStrategy,
     CropAndWeedPreparationStrategy,
@@ -74,8 +75,7 @@ def _image_transforms(low_res_prob=0.0):
     training_transform = transforms.Compose(training_steps)
     evaluation_transform = transforms.Compose(
         [
-            transforms.Resize(224),
-            transforms.CenterCrop(224),
+            *evaluation_geometry(),
             transforms.ToTensor(),
             transforms.Normalize(_IMAGENET_MEAN, _IMAGENET_STD),
         ]
