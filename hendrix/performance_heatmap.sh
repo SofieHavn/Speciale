@@ -25,7 +25,12 @@ case "$domain" in
     project_dir=/home/gdx888/Speciale
     venv=/home/gdx888/Speciale/.venv
     data_dir=/home/gdx888/plants
-    default_runs=(vanilla_single/vanilla_100_epochs)
+    default_runs=(
+      vanilla_single/vanilla_100_epochs
+      vanilla_single_small/small_100_epochs
+      simple_hierarchical/spicy_100_epochs
+      consistency_aware/ca_a0.25_b0.75/raw
+    )
     ;;
   *)
     echo "Usage: [TOP_N=30 | SPECIES_FILE=list.txt] sbatch hendrix/performance_heatmap.sh insects|plants [--no-support] [model/run ...]" >&2
