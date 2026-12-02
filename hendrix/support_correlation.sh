@@ -1,7 +1,7 @@
 #!/bin/bash
 #SBATCH --job-name=support_correlation
-#SBATCH --output=/home/wzp568/logs/support_correlation_%j.out
-#SBATCH --error=/home/wzp568/logs/support_correlation_%j.err
+#SBATCH --output=support_correlation_%j.out
+#SBATCH --error=support_correlation_%j.err
 #SBATCH --time=01:00:00
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
