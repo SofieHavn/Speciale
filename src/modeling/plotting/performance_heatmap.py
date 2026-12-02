@@ -36,6 +36,10 @@ def model_display_name(run):
 
 def dataset_display_name(dataset_key):
     parts = dataset_key.split("_")
+    if parts[0].lower() == "ip102":
+        if parts[1:] == ["resize", "test"]:
+            return "IP102 (resize)"
+        return " ".join(["IP102", *parts[1:]])
     return " ".join([parts[0].upper() if len(parts[0]) <= 4 else parts[0].capitalize(), *parts[1:]])
 
 
