@@ -8,6 +8,9 @@
 
 set -euo pipefail
 
+echo "Starting plot_unseen job"
+echo "Working directory: $(pwd)"
+
 domain="${1:?Usage: sbatch hendrix/plot_unseen.sh plants|insects [model/run ...]}"
 
 shift
