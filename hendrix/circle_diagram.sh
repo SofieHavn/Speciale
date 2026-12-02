@@ -17,13 +17,13 @@ case "$domain" in
   insects)
     project_dir=/home/wzp568/Speciale
     venv=/home/wzp568/.venv
-    default_results=/home/wzp568/insects/analysis_results/vanilla_single/100_epochs
+    default_results=/home/wzp568/insects/analysis_results/consistency_aware/ca_a0.25_b0.75/raw
     default_output=/home/wzp568/insects/analysis_results/plots/insects/species_distributions
     ;;
   plants)
     project_dir=/home/gdx888/Speciale
     venv=/home/gdx888/Speciale/.venv
-    default_results=/home/gdx888/plants/analysis_results/vanilla_single/vanilla_100_epochs
+    default_results=/home/gdx888/plants/analysis_results/consistency_aware/ca_a0.25_b0.75/raw
     default_output=/home/gdx888/plants/analysis_results/plots/plants/species_distributions
     if [[ $# -eq 0 ]]; then
       echo "Provide at least one plant species name." >&2
