@@ -177,17 +177,9 @@ class AbstractTrainer(ABC):
     def evaluate_epoch(self, valloader, analyze=False):
         self.model.eval()
         self.metrics.reset()
+
         if analyze:
             self.analyzer.reset()
-            # Collect logits before softmax
-            logit_distributions = (
-                self._collect_logit_distributions(preds)
-            )
-
-            if logit_distributions:
-                self.analyzer.update_logit_distributions(
-                    logit_distributions
-                )
 
         for inputs, targets, metadata in valloader:
             inputs = inputs.to(self.device)
@@ -195,23 +187,41 @@ class AbstractTrainer(ABC):
                 level: target.to(self.device)
                 for level, target in targets.items()
             }
+
             preds = self.model(inputs)
+
+            # Collect logits before softmax
+            if analyze:
+                logit_distributions = (
+                    self._collect_logit_distributions(preds)
+                )
+
+                if logit_distributions:
+                    self.analyzer.update_logit_distributions(
+                        logit_distributions
+                    )
+
             loss = self._compute_loss(preds, targets)
             metric_preds = self._prepare_predictions_for_metrics(preds)
             self.metrics.update(metric_preds, targets, loss)
+
             if analyze:
                 self.analyzer.update(metric_preds, targets, metadata)
+
                 distribution_histograms = (
                     self._prediction_distribution_histograms(preds)
                 )
+
                 if distribution_histograms:
                     self.analyzer.update_prediction_distribution_histograms(
                         distribution_histograms
                     )
 
         metrics = self.metrics.compute()
+
         if analyze:
             return metrics, self.analyzer.compute()
+
         return metrics
 
     @abstractmethod

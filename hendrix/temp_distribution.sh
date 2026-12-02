@@ -2,9 +2,9 @@
 #SBATCH --job-name=ca_logits
 #SBATCH --output=ca_logits_%j.out
 #SBATCH --error=ca_logits_%j.err
-#SBATCH --time=10:00:00
+#SBATCH --time=5:00:00
 #SBATCH --cpus-per-task=4
-#SBATCH --mem=64G
+#SBATCH --mem=32G
 #SBATCH --partition=gpu
 #SBATCH --gres=gpu:titanrtx:1
 
