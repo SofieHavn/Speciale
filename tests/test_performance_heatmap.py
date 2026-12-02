@@ -3,7 +3,7 @@ import json
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
@@ -34,6 +34,46 @@ def performance():
 
 
 class PerformanceHeatmapTest(unittest.TestCase):
+    def test_cli_plots_available_runs_when_another_performance_file_is_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            runs = ["model/first", "model/missing", "model/last"]
+            for run in (runs[0], runs[2]):
+                run_dir = root / run
+                run_dir.mkdir(parents=True)
+                performance().to_csv(run_dir / "gbif_test_species_performance.csv", index=False)
+            figures = []
+            close = plt.close
+
+            def capture(fig):
+                figures.append(fig)
+                close(fig)
+
+            stderr = StringIO()
+            with patch("sys.argv", [
+                "performance_heatmap.py", "--results_dir", str(root),
+                "--runs", *runs, "--model_labels", "First", "Missing", "Last",
+                "--output_dir", str(root / "plots"),
+            ]), patch.object(plt, "close", capture), redirect_stderr(stderr):
+                performance_heatmap_main()
+
+            self.assertEqual(len(list((root / "plots").glob("*.png"))), 2)
+            self.assertEqual(
+                [fig.axes[0].get_title() for fig in figures],
+                ["Hierarchical performance on GBIF test: First",
+                 "Hierarchical performance on GBIF test: Last"],
+            )
+            self.assertIn("model/missing", stderr.getvalue())
+            self.assertIn("gbif_test_species_performance.csv", stderr.getvalue())
+
+    def test_cli_errors_when_no_performance_files_exist(self):
+        with tempfile.TemporaryDirectory() as tmp, patch("sys.argv", [
+            "performance_heatmap.py", "--results_dir", tmp,
+            "--runs", "model/missing",
+        ]):
+            with self.assertRaisesRegex(FileNotFoundError, "gbif_test_species_performance.csv"):
+                performance_heatmap_main()
+
     def test_cli_reconstructs_unseen_ip102_species_from_predictions(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
