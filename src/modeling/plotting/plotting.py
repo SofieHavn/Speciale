@@ -1345,7 +1345,7 @@ class ModelPlotter:
         fig, axes = plt.subplots(
             num_rows,
             3,
-            figsize=(15, 3.8 * num_rows),
+            figsize=(9, 3.8 * num_rows),
             squeeze=False,
         )
         for row_index, (_, mistake) in enumerate(selected.iterrows()):
@@ -1431,7 +1431,10 @@ class ModelPlotter:
         else:
             title = "Cross-dataset species misclassifications"
         fig.suptitle(title, fontsize=16)
-        fig.tight_layout(rect=(0, 0, 1, 0.92 if image_path is not None else 0.985))
+        fig.tight_layout(
+            rect=(0, 0, 1, 0.92 if image_path is not None else 0.985),
+            w_pad=0.4,
+        )
         output_path = self.output_dir / filename
         fig.savefig(output_path, dpi=180, bbox_inches="tight")
         plt.close(fig)
