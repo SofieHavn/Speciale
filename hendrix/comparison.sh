@@ -113,6 +113,7 @@ plot_args=(
   --dataset "$dataset"
   --output "$output"
   --domain "$domain"
+  --preprocessing_variant "$variant"
 )
 if [[ -n "$matches_csv" ]]; then
   plot_args+=(--matches_csv "$matches_csv" --row_index "$row_index")
