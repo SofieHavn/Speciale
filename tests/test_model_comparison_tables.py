@@ -62,11 +62,11 @@ class ModelComparisonTableTest(unittest.TestCase):
             args = [
                 "tables.py", "--results_dir", str(root), "--output_dir", str(root),
                 "--gbif-model-run-ids", "run", "--gbif-models", "vanilla_single",
-                "--dataset", "test",
+                "--dataset", "gbif_test",
             ]
             with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
                 main()
-            latex = (root / "test_model_comparison.tex").read_text()
+            latex = (root / "gbif_test_model_comparison.tex").read_text()
             self.assertIn("VS &", latex)
             self.assertNotIn(r"\textbf{Dataset}", latex)
             self.assertIn("GBIF test set", latex)
