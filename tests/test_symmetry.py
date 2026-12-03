@@ -72,6 +72,31 @@ class SymmetryCliTest(unittest.TestCase):
             self.assertTrue(pd.read_csv(output / "test_species_symmetry_pairs.csv").empty)
             self.assertTrue(pd.read_csv(output / "test_species_symmetry_per_species.csv").empty)
 
+    def test_pairs_are_sorted_by_highest_directional_rate(self):
+        rows = ([(1, 1, "A", "A")] * 9 + [(1, 2, "A", "B")]
+                + [(2, 2, "B", "B")] * 5 + [(2, 1, "B", "A")] * 2
+                + [(2, 3, "B", "C")] * 3 + [(3, 3, "C", "C")]
+                + [(3, 1, "C", "A")] * 4)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            result = self.run_analysis(
+                root, rows, "--min-pair-errors", "1", "--min-species-errors", "1"
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            output = root / "output"
+            pairs = pd.read_csv(output / "test_species_symmetry_pairs.csv")
+            self.assertEqual(
+                list(zip(pairs.species_a, pairs.species_b)),
+                [("A", "C"), ("B", "C"), ("A", "B")],
+            )
+            self.assertEqual(
+                list(pairs.columns),
+                ["species_a", "species_b", "rate_a_to_b", "rate_b_to_a",
+                 "raw_errors", "symmetry"],
+            )
+            species = pd.read_csv(output / "test_species_symmetry_per_species.csv")
+            self.assertTrue(species.symmetry.is_monotonic_increasing)
+
     def test_invalid_predictions_fail(self):
         with tempfile.TemporaryDirectory() as tmp:
             result = self.run_analysis(Path(tmp), [("bad", 1, "A", "B")])
