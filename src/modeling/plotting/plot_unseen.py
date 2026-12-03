@@ -314,9 +314,13 @@ def plot(result, output, title):
 
     # Display species names without support counts.
 
-    ax.set_yticklabels(
-        result["class_name"]
-    )
+    # ax.set_yticklabels(
+    #     result["class_name"]
+    # )
+    ax.set_yticklabels([
+    f"{row.class_name} (n_test={row.support:,})"
+    for row in result.itertuples()
+    ])
 
     ax.set_title(title)
 
