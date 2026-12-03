@@ -22,7 +22,7 @@ def escape_latex(text):
 def write_table(index_csv, output):
     with index_csv.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
-        required = {"matrix_index", "class_id", "class_name"}
+        required = {"class_id", "class_name"}
         missing = required - set(reader.fieldnames or [])
         if missing:
             raise ValueError(f"Missing columns in {index_csv}: {sorted(missing)}")
@@ -33,29 +33,28 @@ def write_table(index_csv, output):
 
     lines = [
         r"% Requires \usepackage{longtable} and \usepackage{booktabs}.",
-        r"\begin{longtable}{rrl}",
+        r"\begin{longtable}{rl}",
         r"\caption{Species index for the confusion matrix.}\\",
         r"\toprule",
-        r"Matrix index & Class ID & Species \\",
+        r"Class ID & Species \\",
         r"\midrule",
         r"\endfirsthead",
         r"\toprule",
-        r"Matrix index & Class ID & Species \\",
+        r"Class ID & Species \\",
         r"\midrule",
         r"\endhead",
         r"\midrule",
-        r"\multicolumn{3}{r}{Continued on next page}\\",
+        r"\multicolumn{2}{r}{Continued on next page}\\",
         r"\endfoot",
         r"\bottomrule",
         r"\endlastfoot",
     ]
     for row in rows:
-        matrix_index = int(row["matrix_index"])
         class_id = int(row["class_id"])
         name = row["class_name"]
-        if matrix_index < 0 or not name or not name.strip():
+        if not name or not name.strip():
             raise ValueError(f"Invalid class index row: {row}")
-        lines.append(f"{matrix_index} & {class_id} & {escape_latex(name)} " + r"\\")
+        lines.append(f"{class_id} & {escape_latex(name)} " + r"\\")
     lines.append(r"\end{longtable}")
     output.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"Saved: {output}")

@@ -12,7 +12,7 @@ SCRIPT = Path(__file__).resolve().parents[1] / "src/modeling/plotting/species_in
 
 
 class SpeciesIndexTableTest(unittest.TestCase):
-    def test_table_uses_saved_matrix_indices_and_escapes_names(self):
+    def test_table_uses_class_ids_and_escapes_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             index = root / "index.csv"
@@ -29,9 +29,10 @@ class SpeciesIndexTableTest(unittest.TestCase):
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             table = output.read_text(encoding="utf-8")
-            self.assertIn(r"\begin{longtable}{rrl}", table)
-            self.assertIn(r"0 & 10 & Species A \\", table)
-            self.assertIn(r"1 & 42 & Species\_B \& C \\", table)
+            self.assertIn(r"\begin{longtable}{rl}", table)
+            self.assertIn(r"10 & Species A \\", table)
+            self.assertIn(r"42 & Species\_B \& C \\", table)
+            self.assertNotIn("Matrix index", table)
             self.assertIn(r"\end{longtable}", table)
 
     def test_missing_columns_fail(self):
