@@ -26,7 +26,7 @@ METRICS = [
     "family_accuracy",
     "genus_accuracy",
     "fpa3",
-    "tice",
+    "tice3",
 ]
 
 LABELS = [
@@ -34,7 +34,7 @@ LABELS = [
     "Family acc",
     "Genus acc",
     "FPA_3",
-    "TICE",
+    "TICE_3",
 ]
 
 
@@ -175,24 +175,27 @@ def evaluate(
         raise ValueError(
             f"Invalid prediction tree: {tree_path}"
         )
+    # Taxonomic Inconsistency Error across
+# order, family and genus only.
 
     valid_paths = {
-        tuple(path)
+        tuple(path[:3])
         for path in tree
     }
 
-    predictions["tice"] = [
+    predictions["tice3"] = [
         path not in valid_paths
         for path in predictions[
             [
                 f"{level}_prediction_id"
-                for level in LEVELS
+                for level in HIGHER
             ]
         ].itertuples(
             index=False,
             name=None,
         )
     ]
+
 
     # Aggregate metrics by original species name.
     # Retain species with zero test support.
