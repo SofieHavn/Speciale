@@ -21,7 +21,7 @@ required_files=(
   gbif_test_species_correct_examples.csv
   gbif_test_species_hard_classes.csv
   gbif_test_species_performance.csv
-  ip102_pad_test_genus_all_predictions.csv
+  cnw_pad_test_genus_all_predictions.csv
 )
 
 analyze_if_missing() {
