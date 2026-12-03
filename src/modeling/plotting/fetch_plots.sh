@@ -6,11 +6,11 @@ if [[ $# -gt 1 ]]; then
     exit 2
 fi
 
-remote_host="${1:-gdx888@hendrixgate02fl}"
-remote_dir="/home/gdx888/plants/analysis_results/plots"
+remote_host="${1:-wzp568@hendrixgate02fl}"
+remote_dir="/home/wzp568/insects/analysis_results/plots"
 repo_root="$(cd "$(dirname "$0")/../../../.." && pwd)"
 
-for domain in plants; do
+for domain in insects; do
     image_files_dir="$repo_root/ThesisReport/plots/results/$domain"
     tex_files_dir="$repo_root/ThesisReport/tables/results/$domain"
 
@@ -35,8 +35,8 @@ for domain in plants; do
         --include='*_species_openplant_confusion_v3.png' \
         --include='val_ca_logit_spread.png' \
         --exclude='*' \
-        "$remote_host:/home/gdx888/plants/analysis_results/plot_results/plants/" \
-        "$repo_root/ThesisReport/plots/results/plants/"
+        "$remote_host:/home/wzp568/insects/analysis_results/plot_results/insects/" \
+        "$repo_root/ThesisReport/plots/results/insects/"
 
     printf 'Copied %s plot images and LaTeX tables to %s and %s\n' \
         "$domain" "$image_files_dir" "$tex_files_dir"
