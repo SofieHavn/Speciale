@@ -114,9 +114,7 @@ def evaluate(
     )
 
     # Retain all observations with a species label.
-    # This ensures that the overall performance is
-    # calculated across all evaluated species,
-    # not only the selected unseen species.
+    # Both seen and unseen species are included.
 
     predictions = predictions.loc[
         names.notna() & names.ne("")
@@ -167,8 +165,7 @@ def evaluate(
     with tree_path.open(encoding="utf-8") as file:
         tree = json.load(file)
 
-    # The original prediction tree still contains
-    # all four taxonomic levels.
+    # Validate the original four-level prediction tree.
 
     if (
         not isinstance(tree, list)
@@ -211,17 +208,46 @@ def evaluate(
         )
     ]
 
-    # Calculate overall performance across all
-    # evaluated observations with a species label.
-    # This is equivalent to weighting each species
-    # by its test support.
+    # Separate seen and unseen species.
+    # The species file must contain all unseen species
+    # for the seen-species aggregate to be correct.
+
+    unseen_mask = predictions["species"].isin(species)
+
+    seen_predictions = predictions.loc[
+        ~unseen_mask
+    ]
+
+    unseen_predictions = predictions.loc[
+        unseen_mask
+    ]
+
+    print(
+        f"All species support: {len(predictions)}"
+    )
+
+    print(
+        f"Seen species support: {len(seen_predictions)}"
+    )
+
+    print(
+        f"Unseen species support: {len(unseen_predictions)}"
+    )
+
+    # Overall performance including unseen species.
+    # All metrics are weighted by test support.
 
     rows = [
         {
-            "class_name": "All species",
+            "class_name": "All species (inc unseen)",
             "support": len(predictions),
             **predictions[METRICS].mean().to_dict(),
-        }
+        },
+        {
+            "class_name": "All species (excluding unseen)",
+            "support": len(seen_predictions),
+            **seen_predictions[METRICS].mean().to_dict(),
+        },
     ]
 
     # Calculate individual performance only for
@@ -246,25 +272,15 @@ def plot(result, output, title):
     """
     Plot unseen-species performance using the
     visual style of the original performance heatmap.
+
+    The first two rows represent overall performance
+    including and excluding unseen species.
     """
 
-    # Place the overall row first.
+    # The two overall rows are already placed first
+    # by evaluate(), followed by the unseen species.
 
-    result = pd.concat(
-        [
-            result.loc[
-                result["class_name"].eq(
-                    "All species"
-                )
-            ],
-            result.loc[
-                ~result["class_name"].eq(
-                    "All species"
-                )
-            ],
-        ],
-        ignore_index=True,
-    )
+    result = result.reset_index(drop=True)
 
     values = result[METRICS].to_numpy(
         dtype=float
@@ -312,14 +328,11 @@ def plot(result, output, title):
         range(len(result))
     )
 
-    # Display species names without support counts.
+    # Display species names with test support.
 
-    # ax.set_yticklabels(
-    #     result["class_name"]
-    # )
     ax.set_yticklabels([
-    f"{row.class_name} (n_test={row.support:,})"
-    for row in result.itertuples()
+        f"{row.class_name} (n={row.support:,})"
+        for row in result.itertuples()
     ])
 
     ax.set_title(title)
@@ -335,17 +348,19 @@ def plot(result, output, title):
     for label in ax.get_xticklabels():
         label.set_horizontalalignment("right")
 
-    # Separate the overall row from individual species.
+    # Separate the two overall rows from
+    # the individual unseen species.
 
     ax.axhline(
-        0.5,
+        1.5,
         color="black",
         linewidth=2,
     )
 
-    ax.get_yticklabels()[0].set_fontweight(
-        "bold"
-    )
+    # Highlight both overall rows.
+
+    for label in ax.get_yticklabels()[:2]:
+        label.set_fontweight("bold")
 
     # Annotate cells using actual metric values.
 
@@ -367,7 +382,7 @@ def plot(result, output, title):
                 va="center",
                 fontweight=(
                     "bold"
-                    if i == 0
+                    if i < 2
                     else None
                 ),
             )
