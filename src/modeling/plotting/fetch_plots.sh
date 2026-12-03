@@ -33,6 +33,7 @@ for domain in insects; do
         --include='*_ca_temperature_histogram_linear.png' \
         --include='*_ca_temperature_histogram_log.png' \
         --include='*_species_openplant_confusion_v3.png' \
+        --include='val_ca_logit_spread.png' \
         --exclude='*' \
         "$remote_host:/home/wzp568/insects/analysis_results/plot_results/insects/" \
         "$repo_root/ThesisReport/plots/results/insects/"
