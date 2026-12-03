@@ -113,16 +113,23 @@ def evaluate(
         f"{names.isna().sum()} without species labels."
     )
 
-    # Select observations belonging to the requested
-    # unseen species using their original species names.
+    # Retain all observations with a species label.
+    # This ensures that the overall performance is
+    # calculated across all evaluated species,
+    # not only the selected unseen species.
 
     predictions = predictions.loc[
-        names.isin(species)
+        names.notna() & names.ne("")
     ].copy()
 
     predictions["species"] = names.loc[
         predictions.index
     ]
+
+    print(
+        f"Observations included in overall performance: "
+        f"{len(predictions)}"
+    )
 
     # Calculate accuracy at the three higher
     # taxonomic levels.
@@ -136,7 +143,7 @@ def evaluate(
 
         if truth.eq("").any():
             raise ValueError(
-                f"Empty {level} label in selected samples."
+                f"Empty {level} label."
             )
 
         predictions[f"{level}_accuracy"] = truth.eq(
@@ -145,18 +152,23 @@ def evaluate(
             .str.strip()
         )
 
-    # Partial Full Path Accuracy:
-    # order, family and genus must all be correct.
+    # FPA_3:
+    # Order, family and genus must all be correct
+    # for the same observation.
 
     predictions["fpa3"] = predictions[
         METRICS[:3]
     ].all(axis=1)
 
-    # Taxonomic Inconsistency Error.
-    # Retain the original four-level definition.
+    # TICE_3:
+    # Taxonomic inconsistency across order,
+    # family and genus only.
 
     with tree_path.open(encoding="utf-8") as file:
         tree = json.load(file)
+
+    # The original prediction tree still contains
+    # all four taxonomic levels.
 
     if (
         not isinstance(tree, list)
@@ -175,13 +187,16 @@ def evaluate(
         raise ValueError(
             f"Invalid prediction tree: {tree_path}"
         )
-    # Taxonomic Inconsistency Error across
-# order, family and genus only.
+
+    # Remove the species level from all valid paths.
 
     valid_paths = {
         tuple(path[:3])
         for path in tree
     }
+
+    # Check whether each predicted three-level
+    # path exists in the truncated prediction tree.
 
     predictions["tice3"] = [
         path not in valid_paths
@@ -196,11 +211,22 @@ def evaluate(
         )
     ]
 
+    # Calculate overall performance across all
+    # evaluated observations with a species label.
+    # This is equivalent to weighting each species
+    # by its test support.
 
-    # Aggregate metrics by original species name.
+    rows = [
+        {
+            "class_name": "All species",
+            "support": len(predictions),
+            **predictions[METRICS].mean().to_dict(),
+        }
+    ]
+
+    # Calculate individual performance only for
+    # the selected unseen species.
     # Retain species with zero test support.
-
-    rows = []
 
     for name in species:
         subset = predictions.loc[
@@ -212,15 +238,6 @@ def evaluate(
             "support": len(subset),
             **subset[METRICS].mean().to_dict(),
         })
-
-    # Overall performance across all selected
-    # observations, weighted by test support.
-
-    rows.append({
-        "class_name": "All selected species",
-        "support": len(predictions),
-        **predictions[METRICS].mean().to_dict(),
-    })
 
     return pd.DataFrame(rows)
 
@@ -237,12 +254,12 @@ def plot(result, output, title):
         [
             result.loc[
                 result["class_name"].eq(
-                    "All selected species"
+                    "All species"
                 )
             ],
             result.loc[
                 ~result["class_name"].eq(
-                    "All selected species"
+                    "All species"
                 )
             ],
         ],
@@ -253,13 +270,15 @@ def plot(result, output, title):
         dtype=float
     )
 
-    # Invert TICE for coloring only.
-    # The displayed values remain actual TICE values.
+    # Invert TICE_3 for coloring only.
+    # The displayed values remain actual TICE_3 values.
 
     quality_values = values.copy()
 
-    quality_values[:, -1] = (
-        1.0 - values[:, -1]
+    tice_column = METRICS.index("tice3")
+
+    quality_values[:, tice_column] = (
+        1.0 - values[:, tice_column]
     )
 
     cmap = plt.get_cmap("PiYG").copy()
@@ -293,10 +312,11 @@ def plot(result, output, title):
         range(len(result))
     )
 
-    ax.set_yticklabels([
-        f"{row.class_name} (n={row.support:,})"
-        for row in result.itertuples()
-    ])
+    # Display species names without support counts.
+
+    ax.set_yticklabels(
+        result["class_name"]
+    )
 
     ax.set_title(title)
 
@@ -375,6 +395,9 @@ def plot(result, output, title):
 
     else:
         fig.tight_layout()
+
+    # Append extensions instead of using with_suffix(),
+    # since model names may contain decimal points.
 
     fig.savefig(
         Path(f"{output}.png"),
@@ -456,6 +479,11 @@ def main():
     args.output_dir.mkdir(
         parents=True,
         exist_ok=True,
+    )
+
+    print(
+        f"Output directory: {args.output_dir}",
+        flush=True,
     )
 
     for run_name in args.runs:
