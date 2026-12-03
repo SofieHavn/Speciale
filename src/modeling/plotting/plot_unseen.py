@@ -33,7 +33,7 @@ LABELS = [
     "Order acc",
     "Family acc",
     "Genus acc",
-    "FPA₃",
+    "FPA_3",
     "TICE",
 ]
 
