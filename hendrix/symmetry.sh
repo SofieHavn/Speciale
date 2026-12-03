@@ -1,0 +1,60 @@
+#!/bin/bash
+#SBATCH --job-name=species_symmetry
+#SBATCH --output=species_symmetry_%j.out
+#SBATCH --error=species_symmetry_%j.err
+#SBATCH --time=1:00:00
+#SBATCH --cpus-per-task=2
+#SBATCH --mem=8G
+
+set -euo pipefail
+
+# Usage: sbatch hendrix/symmetry.sh [run ...]
+# Uses the predictions CSVs consumed by confusion_matrix.sh, not its plot.
+# Optional environment variables: RESULTS_DIR, DATASET_KEY, MIN_PAIR_ERRORS,
+# and MIN_SPECIES_ERRORS.
+project_dir=/home/wzp568/Speciale
+venv=/home/wzp568/.venv
+data_dir=/home/wzp568/insects
+
+default_runs=(
+  vanilla_single/100_epochs
+  vanilla_single_small/small_100_epochs
+  simple_hierarchical/spicy_100_epochs
+  consistency_aware/ca_a0.25_b0.75/raw
+)
+runs=("$@")
+if [[ ${#runs[@]} -eq 0 ]]; then
+  runs=("${default_runs[@]}")
+fi
+
+cd "$project_dir"
+module load python/3.10.18
+source "$venv/bin/activate"
+
+results_root="${RESULTS_DIR:-$data_dir/analysis_results}"
+dataset_key="${DATASET_KEY:-gbif_test}"
+
+for run in "${runs[@]}"; do
+  case "$run" in
+    consistency-aware/*|consistency_aware/*)
+      if [[ "$run" != */raw && "$run" != */ensemble ]]; then
+        run+=/raw
+      fi
+      ;;
+  esac
+
+  predictions="$results_root/$run/${dataset_key}_species_all_predictions.csv"
+  output_dir="$results_root/plot_results/insects/$run"
+  if [[ ! -f "$predictions" ]]; then
+    echo "Predictions not found: $predictions" >&2
+    exit 1
+  fi
+
+  echo "Computing symmetry for $run ($dataset_key)"
+  python -u src/modeling/metrics/symmetry.py \
+    --predictions "$predictions" \
+    --output-dir "$output_dir" \
+    --dataset-key "$dataset_key" \
+    --min-pair-errors "${MIN_PAIR_ERRORS:-5}" \
+    --min-species-errors "${MIN_SPECIES_ERRORS:-5}"
+done

@@ -72,6 +72,11 @@ for run in "${runs[@]}"; do
     --output-dir "$output_dir" \
     --dataset-key "$dataset_key"
 
+  index_prefix="$output_dir/${dataset_key}_species_openplant_confusion_v3_class_index"
+  python -u src/modeling/plotting/species_index_table.py \
+    --class-index "${index_prefix}.csv" \
+    --output "${index_prefix}.tex"
+
 done
 
 echo "Finished processing runs."
