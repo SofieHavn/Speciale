@@ -12,7 +12,7 @@ set -euo pipefail
 # Uses the predictions CSVs consumed by confusion_matrix.sh, not its plot.
 # Optional environment variables: RESULTS_DIR, DATASET_KEY, MIN_PAIR_ERRORS,
 # and MIN_SPECIES_ERRORS.
-# Pair CSVs are ordered by the higher directional rate; species CSVs by symmetry.
+# Pair and species CSVs are ordered by symmetry, lowest first.
 project_dir=/home/wzp568/Speciale
 venv=/home/wzp568/.venv
 data_dir=/home/wzp568/insects

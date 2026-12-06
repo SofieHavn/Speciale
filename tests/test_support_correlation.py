@@ -21,6 +21,54 @@ from modeling.plotting.support_correlation import (
 
 
 class SupportCorrelationTest(unittest.TestCase):
+    def test_training_support_replaces_evaluation_counts_and_keeps_zero_training(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "vanilla_single" / "run"
+            directory.mkdir(parents=True)
+            pd.DataFrame({
+                "species_accuracy": [0.1, 0.5, 0.9, 0.2],
+                "support": [1, 5, 10, 0],
+                "class_name": ["Species A", "Species B", "Species C", "Not evaluated"],
+            }).to_csv(directory / "ip102_pad_test_species_performance.csv", index=False)
+            train_csv = root / "train.csv"
+            pd.DataFrame({
+                "species": ["Species A", "Species A", "Species A", "Species B", "Not evaluated"]
+            }).to_csv(train_csv, index=False)
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--dataset_key", "ip102_pad_test", "--train_csv", str(train_csv),
+                "--runs", "vanilla_single/run",
+            ]
+            figures = []
+            close = plt.close
+
+            def capture_figure(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch.object(sys, "argv", args), patch.object(plt, "close", capture_figure):
+                main()
+            ax = figures[0].axes[0]
+            np.testing.assert_allclose(ax.collections[0].get_offsets(), [[0.1, 3], [0.5, 1], [0.9, 0]])
+            self.assertEqual(ax.get_ylabel(), "GBIF training images per species")
+            self.assertEqual(ax.get_legend().get_texts()[0].get_text(), r"VS ($\rho$ = -1.00)")
+
+    def test_training_manifest_requires_species_column(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            train_csv = root / "train.csv"
+            pd.DataFrame({"other": ["Species A"]}).to_csv(train_csv, index=False)
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--train_csv", str(train_csv), "--runs", "vanilla_single/run",
+            ]
+            with patch.object(sys, "argv", args):
+                with self.assertRaisesRegex(ValueError, "missing the species column"):
+                    main()
+
     def test_plots_each_supported_species_for_each_model(self):
         runs = [
             "vanilla_single/100_epochs",

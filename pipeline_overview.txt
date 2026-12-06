@@ -120,6 +120,15 @@ sbatch hendrix/support_correlation.sh insects
 sbatch hendrix/support_correlation.sh plants
 sbatch hendrix/support_correlation.sh insects vanilla_single/100_epochs consistency-aware/ca_a0.25_b0.75
 Set DATASET_KEY before submitting to use another analyzed dataset, such as val.
+By default, support is the evaluation-set image count per species. To use
+GBIF training-set counts instead, set TRAIN_CSV to the training manifest:
+DATASET_KEY=gbif_test TRAIN_CSV=/home/wzp568/insects/train_moved.csv sbatch hendrix/support_correlation.sh insects
+For plants and CNW, use the plant training manifest:
+DATASET_KEY=gbif_test TRAIN_CSV=/home/gdx888/plants/train_moved.csv sbatch hendrix/support_correlation.sh plants
+DATASET_KEY=cnw_pad_test TRAIN_CSV=/home/gdx888/plants/train_moved.csv sbatch hendrix/support_correlation.sh plants
+Python: pass --train_csv /home/wzp568/insects/train_moved.csv.
+Training-support plots use a distinct filename and include evaluated species
+with zero training images; species with zero evaluation support are excluded.
 Each run requires <dataset_key>_species_performance.csv from model analysis.
 Species with zero support are excluded. One plot is saved per run under
 analysis_results/plots/<domain>/support_correlation/, with the model/run path
@@ -132,6 +141,10 @@ sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
 For either domain, highlight species from a text file (one name per line) by
 setting LABEL_SPECIES_FILE:
 LABEL_SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/support_correlation.sh
+For Bjerge's listed species:
+DATASET_KEY=bjerge_pad_test TRAIN_CSV=/home/wzp568/insects/train_moved.csv LABEL_SPECIES_FILE=data/bjerge_species_labels.txt sbatch hendrix/support_correlation.sh insects
+For IP102's listed species:
+DATASET_KEY=ip102_pad_test TRAIN_CSV=/home/wzp568/insects/train_moved.csv LABEL_SPECIES_FILE=data/ip102_species_labels.txt sbatch hendrix/support_correlation.sh insects
 Python: pass --label-species-file data/10insects_taxonomy.txt.
 To highlight N species per model, one nearest each accuracy of 0, 1/(N-1), ..., 1
 (e.g. 0, 0.2, ..., 1 for N=6), set
@@ -140,6 +153,11 @@ LABEL_ACCURACY_N=10 sbatch hendrix/support_correlation.sh
 For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).
+
+To compare aggregate GBIF test metrics with shared-species subsets in a model
+comparison table, use --dataset gbif_test ip102_species_subset
+bjerge_species_subset (or cnw_species_subset for plants). The subset keys read
+test_subset_history_<dataset>_species.csv, produced by evaluation with --test.
 
 HOW TO: Compare a misclassified image with GBIF examples
 sbatch hendrix/comparison.sh ip102 /path/to/misclassified_image.jpg

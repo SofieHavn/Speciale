@@ -132,13 +132,6 @@ def main():
         f"{prefix}_global.csv", index=False
     )
     species_df.to_csv(f"{prefix}_per_species.csv", index=False)
-    pairs_df = (
-        pairs_df.assign(
-            _max_directional_rate=pairs_df[["rate_a_to_b", "rate_b_to_a"]].max(axis=1)
-        )
-        .sort_values("_max_directional_rate", ascending=False, kind="mergesort")
-        .drop(columns="_max_directional_rate")
-    )
     pairs_df.to_csv(f"{prefix}_pairs.csv", index=False)
     print(f"Global symmetry: {global_sym:.6f}")
     print(f"Saved symmetry results: {prefix}_{{global,per_species,pairs}}.csv")

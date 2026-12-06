@@ -35,7 +35,8 @@ def output_path_for_run(output_path, run):
 
 
 def plot_support_correlation(
-    run_data, output_path, domain, label_species=None, label_accuracy_n=None
+    run_data, output_path, domain, label_species=None, label_accuracy_n=None,
+    support_label="Evaluation species support",
 ):
     palette = COLOR_PALETTE[domain]
     colors = [
@@ -112,7 +113,7 @@ def plot_support_correlation(
             )
     ax.set(
         xlabel="Species accuracy",
-        ylabel="Species support",
+        ylabel=support_label,
         title="Species accuracy and support",
         xlim=(-0.02, 1.02),
     )
@@ -149,6 +150,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--domain", choices=["plants", "insects"], required=True)
     parser.add_argument("--dataset_key", default="val")
+    parser.add_argument(
+        "--train_csv",
+        type=Path,
+        default=None,
+        help="GBIF training manifest; use its species counts instead of evaluation support.",
+    )
     parser.add_argument(
         "--label-species",
         nargs="+",
@@ -191,6 +198,19 @@ def main():
     if len(set(runs)) != len(runs):
         parser.error("Each run must be specified only once")
 
+    training_support = None
+    if args.train_csv is not None:
+        from modeling.plotting.plotting import ModelPlotter
+
+        manifest = pd.read_csv(args.train_csv)
+        if "species" not in manifest.columns:
+            raise ValueError(f"{args.train_csv} is missing the species column")
+        if manifest.empty or manifest["species"].isna().any() or (
+            manifest["species"].astype(str).str.strip() == ""
+        ).any():
+            raise ValueError(f"Missing training species in {args.train_csv}")
+        training_support = ModelPlotter.training_support_from_manifest(manifest)
+
     model_counts = Counter(run.parts[0] for run in runs if run.parts)
     model_labels = dict(GBIF_MODEL_LABELS)
     run_data = []
@@ -219,6 +239,12 @@ def main():
             performance["class_name"].astype(str).str.strip() == ""
         ).any():
             raise ValueError(f"Missing species names in {performance_path}")
+        if training_support is not None:
+            performance = performance.copy()
+            performance["support"] = performance["class_name"].map(training_support).fillna(0)
+            missing = sorted(performance.loc[performance["support"] == 0, "class_name"])
+            if missing:
+                print(f"{run}: no GBIF training images for: {', '.join(missing)}")
         label = model_labels.get(run.parts[0], str(run))
         if run.parts[0] in model_labels and model_counts[run.parts[0]] > 1:
             label = f"{label} ({'/'.join(run.parts[1:])})"
@@ -238,6 +264,10 @@ def main():
         saved_path = plot_support_correlation(
             [model_data], output_path, args.domain, label_species=args.label_species,
             label_accuracy_n=args.label_accuracy_n,
+            support_label=(
+                "GBIF training images per species"
+                if training_support is not None else "Evaluation species support"
+            ),
         )
         print(f"Saved {saved_path}")
 
