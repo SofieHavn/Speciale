@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
+from scipy.stats import permutation_test, rankdata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from config import COLOR_PALETTE
@@ -32,6 +33,34 @@ def output_path_for_run(output_path, run):
     return output_path.with_name(
         f"{output_path.stem}_{run_name}{output_path.suffix}"
     )
+
+
+def correlation_statistics(performance):
+    accuracy = performance["species_accuracy"]
+    support = performance["support"]
+    if len(performance) < 2 or accuracy.nunique() < 2 or support.nunique() < 2:
+        return None, None
+
+    accuracy_ranks = rankdata(accuracy)
+    support_ranks = rankdata(support)
+    accuracy_ranks -= accuracy_ranks.mean()
+    support_ranks -= support_ranks.mean()
+    scale = np.linalg.norm(accuracy_ranks) * np.linalg.norm(support_ranks)
+
+    def statistic(permuted_accuracy, axis=-1):
+        return np.sum(permuted_accuracy * support_ranks, axis=axis) / scale
+
+    result = permutation_test(
+        (accuracy_ranks,),
+        statistic,
+        permutation_type="pairings",
+        vectorized=True,
+        n_resamples=9999,
+        batch=256,
+        alternative="two-sided",
+        random_state=0,
+    )
+    return result.statistic, result.pvalue
 
 
 def plot_support_correlation(
@@ -82,19 +111,21 @@ def plot_support_correlation(
 
     fig, ax = plt.subplots(figsize=(12, 7))
     for (label, performance), color in zip(run_data, colors):
-        if (
-            len(performance) < 2
-            or performance["species_accuracy"].nunique() < 2
-            or performance["support"].nunique() < 2
-        ):
+        rho, p_value = correlation_statistics(performance)
+        if rho is None:
             correlation = "undefined"
+            significance = "undefined"
         else:
-            rho = performance["species_accuracy"].rank().corr(performance["support"].rank())
             correlation = f"{rho:.2f}"
+            significance = f"{p_value:.3g}"
+        print(
+            f"{label}: Spearman rho = {correlation}, p = {significance} "
+            f"(two-sided permutation test, n = {len(performance)} species)"
+        )
         ax.scatter(
             performance["species_accuracy"],
             performance["support"],
-            label=rf"{label} ($\rho$ = {correlation})",
+            label=rf"{label} ($\rho$ = {correlation}, $p$ = {significance}, $n$ = {len(performance)})",
             color=color,
             alpha=0.65,
             s=24,

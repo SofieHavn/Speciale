@@ -135,8 +135,12 @@ Each run requires <dataset_key>_species_performance.csv from model analysis.
 Species with zero support are excluded. One plot is saved per run under
 analysis_results/plots/<domain>/support_correlation/, with the model/run path
 appended to the output filename. The legend identifies the model and highlighted
-species. Spearman's rank correlation is shown per run; it is undefined if there
-are fewer than two species or either variable is constant.
+species. Spearman's rank correlation, two-sided permutation-test p-value and
+number of species are shown on the plot and in the job output. The p-value is
+exact for up to 7 species and otherwise estimated using 9,999 permutations;
+it tests the null hypothesis of no association under exchangeability. Both
+statistics are undefined if there are fewer than two species or either variable
+is constant. Highlighting labels does not change the species used in the test.
 By default, the species with lowest and highest support are highlighted per run
 and identified by color in the legend. For the legacy insect invocation, specific species can be passed directly:
 sbatch hendrix/support_correlation.sh "Bombus terrestris" "Bombus hortorum"
