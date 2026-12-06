@@ -129,6 +129,8 @@ DATASET_KEY=cnw_pad_test TRAIN_CSV=/home/gdx888/plants/train_moved.csv sbatch he
 Python: pass --train_csv /home/wzp568/insects/train_moved.csv.
 Training-support plots use a distinct filename and include evaluated species
 with zero training images; species with zero evaluation support are excluded.
+The pooled <UNK> class is excluded: it can represent multiple unseen species
+and is not a per-species result.
 Each run requires <dataset_key>_species_performance.csv from model analysis.
 Species with zero support are excluded. One plot is saved per run under
 analysis_results/plots/<domain>/support_correlation/, with the model/run path
@@ -143,7 +145,7 @@ setting LABEL_SPECIES_FILE:
 LABEL_SPECIES_FILE=data/10insects_taxonomy.txt sbatch hendrix/support_correlation.sh
 For Bjerge's listed species:
 DATASET_KEY=bjerge_pad_test TRAIN_CSV=/home/wzp568/insects/train_moved.csv LABEL_SPECIES_FILE=data/bjerge_species_labels.txt sbatch hendrix/support_correlation.sh insects
-For IP102's listed species:
+For the listed IP102 species represented in the GBIF label mapping:
 DATASET_KEY=ip102_pad_test TRAIN_CSV=/home/wzp568/insects/train_moved.csv LABEL_SPECIES_FILE=data/ip102_species_labels.txt sbatch hendrix/support_correlation.sh insects
 Python: pass --label-species-file data/10insects_taxonomy.txt.
 To highlight N species per model, one nearest each accuracy of 0, 1/(N-1), ..., 1

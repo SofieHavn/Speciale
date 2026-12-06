@@ -233,12 +233,16 @@ def main():
         ):
             raise ValueError(f"Invalid species accuracy or support in {performance_path}")
         performance = performance.loc[performance["support"] > 0]
-        if performance.empty:
-            raise ValueError(f"No species with positive support in {performance_path}")
         if performance["class_name"].isna().any() or (
             performance["class_name"].astype(str).str.strip() == ""
         ).any():
             raise ValueError(f"Missing species names in {performance_path}")
+        unknown = performance["class_name"].astype(str).str.strip().str.casefold() == "<unk>"
+        if unknown.any():
+            print(f"{run}: excluding pooled <UNK> class from species correlation")
+            performance = performance.loc[~unknown]
+        if performance.empty:
+            raise ValueError(f"No named species with positive support in {performance_path}")
         if training_support is not None:
             performance = performance.copy()
             performance["support"] = performance["class_name"].map(training_support).fillna(0)

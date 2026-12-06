@@ -27,9 +27,9 @@ class SupportCorrelationTest(unittest.TestCase):
             directory = root / "vanilla_single" / "run"
             directory.mkdir(parents=True)
             pd.DataFrame({
-                "species_accuracy": [0.1, 0.5, 0.9, 0.2],
-                "support": [1, 5, 10, 0],
-                "class_name": ["Species A", "Species B", "Species C", "Not evaluated"],
+                "species_accuracy": [0.1, 0.5, 0.9, 0.2, 0.7],
+                "support": [1, 5, 10, 0, 20],
+                "class_name": ["Species A", "Species B", "Species C", "Not evaluated", "<UNK>"],
             }).to_csv(directory / "ip102_pad_test_species_performance.csv", index=False)
             train_csv = root / "train.csv"
             pd.DataFrame({
@@ -54,6 +54,23 @@ class SupportCorrelationTest(unittest.TestCase):
             np.testing.assert_allclose(ax.collections[0].get_offsets(), [[0.1, 3], [0.5, 1], [0.9, 0]])
             self.assertEqual(ax.get_ylabel(), "GBIF training images per species")
             self.assertEqual(ax.get_legend().get_texts()[0].get_text(), r"VS ($\rho$ = -1.00)")
+
+    def test_pooled_unknown_without_named_species_cannot_be_plotted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            directory = root / "vanilla_single" / "run"
+            directory.mkdir(parents=True)
+            pd.DataFrame({
+                "species_accuracy": [0.5], "support": [10], "class_name": ["<UNK>"],
+            }).to_csv(directory / "val_species_performance.csv", index=False)
+            args = [
+                "support_correlation.py", "--results_dir", str(root),
+                "--output", str(root / "plot.png"), "--domain", "insects",
+                "--runs", "vanilla_single/run",
+            ]
+            with patch.object(sys, "argv", args):
+                with self.assertRaisesRegex(ValueError, "No named species with positive support"):
+                    main()
 
     def test_training_manifest_requires_species_column(self):
         with tempfile.TemporaryDirectory() as tmp:

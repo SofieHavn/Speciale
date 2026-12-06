@@ -1,11 +1,7 @@
 Spodoptera exigua
-Spodoptera litura
 Cicadella viridis
-Mythimna separata
-Heliothis viriplaca
 Agrotis ipsilon
 Mamestra brassicae
-Lygus lineolaris
 Icerya purchasi
 Rhopalosiphum padi
 Adelphocoris lineolatus
@@ -13,10 +9,7 @@ Laodelphax striatellus
 Hypera postica
 Agrotis segetum
 Apolygus lucorum
-Aphis spiraecola
 Cephus pygmeus
 Asproparthenis punctiventris
 Loxostege sticticalis
-Aphis aurantii
-Aphis citricidus
 Leucoma salicis
