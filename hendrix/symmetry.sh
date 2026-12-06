@@ -18,9 +18,6 @@ venv=/home/wzp568/.venv
 data_dir=/home/wzp568/insects
 
 default_runs=(
-  vanilla_single/100_epochs
-  vanilla_single_small/small_100_epochs
-  simple_hierarchical/spicy_100_epochs
   consistency_aware/ca_a0.25_b0.75/raw
 )
 runs=("$@")
