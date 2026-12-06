@@ -31,6 +31,7 @@ fi
 cd "$project_dir"
 module load python/3.10.18
 source "$venv/bin/activate"
+export MPLBACKEND=Agg
 
 results_root="${RESULTS_DIR:-$data_dir/analysis_results}"
 dataset_key="${DATASET_KEY:-gbif_test}"
@@ -58,4 +59,13 @@ for run in "${runs[@]}"; do
     --dataset-key "$dataset_key" \
     --min-pair-errors "${MIN_PAIR_ERRORS:-5}" \
     --min-species-errors "${MIN_SPECIES_ERRORS:-5}"
+
+  pairs="$output_dir/${dataset_key}_species_symmetry_pairs.csv"
+  if [[ $(wc -l < "$pairs") -le 1 ]]; then
+    echo "No qualifying species pairs for $run; skipping distribution. Existing distribution files, if any, are unchanged." >&2
+    continue
+  fi
+  python -u src/modeling/metrics/symmetry_distribution.py "$pairs" \
+    --output "$output_dir/${dataset_key}_species_symmetry_distribution.csv" \
+    --plot "$output_dir/${dataset_key}_species_symmetry_distribution.png"
 done

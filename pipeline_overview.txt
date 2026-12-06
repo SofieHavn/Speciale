@@ -160,6 +160,20 @@ For other models or domains, run src/modeling/plotting/support_correlation.py
 with --results_dir, --output, --domain, and --runs (model/run paths relative
 to results_dir, including raw or ensemble for consistency-aware results).
 
+HOW TO: Summarize pairwise symmetry
+sbatch hendrix/symmetry.sh
+This calculates symmetry and saves a distribution CSV and chart alongside each
+run's pairwise CSV. Runs with no qualifying species pairs skip distribution;
+any existing distribution files are left unchanged.
+To summarize an existing pairwise CSV separately:
+python src/modeling/metrics/symmetry_distribution.py \
+  /home/wzp568/insects/analysis_results/plot_results/insects/consistency_aware/ca_a0.25_b0.75/raw/gbif_test_species_symmetry_pairs.csv \
+  --output symmetry_distribution.csv --plot symmetry_distribution.png
+The ten bins are left-inclusive and right-exclusive, except the final bin
+includes 100%. The percentage denominator is the number of pairs in the input
+CSV, which may exclude pairs due to symmetry.sh's minimum-error threshold.
+The chart displays percentages, with pair counts above each bar.
+
 To compare aggregate GBIF test metrics with shared-species subsets in a model
 comparison table, use --dataset gbif_test ip102_species_subset
 bjerge_species_subset (or cnw_species_subset for plants). The subset keys read

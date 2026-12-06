@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -8,6 +9,7 @@ import pandas as pd
 
 
 SCRIPT = Path(__file__).resolve().parents[1] / "src/modeling/metrics/symmetry.py"
+DISTRIBUTION_SCRIPT = SCRIPT.with_name("symmetry_distribution.py")
 
 
 class SymmetryCliTest(unittest.TestCase):
@@ -102,6 +104,37 @@ class SymmetryCliTest(unittest.TestCase):
             result = self.run_analysis(Path(tmp), [("bad", 1, "A", "B")])
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Unable to parse", result.stderr)
+
+    def test_symmetry_distribution_bins_and_chart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "pairs.csv"
+            pd.DataFrame({"symmetry": [0, 0.099, 0.1, 0.2, 0.9, 1.0]}).to_csv(source, index=False)
+            csv_output = root / "out" / "distribution.csv"
+            plot_output = root / "out" / "distribution.png"
+            result = subprocess.run(
+                [sys.executable, str(DISTRIBUTION_SCRIPT), str(source),
+                 "--output", str(csv_output), "--plot", str(plot_output)],
+                capture_output=True, text=True,
+                env={**os.environ, "MPLBACKEND": "Agg"},
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            distribution = pd.read_csv(csv_output)
+            self.assertEqual(distribution["pairs"].tolist(), [2, 1, 1, 0, 0, 0, 0, 0, 0, 2])
+            self.assertAlmostEqual(distribution["percentage"].sum(), 100)
+            self.assertIn("90-100%", result.stdout)
+            self.assertTrue(plot_output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_symmetry_distribution_rejects_invalid_values(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "pairs.csv"
+            pd.DataFrame({"symmetry": [0.2, 1.1]}).to_csv(source, index=False)
+            result = subprocess.run(
+                [sys.executable, str(DISTRIBUTION_SCRIPT), str(source)],
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("between 0 and 1", result.stderr)
 
 
 if __name__ == "__main__":
