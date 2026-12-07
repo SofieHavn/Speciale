@@ -162,9 +162,14 @@ to results_dir, including raw or ensemble for consistency-aware results).
 
 HOW TO: Summarize pairwise symmetry
 sbatch hendrix/symmetry.sh
+This uses the default insect run. For plants, pass the domain; optional model
+runs can follow the domain:
+sbatch hendrix/symmetry.sh plants
+sbatch hendrix/symmetry.sh plants vanilla_single/vanilla_100_epochs
 This calculates symmetry and saves a distribution CSV and chart alongside each
 run's pairwise CSV. Runs with no qualifying species pairs skip distribution;
 any existing distribution files are left unchanged.
+Fetch the distribution chart with src/modeling/plotting/fetch_plots.sh.
 To summarize an existing pairwise CSV separately:
 python src/modeling/metrics/symmetry_distribution.py \
   /home/wzp568/insects/analysis_results/plot_results/insects/consistency_aware/ca_a0.25_b0.75/raw/gbif_test_species_symmetry_pairs.csv \

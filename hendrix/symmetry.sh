@@ -8,22 +8,54 @@
 
 set -euo pipefail
 
-# Usage: sbatch hendrix/symmetry.sh [run ...]
+# Usage: sbatch hendrix/symmetry.sh [insects|plants] [run ...]
 # Uses the predictions CSVs consumed by confusion_matrix.sh, not its plot.
 # Optional environment variables: RESULTS_DIR, DATASET_KEY, MIN_PAIR_ERRORS,
 # and MIN_SPECIES_ERRORS.
 # Pair and species CSVs are ordered by symmetry, lowest first.
-project_dir=/home/wzp568/Speciale
-venv=/home/wzp568/.venv
-data_dir=/home/wzp568/insects
+domain="${1:-}"
+if [[ "$domain" == "insects" || "$domain" == "plants" ]]; then
+  shift
+else
+  domain=insects
+fi
 
-default_runs=(
-  consistency_aware/ca_a0.25_b0.75/raw
-)
+case "$domain" in
+  insects)
+    project_dir=/home/wzp568/Speciale
+    venv=/home/wzp568/.venv
+    data_dir=/home/wzp568/insects
+    default_runs=(
+      consistency_aware/ca_a0.25_b0.75/raw
+    )
+    ;;
+  plants)
+    project_dir=/home/gdx888/Speciale
+    venv=/home/gdx888/Speciale/.venv
+    data_dir=/home/gdx888/plants
+    default_runs=(
+      vanilla_single/vanilla_100_epochs
+      vanilla_single_small/small_100_epochs
+      simple_hierarchical/spicy_100_epochs
+      consistency_aware/ca_a0.25_b0.75/raw
+    )
+    ;;
+esac
+
 runs=("$@")
 if [[ ${#runs[@]} -eq 0 ]]; then
   runs=("${default_runs[@]}")
 fi
+
+for i in "${!runs[@]}"; do
+  case "${runs[$i]}" in
+    consistency-aware/*|consistency_aware/*)
+      if [[ "${runs[$i]}" != */raw && "${runs[$i]}" != */ensemble ]]; then
+        runs[$i]+=/raw
+      fi
+      ;;
+  esac
+done
 
 cd "$project_dir"
 module load python/3.10.18
@@ -34,16 +66,8 @@ results_root="${RESULTS_DIR:-$data_dir/analysis_results}"
 dataset_key="${DATASET_KEY:-gbif_test}"
 
 for run in "${runs[@]}"; do
-  case "$run" in
-    consistency-aware/*|consistency_aware/*)
-      if [[ "$run" != */raw && "$run" != */ensemble ]]; then
-        run+=/raw
-      fi
-      ;;
-  esac
-
   predictions="$results_root/$run/${dataset_key}_species_all_predictions.csv"
-  output_dir="$results_root/plot_results/insects/$run"
+  output_dir="$results_root/plot_results/$domain/$run"
   if [[ ! -f "$predictions" ]]; then
     echo "Predictions not found: $predictions" >&2
     exit 1
@@ -62,7 +86,10 @@ for run in "${runs[@]}"; do
     echo "No qualifying species pairs for $run; skipping distribution. Existing distribution files, if any, are unchanged." >&2
     continue
   fi
+  distribution="$output_dir/${dataset_key}_species_symmetry_distribution.csv"
   python -u src/modeling/metrics/symmetry_distribution.py "$pairs" \
-    --output "$output_dir/${dataset_key}_species_symmetry_distribution.csv" \
+    --output "$distribution" \
     --plot "$output_dir/${dataset_key}_species_symmetry_distribution.png"
+  echo "Pairwise symmetry distribution CSV ($run):"
+  cat "$distribution"
 done
