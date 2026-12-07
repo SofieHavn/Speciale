@@ -74,13 +74,20 @@ source "$venv/bin/activate"
 export MPLBACKEND=Agg
 
 DATASET_KEY="${DATASET_KEY:-gbif_test}"
+output_suffix=support_correlation
+if [[ -n "${TRAIN_CSV:-}" ]]; then
+  output_suffix=train_support_correlation
+fi
 plot_args=(
   --results_dir "${RESULTS_DIR:-$data_dir/analysis_results}"
-  --output "${OUTPUT:-$data_dir/analysis_results/plots/$domain/support_correlation/${DATASET_KEY}_support_correlation.png}"
+  --output "${OUTPUT:-$data_dir/analysis_results/plots/$domain/support_correlation/${DATASET_KEY}_${output_suffix}.png}"
   --domain "$domain"
   --dataset_key "$DATASET_KEY"
   --runs "${runs[@]}"
 )
+if [[ -n "${TRAIN_CSV:-}" ]]; then
+  plot_args+=(--train_csv "$TRAIN_CSV")
+fi
 if [[ -n "${LABEL_SPECIES_FILE:-}" ]]; then
   if [[ ! -f "$LABEL_SPECIES_FILE" ]]; then
     echo "LABEL_SPECIES_FILE not found: $LABEL_SPECIES_FILE" >&2

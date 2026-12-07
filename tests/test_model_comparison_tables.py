@@ -71,6 +71,34 @@ class ModelComparisonTableTest(unittest.TestCase):
             self.assertNotIn(r"\textbf{Dataset}", latex)
             self.assertIn("GBIF test set", latex)
 
+    def test_gbif_and_shared_species_subsets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            run = root / "consistency_aware" / "run" / "raw"
+            run.mkdir(parents=True)
+            for filename, accuracy in (
+                ("test_history_gbif.csv", 0.1),
+                ("test_subset_history_ip102_species.csv", 0.2),
+                ("test_subset_history_bjerge_species.csv", 0.3),
+            ):
+                pd.DataFrame({"species_acc": [accuracy]}).to_csv(run / filename, index=False)
+            args = [
+                "tables.py", "--results_dir", str(root), "--output_dir", str(root),
+                "--gbif-model-run-ids", "run", "--gbif-models", "consistency_aware",
+                "--dataset", "gbif_test", "ip102_species_subset", "bjerge_species_subset",
+                "--disable-test-time-ensemble", "True", "--save_name", "subsets",
+            ]
+            with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
+                main()
+            latex = (root / "subsets.tex").read_text()
+            for label, accuracy in (
+                ("GBIF test", "0.100"),
+                ("GBIF test (IP102 species)", "0.200"),
+                ("GBIF test (TL species)", "0.300"),
+            ):
+                row = next(line for line in latex.splitlines() if f"CA & {label} &" in line)
+                self.assertIn(accuracy, row)
+
 
 if __name__ == "__main__":
     unittest.main()

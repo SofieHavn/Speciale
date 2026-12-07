@@ -8,16 +8,37 @@
 
 set -euo pipefail
 
-project_dir=/home/wzp568/Speciale
-venv=/home/wzp568/.venv
-data_dir=/home/wzp568/insects
+domain="${1:-}"
+if [[ "$domain" == "insects" || "$domain" == "plants" ]]; then
+  shift
+else
+  domain=insects
+fi
 
-default_runs=(
-  vanilla_single/100_epochs
-  vanilla_single_small/small_100_epochs
-  simple_hierarchical/spicy_100_epochs
-  consistency_aware/ca_a0.25_b0.75/raw
-)
+case "$domain" in
+  insects)
+    project_dir=/home/wzp568/Speciale
+    venv=/home/wzp568/.venv
+    data_dir=/home/wzp568/insects
+    default_runs=(
+      #vanilla_single/100_epochs
+      #vanilla_single_small/small_100_epochs
+      #simple_hierarchical/spicy_100_epochs
+      consistency_aware/ca_a0.25_b0.75/raw
+    )
+    ;;
+  plants)
+    project_dir=/home/gdx888/Speciale
+    venv=/home/gdx888/Speciale/.venv
+    data_dir=/home/gdx888/plants
+    default_runs=(
+      #vanilla_single/vanilla_100_epochs
+      #vanilla_single_small/small_100_epochs
+      #simple_hierarchical/spicy_100_epochs
+      consistency_aware/ca_a0.25_b0.75/raw
+    )
+    ;;
+esac
 
 runs=("$@")
 
@@ -50,7 +71,7 @@ dataset_key="${DATASET_KEY:-gbif_test}"
 for run in "${runs[@]}"; do
 
   analysis_dir="$results_root/$run"
-  output_dir="$results_root/plot_results/insects/$run"
+  output_dir="$results_root/plot_results/$domain/$run"
   predictions="$analysis_dir/${dataset_key}_species_all_predictions.csv"
 
   echo "========================================"

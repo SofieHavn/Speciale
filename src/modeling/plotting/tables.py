@@ -25,6 +25,11 @@ TEST_DATASET_LABELS = {
 VALIDATION_SUBSET_LABELS = {
 	"bjerge_species": "Validation subset: TL species",
 }
+TEST_SUBSET_LABELS = {
+	"ip102_species_subset": ("ip102_species", "GBIF test (IP102 species)"),
+	"bjerge_species_subset": ("bjerge_species", "GBIF test (TL species)"),
+	"cnw_species_subset": ("cnw_species", "GBIF test (CNW species)"),
+}
 METRIC_COLUMNS = (
 	"loss",
 	"order_acc",
@@ -365,6 +370,9 @@ def create_comparison_table(run_directories, output_dir, domain):
 
 
 def _dataset_history(dataset):
+	if dataset in TEST_SUBSET_LABELS:
+		subset_key, label = TEST_SUBSET_LABELS[dataset]
+		return f"test_subset_history_{subset_key}.csv", label
 	is_validation = dataset == "val"
 	if is_validation:
 		history_filename = "val_history.csv"

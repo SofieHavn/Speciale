@@ -7,6 +7,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.lines import Line2D
+from scipy.stats import permutation_test, rankdata
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from config import COLOR_PALETTE
@@ -34,8 +35,37 @@ def output_path_for_run(output_path, run):
     )
 
 
+def correlation_statistics(performance):
+    accuracy = performance["species_accuracy"]
+    support = performance["support"]
+    if len(performance) < 2 or accuracy.nunique() < 2 or support.nunique() < 2:
+        return None, None
+
+    accuracy_ranks = rankdata(accuracy)
+    support_ranks = rankdata(support)
+    accuracy_ranks -= accuracy_ranks.mean()
+    support_ranks -= support_ranks.mean()
+    scale = np.linalg.norm(accuracy_ranks) * np.linalg.norm(support_ranks)
+
+    def statistic(permuted_accuracy, axis=-1):
+        return np.sum(permuted_accuracy * support_ranks, axis=axis) / scale
+
+    result = permutation_test(
+        (accuracy_ranks,),
+        statistic,
+        permutation_type="pairings",
+        vectorized=True,
+        n_resamples=9999,
+        batch=256,
+        alternative="two-sided",
+        random_state=0,
+    )
+    return result.statistic, result.pvalue
+
+
 def plot_support_correlation(
-    run_data, output_path, domain, label_species=None, label_accuracy_n=None
+    run_data, output_path, domain, label_species=None, label_accuracy_n=None,
+    support_label="Evaluation species support",
 ):
     palette = COLOR_PALETTE[domain]
     colors = [
@@ -81,19 +111,21 @@ def plot_support_correlation(
 
     fig, ax = plt.subplots(figsize=(12, 7))
     for (label, performance), color in zip(run_data, colors):
-        if (
-            len(performance) < 2
-            or performance["species_accuracy"].nunique() < 2
-            or performance["support"].nunique() < 2
-        ):
+        rho, p_value = correlation_statistics(performance)
+        if rho is None:
             correlation = "undefined"
+            significance = "undefined"
         else:
-            rho = performance["species_accuracy"].rank().corr(performance["support"].rank())
             correlation = f"{rho:.2f}"
+            significance = f"{p_value:.3g}"
+        print(
+            f"{label}: Spearman rho = {correlation}, p = {significance} "
+            f"(two-sided permutation test, n = {len(performance)} species)"
+        )
         ax.scatter(
             performance["species_accuracy"],
             performance["support"],
-            label=rf"{label} ($\rho$ = {correlation})",
+            label=rf"{label} ($\rho$ = {correlation}, $p$ = {significance}, $n$ = {len(performance)})",
             color=color,
             alpha=0.65,
             s=24,
@@ -112,7 +144,7 @@ def plot_support_correlation(
             )
     ax.set(
         xlabel="Species accuracy",
-        ylabel="Species support",
+        ylabel=support_label,
         title="Species accuracy and support",
         xlim=(-0.02, 1.02),
     )
@@ -149,6 +181,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--domain", choices=["plants", "insects"], required=True)
     parser.add_argument("--dataset_key", default="val")
+    parser.add_argument(
+        "--train_csv",
+        type=Path,
+        default=None,
+        help="GBIF training manifest; use its species counts instead of evaluation support.",
+    )
     parser.add_argument(
         "--label-species",
         nargs="+",
@@ -191,6 +229,19 @@ def main():
     if len(set(runs)) != len(runs):
         parser.error("Each run must be specified only once")
 
+    training_support = None
+    if args.train_csv is not None:
+        from modeling.plotting.plotting import ModelPlotter
+
+        manifest = pd.read_csv(args.train_csv)
+        if "species" not in manifest.columns:
+            raise ValueError(f"{args.train_csv} is missing the species column")
+        if manifest.empty or manifest["species"].isna().any() or (
+            manifest["species"].astype(str).str.strip() == ""
+        ).any():
+            raise ValueError(f"Missing training species in {args.train_csv}")
+        training_support = ModelPlotter.training_support_from_manifest(manifest)
+
     model_counts = Counter(run.parts[0] for run in runs if run.parts)
     model_labels = dict(GBIF_MODEL_LABELS)
     run_data = []
@@ -213,12 +264,22 @@ def main():
         ):
             raise ValueError(f"Invalid species accuracy or support in {performance_path}")
         performance = performance.loc[performance["support"] > 0]
-        if performance.empty:
-            raise ValueError(f"No species with positive support in {performance_path}")
         if performance["class_name"].isna().any() or (
             performance["class_name"].astype(str).str.strip() == ""
         ).any():
             raise ValueError(f"Missing species names in {performance_path}")
+        unknown = performance["class_name"].astype(str).str.strip().str.casefold() == "<unk>"
+        if unknown.any():
+            print(f"{run}: excluding pooled <UNK> class from species correlation")
+            performance = performance.loc[~unknown]
+        if performance.empty:
+            raise ValueError(f"No named species with positive support in {performance_path}")
+        if training_support is not None:
+            performance = performance.copy()
+            performance["support"] = performance["class_name"].map(training_support).fillna(0)
+            missing = sorted(performance.loc[performance["support"] == 0, "class_name"])
+            if missing:
+                print(f"{run}: no GBIF training images for: {', '.join(missing)}")
         label = model_labels.get(run.parts[0], str(run))
         if run.parts[0] in model_labels and model_counts[run.parts[0]] > 1:
             label = f"{label} ({'/'.join(run.parts[1:])})"
@@ -238,6 +299,10 @@ def main():
         saved_path = plot_support_correlation(
             [model_data], output_path, args.domain, label_species=args.label_species,
             label_accuracy_n=args.label_accuracy_n,
+            support_label=(
+                "GBIF training images per species"
+                if training_support is not None else "Evaluation species support"
+            ),
         )
         print(f"Saved {saved_path}")
 
