@@ -145,7 +145,7 @@ def family_summary(mappings):
     for (order, family, _), count in species_per_genus.items():
         family_genera[(order, family)].append(count)
     return {
-        key: (len(counts), statistics.median(counts))
+        key: (len(counts), sum(counts), statistics.median(counts))
         for key, counts in family_genera.items()
     }
 
@@ -154,6 +154,7 @@ DOMAIN_COLORS = {
     "insects": ("#FFD085", "#FFE6C2"),
     "plants": ("#CAD593", "#E4EAC9"),
 }
+DOMAIN_ROOTS = {"insects": "Insecta", "plants": "Plantae"}
 
 
 def plot_taxonomy(mappings, output_path, domain="insects"):
@@ -167,10 +168,19 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         )
         for order, _ in families
     }
-    fig, ax = plt.subplots(figsize=(11, max(4, len(families) * 0.52 + 1.5)))
+    root_position = statistics.mean(order_positions.values())
+    fig, ax = plt.subplots(figsize=(14, max(4, len(families) * 0.52 + 1.5)))
+    for position in order_positions.values():
+        ax.plot(
+            [0, 0.5, 0.5, 1],
+            [root_position, root_position, position, position],
+            color="#999999",
+            linewidth=1,
+            zorder=1,
+        )
     for (order, family), position in family_positions.items():
         ax.plot(
-            [0, 0.5, 0.5, 1, 2],
+            [1, 1.5, 1.5, 2, 3],
             [order_positions[order], order_positions[order], position, position, position],
             color="#999999",
             linewidth=1,
@@ -189,16 +199,17 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
             zorder=2,
         )
 
+    label(0, root_position, DOMAIN_ROOTS[domain], order_color)
     for order, position in order_positions.items():
-        label(0, position, order, order_color)
+        label(1, position, order, order_color)
     for family, position in family_positions.items():
-        label(1, position, family[1], family_color)
-        genera, median = summary[family]
-        label(2, position, f"{genera} ({median:g})", "white")
+        label(2, position, family[1], family_color)
+        genera, species, median = summary[family]
+        label(3, position, f"g={genera}, s={species}, median={median:g}", "white")
 
-    for x, heading in enumerate(("Order", "Family", "Genera (median species per genus)")):
+    for x, heading in enumerate(("Root", "Order", "Family", "g: genera, s: species, median: species/genus")):
         ax.text(x, -0.8, heading, ha="center", va="center", fontsize=11, fontweight="bold")
-    ax.set_xlim(-0.45, 2.6)
+    ax.set_xlim(-0.45, 3.6)
     ax.set_ylim(len(families) - 0.3, -1.3)
     ax.axis("off")
     fig.tight_layout()

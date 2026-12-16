@@ -3,10 +3,13 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import matplotlib
 
 matplotlib.use("Agg")
+from matplotlib.axes import Axes
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.taxonomy_tree import (
     family_summary, load_taxonomy, plot_taxonomy, sample_species,
@@ -31,10 +34,22 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
                     ["Order", "Family", "Genus", "Genus ignored"],
                 ])
             mappings = load_taxonomy(taxonomy, hierarchy)
-            self.assertEqual(family_summary(mappings), {("Order", "Family"): (2, 1.5)})
+            self.assertEqual(family_summary(mappings), {("Order", "Family"): (2, 3, 1.5)})
             output = root / "tree.png"
-            plot_taxonomy(mappings, output)
+            labels = []
+            original_text = Axes.text
+
+            def record_text(axes, x, y, text, *args, **kwargs):
+                labels.append(text)
+                return original_text(axes, x, y, text, *args, **kwargs)
+
+            with patch.object(Axes, "text", autospec=True, side_effect=record_text):
+                plot_taxonomy(mappings, output)
             self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+            self.assertIn("Insecta", labels)
+            self.assertIn("Order", labels)
+            self.assertIn("Family", labels)
+            self.assertIn("g=2, s=3, median=1.5", labels)
 
             with hierarchy.open("a") as file:
                 file.write("Order,Other,Genus,Genus one\n")
@@ -44,6 +59,17 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
             taxonomy.write_text("species\nclass_name num_images num_gbifID\nMissing name 1 1\n")
             with self.assertRaisesRegex(ValueError, "missing from hierarchy"):
                 load_taxonomy(taxonomy, hierarchy)
+
+    def test_family_median_is_per_genus_not_mean(self):
+        mappings = {
+            "A one": ("Order", "Family", "A"),
+            "B one": ("Order", "Family", "B"),
+            **{
+                f"C {index}": ("Order", "Family", "C")
+                for index in range(5)
+            },
+        }
+        self.assertEqual(family_summary(mappings), {("Order", "Family"): (3, 7, 1)})
 
     def test_sample_supports_custom_n(self):
         mappings = {
