@@ -9,6 +9,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 from matplotlib.axes import Axes
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.taxonomy_tree import (
@@ -37,21 +39,42 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
             self.assertEqual(family_summary(mappings), {("Order", "Family"): (2, 3, 1.5)})
             output = root / "tree.png"
             labels = []
+            positions = {}
+            artists = {}
             original_text = Axes.text
 
             def record_text(axes, x, y, text, *args, **kwargs):
                 labels.append(text)
-                return original_text(axes, x, y, text, *args, **kwargs)
+                positions[text] = (x, y)
+                artist = original_text(axes, x, y, text, *args, **kwargs)
+                artists[text] = artist
+                return artist
 
             with patch.object(Axes, "text", autospec=True, side_effect=record_text):
                 plot_taxonomy(mappings, output)
             self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
+            with Image.open(output) as image:
+                self.assertEqual(image.width, 1860)
             self.assertIn("Insecta", labels)
             self.assertIn("Order", labels)
             self.assertIn("Family", labels)
-            self.assertIn("2 genera, 3 species (1.500 species / genus on average)", labels)
+            self.assertIn("2 genera", labels)
+            self.assertIn("3 species (1.50 avg. species per genus)", labels)
             self.assertIn("Genus", labels)
             self.assertIn("Species", labels)
+            self.assertEqual(positions["2 genera"][0], positions["Genus"][0])
+            self.assertEqual(
+                positions["3 species (1.50 avg. species per genus)"][0], positions["Species"][0]
+            )
+            species_artist = artists["3 species (1.50 avg. species per genus)"]
+            figure = species_artist.figure
+            canvas = FigureCanvasAgg(figure)
+            canvas.draw()
+            renderer = canvas.get_renderer()
+            species_box = species_artist.get_window_extent(renderer)
+            self.assertLessEqual(species_box.x1, figure.bbox.x1)
+            self.assertGreater(species_box.x0, artists["2 genera"].get_window_extent(renderer).x1)
+            self.assertNotEqual(positions["2 genera"][1], positions["Other"][1])
             self.assertNotIn("# Genera, # Species (mean species/genus)", labels)
             self.assertIn("Other", labels)
             self.assertIn("Other one", labels)
@@ -78,6 +101,35 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
             },
         }
         self.assertEqual(family_summary(mappings), {("Order", "Family"): (3, 7, 1)})
+
+    def test_summary_labels_do_not_overlap_at_print_width(self):
+        mappings = {
+            f"species-{index}": ("Order", "Family", f"genus-{index % 16}")
+            for index in range(22)
+        }
+        artists = {}
+        original_text = Axes.text
+
+        def record_text(axes, x, y, text, *args, **kwargs):
+            artist = original_text(axes, x, y, text, *args, **kwargs)
+            artists[text] = artist
+            return artist
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(Axes, "text", autospec=True, side_effect=record_text):
+                plot_taxonomy(mappings, Path(tmp) / "tree.png")
+        genus = artists["16 genera"]
+        species = artists["22 species (1.38 avg. species per genus)"]
+        canvas = FigureCanvasAgg(genus.figure)
+        canvas.draw()
+        renderer = canvas.get_renderer()
+        self.assertLess(
+            genus.get_window_extent(renderer).x1,
+            species.get_window_extent(renderer).x0,
+        )
+        self.assertLessEqual(
+            species.get_window_extent(renderer).x1, genus.figure.bbox.x1
+        )
 
     def test_expands_families_with_fewer_than_four_genera(self):
         mappings = {
@@ -108,9 +160,9 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             with patch.object(Axes, "text", autospec=True, side_effect=record_text):
                 plot_taxonomy(mappings, Path(tmp) / "tree.png")
-        self.assertIn("3 genera, 7 species (2.333 species / genus on average)", labels)
-        self.assertIn("4 genera, 4 species (1.000 species / genus on average)", labels)
-        self.assertNotIn("3 genera, 3 species (1.000 species / genus on average)", labels)
+        self.assertIn("7 species (2.33 avg. species per genus)", labels)
+        self.assertIn("4 species (1.00 avg. species per genus)", labels)
+        self.assertNotIn("3 species (1.00 avg. species per genus)", labels)
         for index in range(3):
             self.assertIn(f"Small genus {index}", labels)
             self.assertIn(f"Small genus {index} species", labels)
