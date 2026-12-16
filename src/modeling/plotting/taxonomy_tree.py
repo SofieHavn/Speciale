@@ -160,8 +160,27 @@ DOMAIN_ROOTS = {"insects": "Insecta", "plants": "Plantae"}
 def plot_taxonomy(mappings, output_path, domain="insects"):
     order_color, family_color = DOMAIN_COLORS[domain]
     summary = family_summary(mappings)
+    family_genera = defaultdict(lambda: defaultdict(list))
+    for species, (order, family, genus) in mappings.items():
+        family_genera[(order, family)][genus].append(species)
+
     families = sorted(summary)
-    family_positions = {family: float(index) for index, family in enumerate(families)}
+    family_positions = {}
+    genus_positions = {}
+    next_position = 0
+    for family in families:
+        genera = sorted(family_genera[family])
+        if len(genera) < 4:
+            positions = []
+            for genus in genera:
+                genus_positions[(family, genus)] = float(next_position)
+                positions.append(next_position)
+                next_position += 1
+            family_positions[family] = statistics.mean(positions)
+        else:
+            family_positions[family] = float(next_position)
+            next_position += 1
+
     order_positions = {
         order: statistics.mean(
             position for (parent, _), position in family_positions.items() if parent == order
@@ -169,11 +188,19 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         for order, _ in families
     }
     root_position = statistics.mean(order_positions.values())
-    fig, ax = plt.subplots(figsize=(14, max(4, len(families) * 0.52 + 1.5)))
+    fig, ax = plt.subplots(figsize=(25, max(4, next_position * 0.52 + 1.5)))
     for position in order_positions.values():
         ax.plot(
             [0, 0.5, 0.5, 1],
             [root_position, root_position, position, position],
+            color="#999999",
+            linewidth=1,
+            zorder=1,
+        )
+    for (family, genus), position in genus_positions.items():
+        ax.plot(
+            [3, 3.5, 3.5, 4, 5],
+            [family_positions[family], family_positions[family], position, position, position],
             color="#999999",
             linewidth=1,
             zorder=1,
@@ -204,13 +231,24 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         label(1, position, order, order_color)
     for family, position in family_positions.items():
         label(2, position, family[1], family_color)
-        genera, species, median = summary[family]
-        label(3, position, f"g={genera}, s={species}, median={median:g}", "white")
+        genera, species, _ = summary[family]
+        if genera >= 4 or species > genera:
+            label(
+                3, position,
+                f"{genera} {'genus' if genera == 1 else 'genera'}, {species} species "
+                f"({species / genera:.2f} species / genus on average)",
+                "white",
+            )
+    for (family, genus), position in genus_positions.items():
+        label(4, position, genus, family_color)
+        species = family_genera[family][genus]
+        species_label = species[0] if len(species) < 2 else f"{len(species)} species"
+        label(5, position, species_label, "white")
 
-    for x, heading in enumerate(("Root", "Order", "Family", "g: genera, s: species, median: species/genus")):
+    for x, heading in ((0, "Root"), (1, "Order"), (2, "Family"), (4, "Genus"), (5, "Species")):
         ax.text(x, -0.8, heading, ha="center", va="center", fontsize=11, fontweight="bold")
-    ax.set_xlim(-0.45, 3.6)
-    ax.set_ylim(len(families) - 0.3, -1.3)
+    ax.set_xlim(-0.45, 5.6)
+    ax.set_ylim(next_position - 0.3, -1.3)
     ax.axis("off")
     fig.tight_layout()
     output_path.parent.mkdir(parents=True, exist_ok=True)

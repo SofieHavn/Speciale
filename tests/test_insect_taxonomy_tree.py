@@ -49,7 +49,15 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
             self.assertIn("Insecta", labels)
             self.assertIn("Order", labels)
             self.assertIn("Family", labels)
-            self.assertIn("g=2, s=3, median=1.5", labels)
+            self.assertIn("2 genera, 3 species (1.500 species / genus on average)", labels)
+            self.assertIn("Genus", labels)
+            self.assertIn("Species", labels)
+            self.assertNotIn("# Genera, # Species (mean species/genus)", labels)
+            self.assertIn("Other", labels)
+            self.assertIn("Other one", labels)
+            self.assertIn("2 species", labels)
+            self.assertNotIn("Genus one", labels)
+            self.assertNotIn("Genus two", labels)
 
             with hierarchy.open("a") as file:
                 file.write("Order,Other,Genus,Genus one\n")
@@ -70,6 +78,45 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
             },
         }
         self.assertEqual(family_summary(mappings), {("Order", "Family"): (3, 7, 1)})
+
+    def test_expands_families_with_fewer_than_four_genera(self):
+        mappings = {
+            **{
+                f"Small genus {index} species": ("Order", "Small", f"Small genus {index}")
+                for index in range(3)
+            },
+            **{
+                f"Large genus {index} species": ("Order", "Large", f"Large genus {index}")
+                for index in range(4)
+            },
+        }
+        mappings.update({
+            "Average A": ("Order", "Average", "A"),
+            "Average B": ("Order", "Average", "B"),
+            **{
+                f"Average C {index}": ("Order", "Average", "C")
+                for index in range(5)
+            },
+        })
+        labels = []
+        original_text = Axes.text
+
+        def record_text(axes, x, y, text, *args, **kwargs):
+            labels.append(text)
+            return original_text(axes, x, y, text, *args, **kwargs)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(Axes, "text", autospec=True, side_effect=record_text):
+                plot_taxonomy(mappings, Path(tmp) / "tree.png")
+        self.assertIn("3 genera, 7 species (2.333 species / genus on average)", labels)
+        self.assertIn("4 genera, 4 species (1.000 species / genus on average)", labels)
+        self.assertNotIn("3 genera, 3 species (1.000 species / genus on average)", labels)
+        for index in range(3):
+            self.assertIn(f"Small genus {index}", labels)
+            self.assertIn(f"Small genus {index} species", labels)
+        for index in range(4):
+            self.assertNotIn(f"Large genus {index}", labels)
+            self.assertNotIn(f"Large genus {index} species", labels)
 
     def test_sample_supports_custom_n(self):
         mappings = {
