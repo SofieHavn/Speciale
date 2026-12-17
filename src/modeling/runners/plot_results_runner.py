@@ -12,6 +12,7 @@ from modeling.plotting.plotting import (
     ModelPlotter,
     prediction_matches_genus,
 )
+from modeling.plotting.performance_heatmap import model_display_name
 from modeling.plotting.tables import (
     TEST_DATASET_LABELS,
     TEST_HISTORY_KEYS,
@@ -275,6 +276,9 @@ def main():
                     loss_history,
                     filename=f"{args.dataset_key}_loss_curve.png",
                     early_stop_epoch=selected_epoch,
+                    model_name=model_display_name(
+                        Path(model_name) / run_id, include_ca_criterion=False
+                    ),
                 )
             )
         plots.append(

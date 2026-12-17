@@ -33,11 +33,13 @@ MODEL_NAMES = {
 }
 
 
-def model_display_name(run):
+def model_display_name(run, include_ca_criterion=True):
     if run.parts[0] in MODEL_NAMES:
         return MODEL_NAMES[run.parts[0]]
 
     if run.parts[0] == "consistency_aware":
+        if not include_ca_criterion:
+            return "Consistency-aware"
         criterion = (
             "wAF1" if "macrof1" in "/".join(run.parts) else "loss"
         )
