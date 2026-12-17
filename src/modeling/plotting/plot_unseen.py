@@ -239,14 +239,19 @@ def evaluate(
 
     rows = [
         {
-            "class_name": "All species (inc unseen)",
+            "class_name": "All species (seen and unseen)",
             "support": len(predictions),
             **predictions[METRICS].mean().to_dict(),
         },
         {
-            "class_name": "All species (excluding unseen)",
+            "class_name": "All seen species",
             "support": len(seen_predictions),
             **seen_predictions[METRICS].mean().to_dict(),
+        },
+        {
+            "class_name": "All unseen species",
+            "support": len(unseen_predictions),
+            **unseen_predictions[METRICS].mean().to_dict(),
         },
     ]
 
@@ -273,12 +278,10 @@ def plot(result, output, title):
     Plot unseen-species performance using the
     visual style of the original performance heatmap.
 
-    The first two rows represent overall performance
-    including and excluding unseen species.
+    The first three rows summarize all, seen and unseen species.
     """
 
-    # The two overall rows are already placed first
-    # by evaluate(), followed by the unseen species.
+    # Summary rows are placed first by evaluate().
 
     result = result.reset_index(drop=True)
 
@@ -348,18 +351,17 @@ def plot(result, output, title):
     for label in ax.get_xticklabels():
         label.set_horizontalalignment("right")
 
-    # Separate the two overall rows from
-    # the individual unseen species.
+    # Separate the summary rows from individual unseen species.
 
     ax.axhline(
-        1.5,
+        2.5,
         color="black",
         linewidth=2,
     )
 
-    # Highlight both overall rows.
+    # Highlight the summary rows.
 
-    for label in ax.get_yticklabels()[:2]:
+    for label in ax.get_yticklabels()[:3]:
         label.set_fontweight("bold")
 
     # Annotate cells using actual metric values.
@@ -382,7 +384,7 @@ def plot(result, output, title):
                 va="center",
                 fontweight=(
                     "bold"
-                    if i < 2
+                    if i < 3
                     else None
                 ),
             )
