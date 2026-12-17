@@ -41,6 +41,7 @@ class BombusExamplesTest(unittest.TestCase):
             with patch.object(plt, "close", capture):
                 create_plots(selections, root)
             axes = figures[0].axes
+            self.assertEqual(axes[2].get_title(), "Bombus terrestris\nTL")
             self.assertEqual([axis.images[0].get_array().shape for axis in axes], [(224, 224, 3)] * 3)
             self.assertTrue(all(abs(axis.get_position().width - axes[0].get_position().width) < 1e-8 for axis in axes))
 

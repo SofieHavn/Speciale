@@ -109,7 +109,8 @@ def create_plots(selections, output_dir):
             axis.set_yticks([])
             for spine in axis.spines.values():
                 spine.set_visible(False)
-            axis.set_title(f"{species}\n{dataset}", fontsize=15, fontstyle="italic", pad=10)
+            display_name = "TL" if dataset == "Bjerge" else dataset
+            axis.set_title(f"{species}\n{display_name}", fontsize=15, fontstyle="italic", pad=10)
             rows.append((seed, dataset, species, path))
         output = output_dir / f"bombus_examples_seed_{seed}.png"
         figure.savefig(output, dpi=250, facecolor="white")
