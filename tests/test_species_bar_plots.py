@@ -25,6 +25,44 @@ from modeling.runners import runner_data
 
 
 class SpeciesBarPlotsTest(unittest.TestCase):
+    def test_insect_overlap_colors_gbif_species_and_records_external_only(self):
+        gbif = pd.Series({"A a": 9, "B b": 8, "C c": 7, "D d": 6})
+        ip102 = pd.Series({"B b": 2, "D d": 3, "E e": 4, "G g": 5})
+        bjerge = pd.Series({"C c": 3, "D d": 4, "F f": 5, "G g": 6})
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            root = Path(tmp)
+            species_bar_plots.plot_insect_overlap(gbif, ip102, bjerge, root)
+            self.assertTrue((root / "gbif_ip102_tl_species_overlap.png").is_file())
+            counts = pd.read_csv(root / "gbif_ip102_tl_species_overlap.csv", index_col="species")
+
+        self.assertEqual(counts.loc["D d"].to_dict(), {
+            "GBIF": 6, "IP102": 3, "TL": 4, "datasets": "GBIF + IP102 + TL"
+        })
+        self.assertEqual(counts.loc["G g"].to_dict(), {
+            "GBIF": 0, "IP102": 5, "TL": 6, "datasets": "IP102 + TL"
+        })
+        axis = figures[0].axes[0]
+        self.assertEqual([bar.get_height() for bar in axis.patches], [9, 8, 7, 6])
+        self.assertEqual(
+            [bar.get_facecolor() for bar in axis.patches],
+            [matplotlib.colors.to_rgba(color) for color in species_bar_plots.OVERLAP_COLORS.values()],
+        )
+        self.assertEqual(
+            [text.get_text() for text in axis.get_legend().get_texts()],
+            [f"{name} (1)" for name in species_bar_plots.OVERLAP_COLORS],
+        )
+        self.assertEqual(
+            axis.get_xlim(),
+            (axis.patches[0].get_x(), axis.patches[-1].get_x() + axis.patches[-1].get_width()),
+        )
+
     def test_vertical_all_and_top_bottom_plot(self):
         counts = pd.Series(
             list(range(30, 0, -1)),
@@ -129,13 +167,22 @@ class SpeciesBarPlotsTest(unittest.TestCase):
                      patch.object(species_bar_plots, "_dataset_paths", return_value={}), \
                      patch.object(species_bar_plots, "_image_transforms", return_value=(None, None)), \
                      patch.object(species_bar_plots, "_build_test_datasets", return_value=(loaders, {}, {}, {})), \
-                     patch.object(species_bar_plots, "plot_counts") as plot:
+                     patch.object(species_bar_plots, "plot_counts") as plot, \
+                     patch.object(species_bar_plots, "plot_insect_overlap") as overlap:
                     species_bar_plots.make_plots(domain, root, root, root)
                 self.assertEqual(len(plot.call_args_list), len(keys) + 1)
                 self.assertEqual(plot.call_args_list[0].args[0].to_dict(), {"A a": 1, "B b": 1})
                 for call, key in zip(plot.call_args_list[1:], keys):
                     expected = {"A a": 1} if "discard" in key else {"A a": 1, "B b": 1}
                     self.assertEqual(call.args[0].to_dict(), expected)
+                if domain == "insects":
+                    overlap.assert_called_once()
+                    self.assertEqual(
+                        [value.to_dict() for value in overlap.call_args.args[:3]],
+                        [{"A a": 1, "B b": 1}] * 3,
+                    )
+                else:
+                    overlap.assert_not_called()
 
     def test_insect_plots_follow_real_evaluation_loader_and_discard(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -6,6 +6,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -27,6 +28,13 @@ DISPLAY_NAMES = {
     "ip102_discard": "IP102 (discard)",
     "cnw_pad_resize": "CNW",
     "cnw_discard": "CNW (discard)",
+}
+
+OVERLAP_COLORS = {
+    "GBIF only": "#9B9B9B",
+    "GBIF + IP102": "#2E659B",
+    "GBIF + TL": "#E5953A",
+    "GBIF + IP102 + TL": "#6D4A8A",
 }
 
 
@@ -89,6 +97,55 @@ def plot_counts(counts, dataset_name, domain, output_dir):
         print(f"Saved {output}", flush=True)
 
 
+def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
+    output_dir.mkdir(parents=True, exist_ok=True)
+    counts = pd.concat(
+        [gbif.rename("GBIF"), ip102.rename("IP102"), bjerge.rename("TL")],
+        axis=1,
+    ).fillna(0).astype(int)
+    counts.index.name = "species"
+    counts = counts.sort_index().sort_values("GBIF", ascending=False, kind="stable")
+    counts["datasets"] = [
+        " + ".join(name for name, count in zip(("GBIF", "IP102", "TL"), row) if count)
+        for row in counts[["GBIF", "IP102", "TL"]].itertuples(index=False, name=None)
+    ]
+    counts.loc[counts["datasets"] == "GBIF", "datasets"] = "GBIF only"
+    csv_path = output_dir / "gbif_ip102_tl_species_overlap.csv"
+    counts.to_csv(csv_path)
+
+    displayed = counts[counts["GBIF"] > 0]
+    figure, axis = plt.subplots(figsize=(max(11, min(24, len(displayed) * 0.08)), 7))
+    bars = axis.bar(
+        range(len(displayed)),
+        displayed["GBIF"],
+        color=[OVERLAP_COLORS[name] for name in displayed["datasets"]],
+    )
+    axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
+    axis.set_xticks([])
+    axis.set_xlabel("GBIF species (sorted by sample count)")
+    axis.set_ylabel("Number of GBIF samples")
+    axis.set_title("Species overlap: GBIF, IP102 and TL")
+    axis.legend(
+        handles=[
+            Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
+            for name, color in OVERLAP_COLORS.items()
+        ],
+        title="Datasets (species count)",
+    )
+    axis.grid(axis="y", linestyle="--", alpha=0.3)
+    axis.set_axisbelow(True)
+    figure.tight_layout()
+    output = output_dir / "gbif_ip102_tl_species_overlap.png"
+    figure.savefig(output, dpi=200)
+    plt.close(figure)
+    print(f"Saved {output}", flush=True)
+    print(
+        f"Saved {csv_path}; {(counts['GBIF'] == 0).sum():,} external-only species "
+        "are listed in the CSV but not shown in the plot",
+        flush=True,
+    )
+
+
 def make_plots(domain, data_dir, external_dir, output_dir):
     hierarchy_path = data_dir / "occurrences.csv"
     train_path = data_dir / "train_moved.csv"
@@ -107,7 +164,8 @@ def make_plots(domain, data_dir, external_dir, output_dir):
         raise ValueError("GBIF sampled splits must contain one row per occurrence")
     gbif = PreparedDataset(manifest, strategy.hierarchy_df)
     gbif_enriched = DatasetDescriber(gbif).enriched_manifest()
-    plot_counts(species_counts(gbif_enriched, "gbif_sampled"), "gbif_sampled", domain, output_dir)
+    counts = {"gbif_sampled": species_counts(gbif_enriched, "gbif_sampled")}
+    plot_counts(counts["gbif_sampled"], "gbif_sampled", domain, output_dir)
 
     _, evaluation_transform = _image_transforms()
     loaders, _, _, _ = _build_test_datasets(
@@ -134,7 +192,13 @@ def make_plots(domain, data_dir, external_dir, output_dir):
         dataset = subset.dataset
         manifest = dataset.strategy.df.iloc[subset.indices]
         enriched = DatasetDescriber(dataset, manifest_df=manifest).enriched_manifest()
-        plot_counts(species_counts(enriched, name), name, domain, output_dir)
+        counts[name] = species_counts(enriched, name)
+        plot_counts(counts[name], name, domain, output_dir)
+    if domain == "insects":
+        plot_insect_overlap(
+            counts["gbif_sampled"], counts["ip102_pad_resize"],
+            counts["bjerge_pad_resize"], output_dir,
+        )
 
 
 def main():
