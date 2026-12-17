@@ -139,12 +139,14 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
         hierarchy_path: str,
         imagenet_pretrained: bool = True,
         transform_strategy: str = "pad",
+        save_prepared_data: bool = True,
     ):
         self.df = pd.DataFrame(columns=["image_path", "bbox_number", "hierarchy_id", "left", "top", "right", "bottom"])
         self.bbox_dir_path = bbox_dir_path
         self.image_dir_path = image_dir_path
         self.hierarchy_path = hierarchy_path
         self.imagenet_pretrained = imagenet_pretrained
+        self.save_prepared_data = save_prepared_data
         if transform_strategy not in {"pad", "resize_and_crop", "discard"}:
             raise ValueError(
                 "transform_strategy must be 'pad', 'resize_and_crop', or 'discard'"
@@ -184,7 +186,8 @@ class CropAndWeedPreparationStrategy(PreparationStrategy):
                 print(f"Error processing bounding box for {image_name}: {e}")
 
         self.df = pd.DataFrame(rows)
-        self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
+        if self.save_prepared_data:
+            self.df.to_csv(PREPARED_DATA_NAME_CNW, index=False)
         self._filter_undersized_images(
             bbox_columns=("left", "top", "right", "bottom")
         )

@@ -157,6 +157,7 @@ def _build_test_datasets(
     num_workers,
     evaluation_transform,
     gbif_only=False,
+    persist_cnw_artifacts=True,
 ):
     raw_datasets = {}
     test_loaders = {}
@@ -239,6 +240,7 @@ def _build_test_datasets(
                 str(paths["cnw_bboxes"]),
                 str(paths["cnw_images"]),
                 str(paths["cnw_hierarchy"]),
+                save_prepared_data=persist_cnw_artifacts,
             )
         )
         raw_datasets["cnw"] = cnw_dataset
@@ -247,7 +249,8 @@ def _build_test_datasets(
             cnw_indices = pd.read_csv(cnw_cache).iloc[:, -1].tolist()
         else:
             cnw_indices = filter_unseen_species(cnw_dataset, mappings, "cnw")
-            pd.DataFrame(cnw_indices).to_csv(cnw_cache)
+            if persist_cnw_artifacts:
+                pd.DataFrame(cnw_indices).to_csv(cnw_cache)
         cnw_key_columns, cnw_keys = _row_keys(cnw_dataset)
         cnw_valid_keys = {cnw_keys[index] for index in cnw_indices}
         add_variant("cnw_pad", cnw_dataset, cnw_indices)
@@ -262,6 +265,7 @@ def _build_test_datasets(
                     str(paths["cnw_images"]),
                     str(paths["cnw_hierarchy"]),
                     transform_strategy=strategy_name,
+                    save_prepared_data=persist_cnw_artifacts,
                 )
             )
             add_variant(

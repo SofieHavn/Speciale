@@ -1,0 +1,220 @@
+import contextlib
+from functools import partial
+import io
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+from PIL import Image
+from torch.utils.data import Subset
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from dataset_creation.scripts.data_description import species_bar_plots
+from modeling.data_processing import preparation
+from modeling.data_processing.preparation import BjergePreparationStrategy, IP102PreparationStrategy
+from modeling.runners import runner_data
+
+
+class SpeciesBarPlotsTest(unittest.TestCase):
+    def test_horizontal_all_and_top_bottom_plot(self):
+        counts = pd.Series(
+            list(range(30, 0, -1)),
+            index=[f"Species {i}" for i in range(30)],
+            name="count",
+        )
+        figures = []
+        close = plt.close
+
+        def capture_figure(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
+            root = Path(tmp)
+            species_bar_plots.plot_counts(counts, "test", "insects", root)
+            self.assertTrue((root / "test_species_all.png").is_file())
+            self.assertTrue((root / "test_species_top_bottom_10.png").is_file())
+            self.assertEqual(len(pd.read_csv(root / "test_species_counts.csv")), 30)
+
+        self.assertEqual(len(figures[0].axes[0].patches), 30)
+        reduced = figures[1].axes[0]
+        self.assertEqual(len(reduced.patches), 20)
+        self.assertEqual(
+            [patch.get_width() for patch in reduced.patches],
+            list(range(30, 20, -1)) + list(range(10, 0, -1)),
+        )
+        self.assertIn("10 species omitted", [label.get_text() for label in reduced.get_yticklabels()][10])
+
+    def test_counts_only_real_species_and_reduced_plot_has_no_duplicates(self):
+        data = pd.DataFrame({"species": ["A a", "A a", "B b", None, "nan", "<UNK>"]})
+        with contextlib.redirect_stdout(io.StringIO()) as output:
+            counts = species_bar_plots.species_counts(data, "test")
+        self.assertEqual(counts.to_dict(), {"A a": 2, "B b": 1})
+        self.assertIn("3 without a species label", output.getvalue())
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            species_bar_plots.plot_counts(counts, "test", "plants", Path(tmp))
+        self.assertEqual(len(figures[1].axes[0].patches), 2)
+
+    def test_make_plots_uses_filtered_loader_subsets_for_both_domains(self):
+        ranks = {
+            "kingdom": ["K", "K"], "phylum": ["P", "P"], "class": ["C", "C"],
+            "order": ["O", "O"], "family": ["F", "F"], "genus": ["A", "B"],
+            "species": ["A a", "B b"],
+        }
+        gbif_hierarchy = pd.DataFrame({"gbifID": [1, 2], **ranks}).set_index("gbifID")
+        external_hierarchy = pd.DataFrame({"label_id": [1, 2], **ranks}).set_index("label_id")
+        external = SimpleNamespace(strategy=SimpleNamespace(
+            df=pd.DataFrame({"image_path": ["a", "b", "c"], "label_id": [1, 2, 2]}),
+            hierarchy_df=external_hierarchy,
+        ))
+
+        def loader(indices):
+            return SimpleNamespace(dataset=SimpleNamespace(dataset=Subset(external, indices)))
+
+        for domain, keys in (
+            ("insects", ("bjerge_pad", "ip102_pad", "ip102_discard")),
+            ("plants", ("cnw_pad", "cnw_discard")),
+        ):
+            with self.subTest(domain=domain), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for split, identifier in (("train", 1), ("val", 2), ("test", 3)):
+                    pd.DataFrame({"gbifID": [identifier], "image_path": [split]}).to_csv(
+                        root / f"{split}_moved.csv", index=False
+                    )
+                gbif = SimpleNamespace(
+                    hierarchy_df=gbif_hierarchy, get_label_mappings=lambda: {"species": {}}
+                )
+                loaders = {
+                    key: loader([0] if "discard" in key else [0, 1])
+                    for key in keys
+                }
+                with patch.object(species_bar_plots, "GBIFPreparationStrategy", return_value=gbif), \
+                     patch.object(species_bar_plots, "_dataset_paths", return_value={}), \
+                     patch.object(species_bar_plots, "_image_transforms", return_value=(None, None)), \
+                     patch.object(species_bar_plots, "_build_test_datasets", return_value=(loaders, {}, {}, {})), \
+                     patch.object(species_bar_plots, "plot_counts") as plot:
+                    species_bar_plots.make_plots(domain, root, root, root)
+                self.assertEqual(len(plot.call_args_list), len(keys) + 1)
+                self.assertEqual(plot.call_args_list[0].args[0].to_dict(), {"A a": 1, "B b": 1})
+                for call, key in zip(plot.call_args_list[1:], keys):
+                    expected = {"A a": 1} if "discard" in key else {"A a": 1, "B b": 1}
+                    self.assertEqual(call.args[0].to_dict(), expected)
+
+    def test_insect_plots_follow_real_evaluation_loader_and_discard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            taxonomy = {
+                "kingdom": "Animalia", "phylum": "Arthropoda", "class": "Insecta",
+                "order": "Hymenoptera", "family": "Apidae", "genus": "Bombus",
+                "species": "Bombus terrestris",
+            }
+            pd.DataFrame([{"gbifID": i, **taxonomy} for i in (1, 2, 3)]).to_csv(
+                root / "occurrences.csv", index=False
+            )
+            for split, identifier in (("train", 1), ("val", 2), ("test", 3)):
+                pd.DataFrame({"gbifID": [identifier], "image_path": ["unused"]}).to_csv(
+                    root / f"{split}_moved.csv", index=False
+                )
+            bjerge_hierarchy = root / "bjerge_hierarchy.csv"
+            ip_hierarchy = root / "ip_hierarchy.csv"
+            pd.DataFrame([{"scientific_label_id": 1, **taxonomy}]).to_csv(
+                bjerge_hierarchy, index=False
+            )
+            pd.DataFrame([{"label_id": 1, **taxonomy}]).to_csv(ip_hierarchy, index=False)
+            image_paths = []
+            for size in (100, 250):
+                image_path = root / f"{size}.jpg"
+                Image.new("RGB", (size, size), "green").save(image_path)
+                image_paths.append(str(image_path))
+            bjerge_manifest = root / "bjerge.csv"
+            ip_manifest = root / "ip.csv"
+            pd.DataFrame({
+                "image_path": image_paths,
+                "species_name": ["Hymenoptera Apidae Bombus terrestris"] * 2,
+            }).to_csv(bjerge_manifest, index=False)
+            pd.DataFrame({"image_path": image_paths, "label_id": [1, 1]}).to_csv(
+                ip_manifest, index=False
+            )
+            paths = {
+                "bjerge_images": root,
+                "bjerge_hierarchy": bjerge_hierarchy,
+                "ip102_images": root,
+                "ip102_hierarchy": ip_hierarchy,
+            }
+            with patch.object(species_bar_plots, "_dataset_paths", return_value=paths), \
+                 patch.object(runner_data, "BjergePreparationStrategy",
+                              partial(BjergePreparationStrategy, prepared_data_path=bjerge_manifest)), \
+                 patch.object(runner_data, "IP102PreparationStrategy",
+                              partial(IP102PreparationStrategy, prepared_data_path=ip_manifest)), \
+                 patch.object(species_bar_plots, "plot_counts") as plot:
+                species_bar_plots.make_plots("insects", root, root, root)
+            observed = {
+                call.args[1]: call.args[0].to_dict()
+                for call in plot.call_args_list
+            }
+            self.assertEqual(observed, {
+                "gbif_sampled": {"Bombus terrestris": 3},
+                "bjerge_pad_resize": {"Bombus terrestris": 2},
+                "ip102_pad_resize": {"Bombus terrestris": 2},
+                "ip102_discard": {"Bombus terrestris": 1},
+            })
+
+    def test_plant_plots_follow_real_evaluation_loader_and_discard(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            taxonomy = {
+                "kingdom": "Plantae", "phylum": "Tracheophyta", "class": "Liliopsida",
+                "order": "Poales", "family": "Poaceae", "genus": "Avena",
+                "species": "Avena fatua",
+            }
+            pd.DataFrame([{"gbifID": i, **taxonomy} for i in (1, 2, 3)]).to_csv(
+                root / "occurrences.csv", index=False
+            )
+            for split, identifier in (("train", 1), ("val", 2), ("test", 3)):
+                pd.DataFrame({"gbifID": [identifier], "image_path": ["unused"]}).to_csv(
+                    root / f"{split}_moved.csv", index=False
+                )
+            hierarchy = root / "cnw_hierarchy.csv"
+            pd.DataFrame([{"scientific_label_id": 1, **taxonomy}]).to_csv(
+                hierarchy, index=False
+            )
+            for size in (100, 250):
+                Image.new("RGB", (size, size), "green").save(root / f"{size}.jpg")
+                (root / f"{size}.csv").write_text(f"0,0,{size},{size},1,0,0\n")
+            paths = {"cnw_images": root, "cnw_bboxes": root, "cnw_hierarchy": hierarchy}
+            prepared = root / "prepared.csv"
+            prepared.write_text("existing manifest\n")
+            with patch.object(species_bar_plots, "_dataset_paths", return_value=paths), \
+                 patch.object(preparation, "PREPARED_DATA_NAME_CNW", str(prepared)), \
+                 patch.object(species_bar_plots, "plot_counts") as plot:
+                species_bar_plots.make_plots("plants", root, root, root)
+            self.assertEqual(prepared.read_text(), "existing manifest\n")
+            self.assertFalse((root / "cnw_valid_idx.csv").exists())
+            observed = {
+                call.args[1]: call.args[0].to_dict()
+                for call in plot.call_args_list
+            }
+            self.assertEqual(observed, {
+                "gbif_sampled": {"Avena fatua": 3},
+                "cnw_pad_resize": {"Avena fatua": 2},
+                "cnw_discard": {"Avena fatua": 1},
+            })
+
+
+if __name__ == "__main__":
+    unittest.main()
