@@ -10,7 +10,7 @@ set -euo pipefail
 cd /home/wzp568/Speciale
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/wzp568/.venv/bin/activate
 export MPLBACKEND=Agg
 
 python -u src/modeling/plotting/training_loss.py \
