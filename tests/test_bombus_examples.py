@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -44,6 +45,16 @@ class BombusExamplesTest(unittest.TestCase):
             self.assertEqual(axes[2].get_title(), "Bombus terrestris\nTL")
             self.assertEqual([axis.images[0].get_array().shape for axis in axes], [(224, 224, 3)] * 3)
             self.assertTrue(all(abs(axis.get_position().width - axes[0].get_position().width) < 1e-8 for axis in axes))
+            figure = figures[0]
+            FigureCanvasAgg(figure)
+            figure.canvas.draw()
+            renderer = figure.canvas.get_renderer()
+            padding = 0.1 * figure.dpi
+            for axis in axes:
+                bounds = axis.title.get_window_extent(renderer)
+                self.assertGreaterEqual(bounds.x0, padding)
+                self.assertLessEqual(bounds.x1, figure.bbox.width - padding)
+                self.assertLessEqual(bounds.y1, figure.bbox.height - padding)
 
     def test_seeded_plots_use_distinct_correct_species_and_record_paths(self):
         with tempfile.TemporaryDirectory() as tmp:

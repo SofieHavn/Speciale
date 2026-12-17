@@ -103,6 +103,7 @@ def create_plots(selections, output_dir):
     for seed, selection in selections:
         rows = []
         figure, axes = plt.subplots(1, 3, figsize=(10.5, 4), layout="constrained")
+        figure.get_layout_engine().set(w_pad=0.15, h_pad=0.15)
         for axis, ((dataset, species), path, image) in zip(axes, selection):
             axis.imshow(image)
             axis.set_xticks([])
@@ -113,7 +114,7 @@ def create_plots(selections, output_dir):
             axis.set_title(f"{species}\n{display_name}", fontsize=15, fontstyle="italic", pad=10)
             rows.append((seed, dataset, species, path))
         output = output_dir / f"bombus_examples_seed_{seed}.png"
-        figure.savefig(output, dpi=250, facecolor="white")
+        figure.savefig(output, dpi=250, facecolor="white", bbox_inches="tight", pad_inches=0.15)
         plt.close(figure)
         print(f"Saved {output}", flush=True)
 

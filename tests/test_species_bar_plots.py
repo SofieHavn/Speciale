@@ -12,6 +12,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 import pandas as pd
 from PIL import Image
 from torch.utils.data import Subset
@@ -24,7 +25,7 @@ from modeling.runners import runner_data
 
 
 class SpeciesBarPlotsTest(unittest.TestCase):
-    def test_horizontal_all_and_top_bottom_plot(self):
+    def test_vertical_all_and_top_bottom_plot(self):
         counts = pd.Series(
             list(range(30, 0, -1)),
             index=[f"Species {i}" for i in range(30)],
@@ -39,19 +40,38 @@ class SpeciesBarPlotsTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
             root = Path(tmp)
-            species_bar_plots.plot_counts(counts, "test", "insects", root)
-            self.assertTrue((root / "test_species_all.png").is_file())
-            self.assertTrue((root / "test_species_top_bottom_10.png").is_file())
-            self.assertEqual(len(pd.read_csv(root / "test_species_counts.csv")), 30)
+            species_bar_plots.plot_counts(counts, "gbif_sampled", "insects", root)
+            self.assertTrue((root / "gbif_sampled_species_all.png").is_file())
+            self.assertTrue((root / "gbif_sampled_species_top_bottom_10.png").is_file())
+            self.assertEqual(len(pd.read_csv(root / "gbif_sampled_species_counts.csv")), 30)
 
         self.assertEqual(len(figures[0].axes[0].patches), 30)
+        first, last = figures[0].axes[0].patches[0], figures[0].axes[0].patches[-1]
+        self.assertEqual(
+            figures[0].axes[0].get_xlim(),
+            (first.get_x(), last.get_x() + last.get_width()),
+        )
+        self.assertEqual(figures[0].axes[0].get_xticks().tolist(), [])
+        self.assertEqual(figures[0].axes[0].get_title(), "Samples per species: GBIF full dataset")
         reduced = figures[1].axes[0]
         self.assertEqual(len(reduced.patches), 20)
         self.assertEqual(
-            [patch.get_width() for patch in reduced.patches],
+            [patch.get_height() for patch in reduced.patches],
             list(range(30, 20, -1)) + list(range(10, 0, -1)),
         )
-        self.assertIn("10 species omitted", [label.get_text() for label in reduced.get_yticklabels()][10])
+        self.assertIn("10 omitted", reduced.get_xticklabels()[10].get_text())
+        self.assertEqual([text.get_text() for text in reduced.texts], [
+            str(value) for value in list(range(30, 20, -1)) + list(range(10, 0, -1))
+        ])
+        canvas = FigureCanvasAgg(figures[1])
+        canvas.draw()
+        renderer = canvas.get_renderer()
+        axis_box = reduced.get_window_extent(renderer)
+        for label in reduced.texts:
+            box = label.get_window_extent(renderer)
+            self.assertGreaterEqual(box.x0, axis_box.x0)
+            self.assertLessEqual(box.x1, axis_box.x1)
+            self.assertLessEqual(box.y1, axis_box.y1)
 
     def test_counts_only_real_species_and_reduced_plot_has_no_duplicates(self):
         data = pd.DataFrame({"species": ["A a", "A a", "B b", None, "nan", "<UNK>"]})
@@ -67,8 +87,10 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             close(figure)
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
-            species_bar_plots.plot_counts(counts, "test", "plants", Path(tmp))
+            species_bar_plots.plot_counts(counts, "cnw_discard", "plants", Path(tmp))
         self.assertEqual(len(figures[1].axes[0].patches), 2)
+        self.assertEqual(figures[1].axes[0].get_title(), "Samples per species: CNW (discard)")
+        self.assertEqual([label.get_text() for label in figures[0].axes[0].get_xticklabels()], ["A a", "B b"])
 
     def test_make_plots_uses_filtered_loader_subsets_for_both_domains(self):
         ranks = {

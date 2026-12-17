@@ -20,6 +20,15 @@ from modeling.runners.runner_data import (
     _image_transforms,
 )
 
+DISPLAY_NAMES = {
+    "gbif_sampled": "GBIF full dataset",
+    "bjerge_pad_resize": "TL",
+    "ip102_pad_resize": "IP102",
+    "ip102_discard": "IP102 (discard)",
+    "cnw_pad_resize": "CNW",
+    "cnw_discard": "CNW (discard)",
+}
+
 
 def species_counts(enriched, dataset_name):
     species = enriched["species"].astype("string").str.strip()
@@ -46,7 +55,7 @@ def plot_counts(counts, dataset_name, domain, output_dir):
             positions = list(range(10)) + list(range(11, 21))
             ticks = positions[:10] + [10] + positions[10:]
             labels = list(displayed.index[:10]) + [
-                f"... {len(counts) - 20} species omitted ..."
+                f"... {len(counts) - 20} omitted ..."
             ] + list(displayed.index[10:])
         else:
             displayed = counts
@@ -54,16 +63,23 @@ def plot_counts(counts, dataset_name, domain, output_dir):
             ticks = positions
             labels = list(counts.index)
 
-        figure, axis = plt.subplots(
-            figsize=(10, max(4, len(ticks) * 0.3 + 1.5))
-        )
-        axis.barh(positions, displayed.to_numpy(), color=COLOR_PALETTE[domain]["mid"])
-        axis.set_yticks(ticks, labels)
-        axis.invert_yaxis()
-        axis.set_xlabel("Number of samples")
-        axis.set_ylabel("Species")
-        axis.set_title(f"Samples per species: {dataset_name}")
-        axis.grid(axis="x", linestyle="--", alpha=0.3)
+        hide_species_names = domain == "insects" and not reduced
+        width = max(11, min(24, len(ticks) * (0.08 if hide_species_names else 0.65)))
+        figure, axis = plt.subplots(figsize=(width, 7))
+        bars = axis.bar(positions, displayed.to_numpy(), color=COLOR_PALETTE[domain]["mid"])
+        if not reduced:
+            axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
+        if hide_species_names:
+            axis.set_xticks([])
+        else:
+            axis.set_xticks(ticks, labels, rotation=90, fontsize=9)
+        axis.set_xlabel("Species (sorted by sample count)")
+        axis.set_ylabel("Number of samples")
+        axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}")
+        if reduced:
+            axis.bar_label(bars, labels=[f"{value:,}" for value in displayed], padding=3, fontsize=9)
+            axis.margins(y=0.2)
+        axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
         figure.tight_layout()
         suffix = "top_bottom_10" if reduced else "all"
