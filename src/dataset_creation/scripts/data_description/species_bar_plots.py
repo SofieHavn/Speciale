@@ -57,7 +57,9 @@ def species_counts(enriched, dataset_name):
 def plot_counts(counts, dataset_name, domain, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
     counts.to_csv(output_dir / f"{dataset_name}_species_counts.csv", header=True)
-    for reduced in (False, True):
+    for suffix in ("all", "top_bottom_10", "all_labeled"):
+        reduced = suffix == "top_bottom_10"
+        labeled = suffix == "all_labeled"
         if reduced and len(counts) > 20:
             displayed = pd.concat([counts.head(10), counts.tail(10)])
             positions = list(range(10)) + list(range(11, 21))
@@ -71,26 +73,29 @@ def plot_counts(counts, dataset_name, domain, output_dir):
             ticks = positions
             labels = list(counts.index)
 
-        hide_species_names = domain == "insects" and not reduced
-        width = max(11, min(24, len(ticks) * (0.08 if hide_species_names else 0.65)))
+        hide_species_names = domain == "insects" and not reduced and not labeled
+        if labeled:
+            width = max(11, len(ticks) * 0.3 + 2)
+        else:
+            width = max(11, min(24, len(ticks) * (0.08 if hide_species_names else 0.65)))
         figure, axis = plt.subplots(figsize=(width, 7))
         bars = axis.bar(positions, displayed.to_numpy(), color=COLOR_PALETTE[domain]["mid"])
-        if not reduced:
-            axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
         if hide_species_names:
             axis.set_xticks([])
         else:
-            axis.set_xticks(ticks, labels, rotation=90, fontsize=9)
-        axis.set_xlabel("Species (sorted by sample count)")
-        axis.set_ylabel("Number of samples")
-        axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}")
+            axis.set_xticks(ticks, labels, rotation=90, fontsize=12)
+        padding = 0.4 if reduced else 0
+        axis.set_xlim(bars[0].get_x() - padding, bars[-1].get_x() + bars[-1].get_width() + padding)
+        axis.tick_params(axis="y", labelsize=12)
+        axis.set_xlabel("Species (sorted by sample count)", fontsize=15)
+        axis.set_ylabel("Number of samples", fontsize=15)
+        axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}", fontsize=18)
         if reduced:
-            axis.bar_label(bars, labels=[f"{value:,}" for value in displayed], padding=3, fontsize=9)
+            axis.bar_label(bars, labels=[f"{value:,}" for value in displayed], padding=3, fontsize=12)
             axis.margins(y=0.2)
         axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
         figure.tight_layout()
-        suffix = "top_bottom_10" if reduced else "all"
         output = output_dir / f"{dataset_name}_species_{suffix}.png"
         figure.savefig(output, dpi=200)
         plt.close(figure)
@@ -122,15 +127,18 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
     )
     axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
     axis.set_xticks([])
-    axis.set_xlabel("GBIF species (sorted by sample count)")
-    axis.set_ylabel("Number of GBIF samples")
-    axis.set_title("Species overlap: GBIF, IP102 and TL")
+    axis.tick_params(axis="y", labelsize=12)
+    axis.set_xlabel("GBIF species (sorted by sample count)", fontsize=15)
+    axis.set_ylabel("Number of GBIF samples", fontsize=15)
+    axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=18)
     axis.legend(
         handles=[
             Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
             for name, color in OVERLAP_COLORS.items()
         ],
         title="Datasets (species count)",
+        fontsize=12,
+        title_fontsize=13,
     )
     axis.grid(axis="y", linestyle="--", alpha=0.3)
     axis.set_axisbelow(True)

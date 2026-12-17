@@ -62,6 +62,8 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             axis.get_xlim(),
             (axis.patches[0].get_x(), axis.patches[-1].get_x() + axis.patches[-1].get_width()),
         )
+        self.assertGreaterEqual(axis.title.get_fontsize(), 18)
+        self.assertTrue(all(text.get_fontsize() >= 12 for text in axis.get_legend().get_texts()))
 
     def test_vertical_all_and_top_bottom_plot(self):
         counts = pd.Series(
@@ -80,6 +82,7 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             root = Path(tmp)
             species_bar_plots.plot_counts(counts, "gbif_sampled", "insects", root)
             self.assertTrue((root / "gbif_sampled_species_all.png").is_file())
+            self.assertTrue((root / "gbif_sampled_species_all_labeled.png").is_file())
             self.assertTrue((root / "gbif_sampled_species_top_bottom_10.png").is_file())
             self.assertEqual(len(pd.read_csv(root / "gbif_sampled_species_counts.csv")), 30)
 
@@ -91,6 +94,11 @@ class SpeciesBarPlotsTest(unittest.TestCase):
         )
         self.assertEqual(figures[0].axes[0].get_xticks().tolist(), [])
         self.assertEqual(figures[0].axes[0].get_title(), "Samples per species: GBIF full dataset")
+        for figure in figures:
+            axis = figure.axes[0]
+            self.assertGreaterEqual(axis.title.get_fontsize(), 18)
+            self.assertGreaterEqual(axis.xaxis.label.get_fontsize(), 15)
+            self.assertGreaterEqual(axis.yaxis.label.get_fontsize(), 15)
         reduced = figures[1].axes[0]
         self.assertEqual(len(reduced.patches), 20)
         self.assertEqual(
@@ -110,6 +118,19 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             self.assertGreaterEqual(box.x0, axis_box.x0)
             self.assertLessEqual(box.x1, axis_box.x1)
             self.assertLessEqual(box.y1, axis_box.y1)
+            self.assertGreaterEqual(label.get_fontsize(), 12)
+        first, last = reduced.patches[0], reduced.patches[-1]
+        self.assertLess(first.get_x() - reduced.get_xlim()[0], 0.5)
+        self.assertLess(reduced.get_xlim()[1] - (last.get_x() + last.get_width()), 0.5)
+
+        labeled = figures[2].axes[0]
+        self.assertEqual([label.get_text() for label in labeled.get_xticklabels()], list(counts.index))
+        canvas = FigureCanvasAgg(figures[2])
+        canvas.draw()
+        renderer = canvas.get_renderer()
+        boxes = [label.get_window_extent(renderer) for label in labeled.get_xticklabels()]
+        self.assertTrue(all(label.get_fontsize() >= 12 for label in labeled.get_xticklabels()))
+        self.assertTrue(all(left.x1 <= right.x0 for left, right in zip(boxes, boxes[1:])))
 
     def test_counts_only_real_species_and_reduced_plot_has_no_duplicates(self):
         data = pd.DataFrame({"species": ["A a", "A a", "B b", None, "nan", "<UNK>"]})
@@ -125,7 +146,9 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             close(figure)
 
         with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
-            species_bar_plots.plot_counts(counts, "cnw_discard", "plants", Path(tmp))
+            root = Path(tmp)
+            species_bar_plots.plot_counts(counts, "cnw_discard", "plants", root)
+            self.assertTrue((root / "cnw_discard_species_all_labeled.png").is_file())
         self.assertEqual(len(figures[1].axes[0].patches), 2)
         self.assertEqual(figures[1].axes[0].get_title(), "Samples per species: CNW (discard)")
         self.assertEqual([label.get_text() for label in figures[0].axes[0].get_xticklabels()], ["A a", "B b"])
