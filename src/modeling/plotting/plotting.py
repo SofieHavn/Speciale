@@ -234,12 +234,12 @@ class ModelPlotter:
         ax.set_xlim(0, LOSS_MAX_EPOCHS[self.domain])
         ax.set_ylim(0, max_loss)
         ax.set_xticks(np.arange(0, LOSS_MAX_EPOCHS[self.domain] + 1, 10))
-        ax.set_xlabel("Epoch", fontsize=24)
-        ax.set_ylabel("Loss", fontsize=24)
-        title = "Training history plot"
+        ax.set_xlabel("Epoch", fontsize=20)
+        ax.set_ylabel("Loss", fontsize=20)
+        title = "Training and validation loss"
         if model_name is not None:
-            title = f"{model_name}\n{title}"
-        ax.set_title(title, fontsize=28)
+            title += f": {model_name}"
+        ax.set_title(title, fontsize=20)
         ax.tick_params(axis="both", labelsize=20)
         ax.legend(fontsize=20)
         ax.grid(True, alpha=0.3)
