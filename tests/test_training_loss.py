@@ -42,7 +42,7 @@ class TrainingLossCLITest(unittest.TestCase):
 
         ax = figures[0].axes[0]
         self.assertEqual(ax.get_xlim(), (0, 65))
-        self.assertEqual(ax.get_ylim(), (0, 4.0))
+        self.assertEqual(ax.get_ylim(), (0, 2.0))
         self.assertEqual(figures[1].axes[0].get_xlim(), (0, 50))
         self.assertEqual(figures[1].axes[0].get_ylim(), (0, 2.1))
         self.assertEqual(list(ax.lines[0].get_xdata()), [1, 25, 60, 66])

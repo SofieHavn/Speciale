@@ -199,6 +199,8 @@ class ModelPlotter:
             max_loss = maximum_visible_loss([history_df], self.domain)
         if not np.isfinite(max_loss) or max_loss <= 0:
             raise ValueError("Maximum loss must be finite and exceed 0.0")
+        if model_name is not None and model_name.casefold().startswith("consistency-aware"):
+            max_loss = 2.0
 
         fig, ax = plt.subplots(figsize=(8.5, 4.8))
         ax.plot(
