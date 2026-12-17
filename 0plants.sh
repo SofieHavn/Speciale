@@ -1,3 +1,5 @@
+sbatch Speciale/hendrix/species_bar_plots_plants.sh
+
 sbatch Speciale/hendrix/plant_taxonomy_tree.sh plot
 sbatch Speciale/hendrix/generate_loss_plots_plants.sh
 # confusion matrix with top5 and not top5 option

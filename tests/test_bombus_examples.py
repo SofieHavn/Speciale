@@ -5,13 +5,45 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import matplotlib.pyplot as plt
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from modeling.plotting.bombus_examples import load_candidates, main, select_images
+from modeling.plotting.bombus_examples import create_plots, load_candidates, main, select_images
 
 
 class BombusExamplesTest(unittest.TestCase):
+    def test_examples_use_evaluation_geometry_and_bjerge_padding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gbif = root / "gbif.png"
+            bjerge = root / "bjerge.png"
+            Image.new("RGB", (100, 50), "red").save(gbif)
+            Image.new("RGB", (100, 50), "red").save(bjerge)
+            candidates = {
+                ("GBIF", "Bombus terrestris"): {str(gbif)},
+                ("GBIF", "Bombus hortorum"): {str(gbif)},
+                ("Bjerge", "Bombus terrestris"): {str(bjerge)},
+            }
+            selections = select_images(candidates, [42])
+            images = [item[2] for item in selections[0][1]]
+            self.assertTrue(all(image.size == (224, 224) for image in images))
+            self.assertEqual(images[0].getpixel((0, 0)), (255, 0, 0))
+            self.assertEqual(images[2].getpixel((0, 0)), (124, 116, 104))
+            self.assertEqual(images[2].getpixel((112, 112)), (255, 0, 0))
+            figures = []
+            close = plt.close
+
+            def capture(figure):
+                figures.append(figure)
+                close(figure)
+
+            with patch.object(plt, "close", capture):
+                create_plots(selections, root)
+            axes = figures[0].axes
+            self.assertEqual([axis.images[0].get_array().shape for axis in axes], [(224, 224, 3)] * 3)
+            self.assertTrue(all(abs(axis.get_position().width - axes[0].get_position().width) < 1e-8 for axis in axes))
+
     def test_seeded_plots_use_distinct_correct_species_and_record_paths(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

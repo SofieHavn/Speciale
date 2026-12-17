@@ -1,6 +1,7 @@
 import argparse
 import csv
 import random
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -8,7 +9,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pandas as pd
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
+from torchvision import transforms
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from modeling.data_processing.image_transforms import evaluation_geometry
+from modeling.data_processing.preparation import BjergePreparationStrategy
 
 
 PANELS = (
@@ -16,6 +22,7 @@ PANELS = (
     ("GBIF", "Bombus hortorum"),
     ("Bjerge", "Bombus terrestris"),
 )
+EVALUATION_GEOMETRY = transforms.Compose(evaluation_geometry())
 
 
 def load_candidates(gbif_manifest, gbif_hierarchy, bjerge_manifest):
@@ -72,8 +79,11 @@ def select_images(candidates, seeds):
             for path in paths:
                 try:
                     with Image.open(path) as image:
-                        image = ImageOps.exif_transpose(image).convert("RGB")
+                        image = image.convert("RGB")
                         image.load()
+                    if panel[0] == "Bjerge":
+                        image = BjergePreparationStrategy._pad_image(image)
+                    image = EVALUATION_GEOMETRY(image)
                 except (OSError, ValueError, UnidentifiedImageError) as error:
                     print(f"Could not load {path}: {error}", flush=True)
                     continue
