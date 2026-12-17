@@ -10,6 +10,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.colors import to_rgba
 import numpy as np
 import pandas as pd
@@ -20,6 +21,59 @@ from modeling.plotting import plot_openplant_confusion
 
 
 class ConfusionPlotTest(unittest.TestCase):
+    def test_reduced_matrix_labels_fit_without_overlap(self):
+        for n_classes in (21, 80):
+            with self.subTest(n_classes=n_classes), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                rows = []
+                pairs = [(1, i, 5) for i in range(2, 7)] + [(1, 1, 75)]
+                pairs += [(i, 1, 1) for i in range(7, n_classes + 1)]
+                pairs += [(i, i, 99) for i in range(7, n_classes + 1)]
+                for true_id, predicted_id, count in pairs:
+                    rows.extend({
+                        "true_class_id": true_id,
+                        "predicted_class_id": predicted_id,
+                        "true_species": f"Species {true_id}",
+                        "predicted_species": f"Species {predicted_id}",
+                        "image_path": "unused",
+                    } for _ in range(count))
+                predictions = root / "predictions.csv"
+                pd.DataFrame(rows).to_csv(predictions, index=False)
+                figures = []
+                close = plt.close
+
+                def capture_figure(fig):
+                    figures.append(fig)
+                    close(fig)
+
+                with patch.object(plt, "close", capture_figure), patch(
+                    "matplotlib.figure.Figure.savefig"
+                ), patch.object(plot_openplant_confusion, "show_example"), \
+                     contextlib.redirect_stdout(io.StringIO()):
+                    plot_openplant_confusion.plot_confusion(
+                        predictions, root, "test", top5_only=True
+                    )
+
+                fig = figures[0]
+                FigureCanvasAgg(fig)
+                fig.canvas.draw()
+                ax = fig.axes[0]
+                renderer = fig.canvas.get_renderer()
+                for labels, coordinate in ((ax.get_xticklabels(), 0), (ax.get_yticklabels(), 1)):
+                    visible = [
+                        label for label in labels
+                        if label.get_visible() and label.get_text()
+                        and 0 <= label.get_position()[coordinate] < n_classes
+                    ]
+                    if n_classes == 21:
+                        self.assertEqual([int(label.get_text()) for label in visible], list(range(21)))
+                    else:
+                        self.assertLess(len(visible), n_classes)
+                    boxes = [label.get_window_extent(renderer) for label in visible]
+                    for index, box in enumerate(boxes):
+                        for other in boxes[index + 1:]:
+                            self.assertFalse(box.overlaps(other))
+
     def test_reduced_matrix_and_stacked_images(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

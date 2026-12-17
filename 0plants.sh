@@ -2,6 +2,9 @@ sbatch Speciale/hendrix/plant_taxonomy_tree.sh plot
 sbatch Speciale/hendrix/generate_loss_plots_plants.sh
 # confusion matrix with top5 and not top5 option
 TOP5_ONLY=1 DATASET_KEY=gbif_test sbatch Speciale/hendrix/confusion_matrix.sh plants
+TOP5_ONLY=0 DATASET_KEY=gbif_test sbatch Speciale/hendrix/confusion_matrix.sh plants
+
+
 DATASET_KEY=cnw_resize_test sbatch Speciale/hendrix/confusion_matrix.sh plants
 DATASET_KEY=cnw_pad_test sbatch Speciale/hendrix/confusion_matrix.sh plants
 DATASET_KEY=cnw_discard_test sbatch Speciale/hendrix/confusion_matrix.sh plants

@@ -3,6 +3,8 @@ sbatch Speciale/hendrix/insect_taxonomy_tree.sh plot
 sbatch Speciale/hendrix/generate_loss_plots_insects.sh
 # confusion matrix with top5 and not top5 option
 TOP5_ONLY=1 DATASET_KEY=gbif_test sbatch Speciale/hendrix/confusion_matrix.sh insects
+TOP5_ONLY=0 DATASET_KEY=gbif_test sbatch Speciale/hendrix/confusion_matrix.sh insects
+
 DATASET_KEY=ip102_resize_test sbatch Speciale/hendrix/confusion_matrix.sh insects 
 DATASET_KEY=ip102_pad_test sbatch Speciale/hendrix/confusion_matrix.sh insects
 DATASET_KEY=ip102_discard_test sbatch Speciale/hendrix/confusion_matrix.sh insects 

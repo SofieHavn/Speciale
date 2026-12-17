@@ -8,6 +8,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from matplotlib.patches import Circle
+from matplotlib.textpath import TextPath
 from matplotlib.ticker import MaxNLocator
 from PIL import Image
 from torchvision import transforms
@@ -400,13 +401,22 @@ def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
         labelpad=8,
     )
 
-    ax.xaxis.set_major_locator(
-        MaxNLocator(nbins=7, integer=True)
-    )
-
-    ax.yaxis.set_major_locator(
-        MaxNLocator(nbins=7, integer=True)
-    )
+    if top5_only:
+        font = ax.xaxis.get_ticklabels()[0].get_fontproperties()
+        widest_label = TextPath(
+            (0, 0), "8" * len(str(n_classes - 1)), prop=font
+        ).get_extents().width
+        min_spacing = max(widest_label + 4, font.get_size_in_points() * 1.25)
+        capacity = max(1, int(matrix_size * 72 / min_spacing))
+        if n_classes <= capacity:
+            ax.set_xticks(np.arange(n_classes))
+            ax.set_yticks(np.arange(n_classes))
+        else:
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(1, capacity - 1), integer=True))
+            ax.yaxis.set_major_locator(MaxNLocator(nbins=max(1, capacity - 1), integer=True))
+    else:
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=7, integer=True))
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=7, integer=True))
 
     ax.set_xlim(
         -0.5,
