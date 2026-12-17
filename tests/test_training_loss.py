@@ -51,9 +51,9 @@ class TrainingLossCLITest(unittest.TestCase):
         self.assertGreaterEqual(ax.yaxis.label.get_fontsize(), 16)
         self.assertGreaterEqual(ax.title.get_fontsize(), 18)
         self.assertEqual(ax.get_title(), "Training and validation loss: Consistency-aware")
-        self.assertTrue(all(label.get_fontsize() >= 16 for label in ax.get_xticklabels()))
-        self.assertTrue(all(label.get_fontsize() >= 16 for label in ax.get_yticklabels()))
-        self.assertTrue(all(label.get_fontsize() >= 16 for label in ax.get_legend().get_texts()))
+        self.assertTrue(all(label.get_fontsize() >= 20 for label in ax.get_xticklabels()))
+        self.assertTrue(all(label.get_fontsize() >= 20 for label in ax.get_yticklabels()))
+        self.assertTrue(all(label.get_fontsize() >= 20 for label in ax.get_legend().get_texts()))
         self.assertIn("Selected epoch (25)", [label.get_text() for label in ax.get_legend().get_texts()])
 
     def test_cli_passes_display_names_to_plotter(self):

@@ -239,8 +239,8 @@ class ModelPlotter:
         if model_name is not None:
             title += f": {model_name}"
         ax.set_title(title, fontsize=18)
-        ax.tick_params(axis="both", labelsize=16)
-        ax.legend(fontsize=16)
+        ax.tick_params(axis="both", labelsize=20)
+        ax.legend(fontsize=20)
         ax.grid(True, alpha=0.3)
         fig.tight_layout()
 
