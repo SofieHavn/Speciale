@@ -1,4 +1,6 @@
 import csv
+import contextlib
+import io
 from pathlib import Path
 import sys
 import tempfile
@@ -14,11 +16,33 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.taxonomy_tree import (
-    family_summary, load_taxonomy, plot_taxonomy, sample_species,
+    family_summary, load_taxonomy, main, plot_taxonomy, sample_species,
 )
 
 
 class InsectTaxonomyTreeTest(unittest.TestCase):
+    def test_plot_prints_distinct_species_total_for_both_domains(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            hierarchy = root / "hierarchy.csv"
+            hierarchy.write_text(
+                "order,family,genus,species\n"
+                "Order,Family,Genus,Genus one\n"
+                "Order,Family,Genus,Genus one\n"
+                "Order,Family,Genus,Genus two\n"
+            )
+            for domain in ("insects", "plants"):
+                output = root / f"{domain}.png"
+                arguments = [
+                    "taxonomy_tree.py", "plot", "--domain", domain,
+                    "--hierarchy", str(hierarchy), "--output", str(output),
+                ]
+                stdout = io.StringIO()
+                with patch.object(sys, "argv", arguments), contextlib.redirect_stdout(stdout):
+                    main()
+                self.assertIn("Total species: 2", stdout.getvalue())
+                self.assertTrue(output.is_file())
+
     def test_load_counts_distinct_species_and_rejects_bad_mappings(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

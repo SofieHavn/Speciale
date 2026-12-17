@@ -346,6 +346,7 @@ def main():
         mappings = load_hierarchy(args.hierarchy)
         plot_taxonomy(mappings, args.output, args.domain)
         print(f"Saved {args.output} ({len(mappings)} species, {len(family_summary(mappings))} families)")
+        print(f"Total species: {len(mappings)}")
 
 
 if __name__ == "__main__":
