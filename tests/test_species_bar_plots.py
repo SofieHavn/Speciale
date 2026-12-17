@@ -25,6 +25,51 @@ from modeling.runners import runner_data
 
 
 class SpeciesBarPlotsTest(unittest.TestCase):
+    def test_labeled_overlap_condenses_gbif_only_stretches(self):
+        names = [f"{letter} a" for letter in "ABCDEFGHIJKL"]
+        gbif = pd.Series(range(12, 0, -1), index=names)
+        ip102 = pd.Series({"E a": 2, "H a": 3})
+        bjerge = pd.Series({"H a": 4})
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            root = Path(tmp)
+            species_bar_plots.plot_insect_overlap(gbif, ip102, bjerge, root)
+            self.assertTrue((root / "gbif_ip102_tl_species_overlap_labeled.png").is_file())
+            self.assertEqual(len(pd.read_csv(root / "gbif_ip102_tl_species_overlap.csv")), 12)
+
+        axis = figures[1].axes[0]
+        self.assertEqual([label.get_text() for label in axis.get_xticklabels()], [
+            "A a", "... 2 GBIF-only omitted ...", "D a", "E a", "F a", "G a",
+            "H a", "I a", "... 2 GBIF-only omitted ...", "L a",
+        ])
+        self.assertEqual([bar.get_height() for bar in axis.patches], [12, 9, 8, 7, 6, 5, 4, 1])
+        self.assertEqual([bar.get_x() + bar.get_width() / 2 for bar in axis.patches],
+                         [0, 2, 3, 4, 5, 6, 7, 9])
+        self.assertEqual(
+            axis.patches[2].get_facecolor(),
+            matplotlib.colors.to_rgba(species_bar_plots.OVERLAP_COLORS["GBIF + IP102"]),
+        )
+        self.assertEqual(
+            axis.patches[5].get_facecolor(),
+            matplotlib.colors.to_rgba(species_bar_plots.OVERLAP_COLORS["GBIF + IP102 + TL"]),
+        )
+        self.assertEqual(
+            [text.get_text() for text in axis.get_legend().get_texts()],
+            ["GBIF only (10)", "GBIF + IP102 (1)", "GBIF + TL (0)", "GBIF + IP102 + TL (1)"],
+        )
+        self.assertIn("all GBIF species", axis.get_legend().get_title().get_text())
+        canvas = FigureCanvasAgg(figures[1])
+        canvas.draw()
+        boxes = [label.get_window_extent(canvas.get_renderer()) for label in axis.get_xticklabels()]
+        self.assertTrue(all(left.x1 <= right.x0 for left, right in zip(boxes, boxes[1:])))
+        self.assertTrue(all(box.y0 >= 0 and box.y1 <= figures[1].bbox.height for box in boxes))
+
     def test_insect_overlap_colors_gbif_species_and_records_external_only(self):
         gbif = pd.Series({"A a": 9, "B b": 8, "C c": 7, "D d": 6})
         ip102 = pd.Series({"B b": 2, "D d": 3, "E e": 4, "G g": 5})

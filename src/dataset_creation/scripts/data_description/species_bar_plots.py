@@ -1,4 +1,5 @@
 import argparse
+from itertools import groupby
 import sys
 from pathlib import Path
 
@@ -119,34 +120,56 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
     counts.to_csv(csv_path)
 
     displayed = counts[counts["GBIF"] > 0]
-    figure, axis = plt.subplots(figsize=(max(11, min(24, len(displayed) * 0.08)), 7))
-    bars = axis.bar(
-        range(len(displayed)),
-        displayed["GBIF"],
-        color=[OVERLAP_COLORS[name] for name in displayed["datasets"]],
-    )
-    axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
-    axis.set_xticks([])
-    axis.tick_params(axis="y", labelsize=12)
-    axis.set_xlabel("GBIF species (sorted by sample count)", fontsize=15)
-    axis.set_ylabel("Number of GBIF samples", fontsize=15)
-    axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=18)
-    axis.legend(
-        handles=[
-            Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
-            for name, color in OVERLAP_COLORS.items()
-        ],
-        title="Datasets (species count)",
-        fontsize=12,
-        title_fontsize=13,
-    )
-    axis.grid(axis="y", linestyle="--", alpha=0.3)
-    axis.set_axisbelow(True)
-    figure.tight_layout()
-    output = output_dir / "gbif_ip102_tl_species_overlap.png"
-    figure.savefig(output, dpi=200)
-    plt.close(figure)
-    print(f"Saved {output}", flush=True)
+    all_entries = list(displayed[["GBIF", "datasets"]].itertuples(name=None))
+    for labeled in (False, True):
+        entries = all_entries
+        if labeled:
+            entries = []
+            for gbif_only, group in groupby(all_entries, key=lambda row: row[2] == "GBIF only"):
+                stretch = list(group)
+                if gbif_only and len(stretch) > 2:
+                    entries.extend([
+                        stretch[0],
+                        (f"... {len(stretch) - 2} GBIF-only omitted ...", 0, ""),
+                        stretch[-1],
+                    ])
+                else:
+                    entries.extend(stretch)
+
+        width = max(11, len(entries) * 0.3 + 2) if labeled else max(11, min(24, len(entries) * 0.08))
+        figure, axis = plt.subplots(figsize=(width, 7))
+        visible = [(i, entry) for i, entry in enumerate(entries) if entry[2]]
+        bars = axis.bar(
+            [i for i, _ in visible],
+            [entry[1] for _, entry in visible],
+            color=[OVERLAP_COLORS[entry[2]] for _, entry in visible],
+        )
+        if labeled:
+            axis.set_xticks(range(len(entries)), [entry[0] for entry in entries], rotation=90, fontsize=12)
+        else:
+            axis.set_xticks([])
+        axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
+        axis.tick_params(axis="y", labelsize=12)
+        axis.set_xlabel("GBIF species (sorted by sample count)", fontsize=15)
+        axis.set_ylabel("Number of GBIF samples", fontsize=15)
+        axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=18)
+        axis.legend(
+            handles=[
+                Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
+                for name, color in OVERLAP_COLORS.items()
+            ],
+            title="Datasets (all GBIF species)" if labeled else "Datasets (species count)",
+            fontsize=12,
+            title_fontsize=13,
+        )
+        axis.grid(axis="y", linestyle="--", alpha=0.3)
+        axis.set_axisbelow(True)
+        figure.tight_layout()
+        suffix = "_labeled" if labeled else ""
+        output = output_dir / f"gbif_ip102_tl_species_overlap{suffix}.png"
+        figure.savefig(output, dpi=200)
+        plt.close(figure)
+        print(f"Saved {output}", flush=True)
     print(
         f"Saved {csv_path}; {(counts['GBIF'] == 0).sum():,} external-only species "
         "are listed in the CSV but not shown in the plot",
