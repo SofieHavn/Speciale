@@ -239,17 +239,17 @@ def evaluate(
 
     rows = [
         {
-            "class_name": "All species (incl. unseen)",
+            "class_name": "All species (seen and unseen)",
             "support": len(predictions),
             **predictions[METRICS].mean().to_dict(),
         },
         {
-            "class_name": "All species (excl. unseen)",
+            "class_name": "All seen species",
             "support": len(seen_predictions),
             **seen_predictions[METRICS].mean().to_dict(),
         },
         {
-            "class_name": "All species (only unseen)",
+            "class_name": "All unseen species",
             "support": len(unseen_predictions),
             **unseen_predictions[METRICS].mean().to_dict(),
         },

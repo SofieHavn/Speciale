@@ -6,6 +6,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.font_manager import FontProperties
+from matplotlib.textpath import TextPath
 
 
 def load_species(taxonomy_path):
@@ -195,10 +197,62 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         for order, _ in families
     }
     root_position = statistics.mean(order_positions.values())
-    fig, ax = plt.subplots(figsize=(9.2, max(1.8, next_position * 0.34 + 0.6)))
+
+    genus_summaries = {
+        family: f"{summary[family][0]} {'genus' if summary[family][0] == 1 else 'genera'}"
+        for family in summary_positions
+    }
+    species_summaries = {
+        family: f"{summary[family][1]} species ({summary[family][1] / summary[family][0]:.2f} sp. / genus)"
+        for family in summary_positions
+    }
+    species_labels = {
+        (family, genus): (
+            species[0] if len(species) < 2 else f"{len(species)} species"
+        )
+        for (family, genus) in genus_positions
+        for species in [family_genera[family][genus]]
+    }
+    columns = [
+        [(DOMAIN_ROOTS[domain], "normal")],
+        [(order, "normal") for order in order_positions],
+        [(family[1], "normal") for family in family_positions],
+        [(name, "italic") for name in genus_summaries.values()]
+        + [(genus, "normal") for _, genus in genus_positions],
+        [(name, "italic") for name in species_summaries.values()]
+        + [
+            (name, "italic" if len(family_genera[family][genus]) > 1 else "normal")
+            for (family, genus), name in species_labels.items()
+        ],
+    ]
+    headings = ("Root", "Order", "Family", "Genus", "Species")
+    column_widths = []
+    for heading, labels in zip(headings, columns):
+        labels = labels + [(heading, "bold")]
+        widths = []
+        for text, style in labels:
+            font = FontProperties(
+                style="italic" if style == "italic" else "normal",
+                weight="bold" if style == "bold" else "normal",
+                size=12 if style == "bold" else 11,
+            )
+            widths.append(TextPath((0, 0), text, prop=font).get_extents().width / 72)
+        column_widths.append(max(widths) + 0.12)
+
+    gap = 0.35
+    column_x = [0.2]
+    for width in column_widths[:-1]:
+        column_x.append(column_x[-1] + width + gap)
+    figure_width = max(9.2, column_x[-1] + column_widths[-1] + 0.2)
+    root_x, order_x, family_x, genus_x, species_x = column_x
+    root_branch, order_branch, family_branch = [
+        column_x[index] + column_widths[index] + gap / 2
+        for index in range(3)
+    ]
+    fig, ax = plt.subplots(figsize=(figure_width, max(3.5, next_position * 0.34 + 0.6)))
     for position in order_positions.values():
         ax.plot(
-            [0, 0.5, 0.5, 1],
+            [root_x, root_branch, root_branch, order_x],
             [root_position, root_position, position, position],
             color="#999999",
             linewidth=1,
@@ -206,7 +260,7 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         )
     for (family, _), position in genus_positions.items():
         ax.plot(
-            [2, 2.55, 2.55, 3.2, 4.9],
+            [family_x, family_branch, family_branch, genus_x, species_x],
             [family_positions[family], family_positions[family], position, position, position],
             color="#999999",
             linewidth=1,
@@ -214,7 +268,7 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         )
     for family, position in summary_positions.items():
         ax.plot(
-            [2, 2.55, 2.55, 3.2, 4.9],
+            [family_x, family_branch, family_branch, genus_x, species_x],
             [family_positions[family], family_positions[family], position, position, position],
             color="#999999",
             linewidth=1,
@@ -222,43 +276,45 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         )
     for (order, family), position in family_positions.items():
         ax.plot(
-            [1, 1.5, 1.5, 2],
+            [order_x, order_branch, order_branch, family_x],
             [order_positions[order], order_positions[order], position, position],
             color="#999999",
             linewidth=1,
             zorder=1,
         )
 
-    def label(x, y, text, color):
+    def label(x, y, text, color, italic=False):
         ax.text(
             x,
             y,
             text,
-            ha="center",
+            ha="left",
             va="center",
             fontsize=11,
+            fontstyle="italic" if italic else "normal",
             bbox={"boxstyle": "round,pad=0.15", "facecolor": color, "edgecolor": "none"},
             zorder=2,
         )
 
-    label(0, root_position, DOMAIN_ROOTS[domain], order_color)
+    label(root_x, root_position, DOMAIN_ROOTS[domain], order_color)
     for order, position in order_positions.items():
-        label(1, position, order, order_color)
+        label(order_x, position, order, order_color)
     for family, position in family_positions.items():
-        label(2, position, family[1], family_color)
+        label(family_x, position, family[1], family_color)
     for family, position in summary_positions.items():
-        genera, species, _ = summary[family]
-        label(3.2, position, f"{genera} {'genus' if genera == 1 else 'genera'}", "white")
-        label(4.9, position, f"{species} species ({species / genera:.2f} avg. species per genus)", "white")
+        label(genus_x, position, genus_summaries[family], "white", italic=True)
+        label(species_x, position, species_summaries[family], "white", italic=True)
     for (family, genus), position in genus_positions.items():
-        label(3.2, position, genus, family_color)
+        label(genus_x, position, genus, family_color)
         species = family_genera[family][genus]
-        species_label = species[0] if len(species) < 2 else f"{len(species)} species"
-        label(4.9, position, species_label, family_color if len(species) < 2 else "white")
+        label(
+            species_x, position, species_labels[(family, genus)],
+            family_color if len(species) < 2 else "white", italic=len(species) > 1,
+        )
 
-    for x, heading in ((0, "Root"), (1, "Order"), (2, "Family"), (3.2, "Genus"), (4.9, "Species")):
-        ax.text(x, -0.8, heading, ha="center", va="center", fontsize=12, fontweight="bold")
-    ax.set_xlim(-0.5, 6.5)
+    for x, heading in zip(column_x, headings):
+        ax.text(x, -0.8, heading, ha="left", va="center", fontsize=12, fontweight="bold")
+    ax.set_xlim(0, figure_width)
     ax.set_ylim(next_position - 0.5, -1.3)
     ax.axis("off")
     fig.subplots_adjust(left=0, right=1, top=1, bottom=0)
@@ -290,6 +346,7 @@ def main():
         mappings = load_hierarchy(args.hierarchy)
         plot_taxonomy(mappings, args.output, args.domain)
         print(f"Saved {args.output} ({len(mappings)} species, {len(family_summary(mappings))} families)")
+        print(f"Total species: {len(mappings)}")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 
 from matplotlib.patches import Circle
+from matplotlib.textpath import TextPath
 from matplotlib.ticker import MaxNLocator
 from PIL import Image
 from torchvision import transforms
@@ -82,28 +83,33 @@ def load_model_image(row):
         return image_transform(image)
 
 
-def show_example(axis, candidates):
+def show_example(axis, candidates, fallback_candidates=None):
 
     axis.axis("off")
 
-    for _, candidate in candidates.iterrows():
+    sources = [(candidates, False)]
+    if fallback_candidates is not None:
+        sources.append((fallback_candidates, True))
 
-        try:
-            image = load_model_image(candidate)
+    for source, is_fallback in sources:
+        for _, candidate in source.iterrows():
 
-            axis.imshow(
-                image,
-                interpolation="nearest",
-            )
+            try:
+                image = load_model_image(candidate)
 
-            return
+                axis.imshow(
+                    image,
+                    interpolation="nearest",
+                )
 
-        except (OSError, ValueError, TypeError) as error:
+                return is_fallback
 
-            print(
-                f"Could not load "
-                f"{candidate['image_path']}: {error}"
-            )
+            except (OSError, ValueError, TypeError) as error:
+
+                print(
+                    f"Could not load "
+                    f"{candidate['image_path']}: {error}"
+                )
 
     axis.text(
         0.5,
@@ -114,13 +120,16 @@ def show_example(axis, candidates):
         transform=axis.transAxes,
         fontsize=9,
     )
+    return False
 
 
 # ============================================================
 # Main plotting function
 # ============================================================
 
-def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
+def plot_confusion(
+    predictions, output_dir, dataset_key, top5_only=False, gbif_predictions=None
+):
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -146,6 +155,15 @@ def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
 
     if df.empty:
         raise ValueError("Predictions CSV is empty")
+
+    gbif = None
+    if gbif_predictions is not None:
+        gbif = pd.read_csv(gbif_predictions)
+        missing_gbif = required_columns - set(gbif.columns)
+        if missing_gbif:
+            raise ValueError(f"Missing GBIF predictions columns: {missing_gbif}")
+        if gbif.empty:
+            raise ValueError("GBIF predictions CSV is empty")
 
     for column in ["true_class_id", "predicted_class_id"]:
 
@@ -400,13 +418,22 @@ def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
         labelpad=8,
     )
 
-    ax.xaxis.set_major_locator(
-        MaxNLocator(nbins=7, integer=True)
-    )
-
-    ax.yaxis.set_major_locator(
-        MaxNLocator(nbins=7, integer=True)
-    )
+    if top5_only:
+        font = ax.xaxis.get_ticklabels()[0].get_fontproperties()
+        widest_label = TextPath(
+            (0, 0), "8" * len(str(n_classes - 1)), prop=font
+        ).get_extents().width
+        min_spacing = max(widest_label + 4, font.get_size_in_points() * 1.25)
+        capacity = max(1, int(matrix_size * 72 / min_spacing))
+        if n_classes <= capacity:
+            ax.set_xticks(np.arange(n_classes))
+            ax.set_yticks(np.arange(n_classes))
+        else:
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=max(1, capacity - 1), integer=True))
+            ax.yaxis.set_major_locator(MaxNLocator(nbins=max(1, capacity - 1), integer=True))
+    else:
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=7, integer=True))
+        ax.yaxis.set_major_locator(MaxNLocator(nbins=7, integer=True))
 
     ax.set_xlim(
         -0.5,
@@ -582,21 +609,38 @@ def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
             )
         ]
 
-        # Correctly classified example of predicted species.
-
-        references = correct.loc[
-            correct["true_class_id"]
-            == row.predicted_class_id
-        ]
+        # Prefer correctly classified examples from the plotted dataset.
+        species_examples = df.loc[df["true_class_id"] == row.predicted_class_id]
+        references = pd.concat([
+            correct.loc[correct["true_class_id"] == row.predicted_class_id],
+            species_examples.loc[
+                species_examples["true_class_id"]
+                != species_examples["predicted_class_id"]
+            ],
+        ])
+        gbif_references = None
+        if gbif is not None:
+            gbif_references = gbif.loc[
+                gbif["true_species"] == row.predicted_species
+            ].copy()
+            gbif_correct = (
+                gbif_references["true_class_id"]
+                == gbif_references["predicted_class_id"]
+            )
+            gbif_references = pd.concat([
+                gbif_references.loc[gbif_correct],
+                gbif_references.loc[~gbif_correct],
+            ])
 
         show_example(
             true_ax,
             mistakes,
         )
 
-        show_example(
+        used_gbif = show_example(
             predicted_ax,
             references,
+            gbif_references,
         )
 
         # Species names directly above images.
@@ -614,7 +658,8 @@ def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
         add_text(
             image_x + image_size / 2,
             predicted_image_y + image_size + 0.07,
-            fill(str(row.predicted_species), width=22),
+            fill(str(row.predicted_species), width=22)
+            + ("\n(GBIF reference)" if used_gbif else ""),
             fontsize=10,
             fontstyle="italic",
             ha="center",
@@ -767,6 +812,15 @@ def main():
         ),
     )
 
+    parser.add_argument(
+        "--gbif-predictions",
+        type=Path,
+        help=(
+            "GBIF species predictions CSV used for reference images when no "
+            "usable image of the predicted species exists in the plotted dataset."
+        ),
+    )
+
     args = parser.parse_args()
 
     plot_confusion(
@@ -774,6 +828,7 @@ def main():
         output_dir=args.output_dir,
         dataset_key=args.dataset_key,
         top5_only=args.top5_only,
+        gbif_predictions=args.gbif_predictions,
     )
 
 

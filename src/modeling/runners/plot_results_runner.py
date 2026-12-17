@@ -8,8 +8,10 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from modeling.plotting.plotting import (
     CORRECT_GENUS_OTHER_ERRORS,
+    LOSS_MAX_EPOCHS,
     OTHER_ERRORS,
     ModelPlotter,
+    maximum_visible_loss,
     prediction_matches_genus,
 )
 from modeling.plotting.performance_heatmap import model_display_name
@@ -213,6 +215,14 @@ def main():
         else None
     )
 
+    loss_histories = {}
+    max_loss = None
+    if is_validation_dataset:
+        for _, _, results_dir in run_directories:
+            loss_histories[results_dir] = pd.read_csv(results_dir / "loss_history.csv")
+        max_loss = maximum_visible_loss(loss_histories.values(), args.domain)
+        print(f"Shared maximum loss (epochs 0–{LOSS_MAX_EPOCHS[args.domain]}): {max_loss:g}")
+
     for model_name, run_id, results_dir in run_directories:
         output_dir = output_root / model_name / run_id
         if model_name == "consistency_aware" and results_dir != (
@@ -232,11 +242,7 @@ def main():
 
         output_dir.mkdir(parents=True, exist_ok=True)
         plotter = ModelPlotter(output_dir, domain=args.domain)
-        loss_history = (
-            pd.read_csv(results_dir / "loss_history.csv")
-            if is_validation_dataset
-            else None
-        )
+        loss_history = loss_histories.get(results_dir)
         selected_epoch = None
         validation_history_path = results_dir / "val_history.csv"
         if is_validation_dataset and validation_history_path.is_file():
@@ -279,6 +285,7 @@ def main():
                     model_name=model_display_name(
                         Path(model_name) / run_id, include_ca_criterion=False
                     ),
+                    max_loss=max_loss,
                 )
             )
         plots.append(

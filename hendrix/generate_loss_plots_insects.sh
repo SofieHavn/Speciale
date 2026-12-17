@@ -10,14 +10,14 @@ set -euo pipefail
 cd /home/wzp568/Speciale
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/wzp568/.venv/bin/activate
 export MPLBACKEND=Agg
 
 python -u src/modeling/plotting/training_loss.py \
   --results_dir /home/wzp568/insects/analysis_results \
   --domain insects \
   --runs \
-    vanilla_single/vanilla_100_epochs \
+    vanilla_single/100_epochs \
     vanilla_single_small/small_100_epochs \
     simple_hierarchical/spicy_100_epochs \
     consistency_aware/ca_a0.25_b0.75/raw \
