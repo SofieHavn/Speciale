@@ -54,7 +54,7 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
                 plot_taxonomy(mappings, output)
             self.assertTrue(output.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
             with Image.open(output) as image:
-                self.assertEqual(image.width, 1860)
+                self.assertEqual(image.width, 2760)
             self.assertIn("Insecta", labels)
             self.assertIn("Order", labels)
             self.assertIn("Family", labels)
@@ -78,6 +78,11 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
             self.assertNotIn("# Genera, # Species (mean species/genus)", labels)
             self.assertIn("Other", labels)
             self.assertIn("Other one", labels)
+            self.assertEqual(
+                artists["Other"].get_bbox_patch().get_facecolor(),
+                artists["Other one"].get_bbox_patch().get_facecolor(),
+            )
+            self.assertGreaterEqual(artists["Other"].get_fontsize(), 11)
             self.assertIn("2 species", labels)
             self.assertNotIn("Genus one", labels)
             self.assertNotIn("Genus two", labels)
@@ -129,6 +134,33 @@ class InsectTaxonomyTreeTest(unittest.TestCase):
         )
         self.assertLessEqual(
             species.get_window_extent(renderer).x1, genus.figure.bbox.x1
+        )
+
+    def test_plant_tree_fits_long_taxonomy_labels(self):
+        mappings = {
+            "Stellaria media": ("Caryophyllales", "Caryophyllaceae", "Stellaria"),
+        }
+        artists = {}
+        original_text = Axes.text
+
+        def record_text(axes, x, y, text, *args, **kwargs):
+            artist = original_text(axes, x, y, text, *args, **kwargs)
+            artists[text] = artist
+            return artist
+
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(Axes, "text", autospec=True, side_effect=record_text):
+                plot_taxonomy(mappings, Path(tmp) / "tree.png", domain="plants")
+        self.assertIn("Plantae", artists)
+        order = artists["Caryophyllales"]
+        family = artists["Caryophyllaceae"]
+        canvas = FigureCanvasAgg(order.figure)
+        canvas.draw()
+        renderer = canvas.get_renderer()
+        self.assertFalse(
+            order.get_bbox_patch().get_window_extent(renderer).overlaps(
+                family.get_bbox_patch().get_window_extent(renderer)
+            )
         )
 
     def test_expands_families_with_fewer_than_four_genera(self):

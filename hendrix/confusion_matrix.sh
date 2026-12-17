@@ -6,6 +6,8 @@
 #SBATCH --cpus-per-task=2
 #SBATCH --mem=8G
 
+# Set TOP5_ONLY=1 to restrict the matrix to the highlighted pairs' true
+# species and species confused with them in either direction.
 set -euo pipefail
 
 domain="${1:-}"
@@ -67,6 +69,22 @@ export MPLBACKEND=Agg
 
 results_root="${RESULTS_DIR:-$data_dir/analysis_results}"
 dataset_key="${DATASET_KEY:-gbif_test}"
+top5_only="${TOP5_ONLY:-0}"
+plot_options=()
+index_options=()
+suffix=""
+case "$top5_only" in
+  0) ;;
+  1)
+    plot_options+=(--top5-only)
+    index_options+=(--matrix-index)
+    suffix="_top5"
+    ;;
+  *)
+    echo "TOP5_ONLY must be 0 or 1" >&2
+    exit 1
+    ;;
+esac
 
 for run in "${runs[@]}"; do
 
@@ -91,12 +109,14 @@ for run in "${runs[@]}"; do
   python -u src/modeling/plotting/plot_openplant_confusion.py \
     --predictions "$predictions" \
     --output-dir "$output_dir" \
-    --dataset-key "$dataset_key"
+    --dataset-key "$dataset_key" \
+    "${plot_options[@]}"
 
-  index_prefix="$output_dir/${dataset_key}_species_openplant_confusion_v3_class_index"
+  index_prefix="$output_dir/${dataset_key}_species_openplant_confusion_v3${suffix}_class_index"
   python -u src/modeling/plotting/species_index_table.py \
     --class-index "${index_prefix}.csv" \
-    --output "${index_prefix}.tex"
+    --output "${index_prefix}.tex" \
+    "${index_options[@]}"
 
 done
 

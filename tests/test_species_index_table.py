@@ -12,6 +12,26 @@ SCRIPT = Path(__file__).resolve().parents[1] / "src/modeling/plotting/species_in
 
 
 class SpeciesIndexTableTest(unittest.TestCase):
+    def test_matrix_index_option_uses_displayed_positions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            index = root / "index.csv"
+            index.write_text(
+                "matrix_index,class_id,class_name\n0,10,Species A\n1,42,Species B\n",
+                encoding="utf-8",
+            )
+            output = root / "index.tex"
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), "--class-index", str(index),
+                 "--output", str(output), "--matrix-index"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            table = output.read_text(encoding="utf-8")
+            self.assertIn(r"Matrix index & Species \\", table)
+            self.assertIn(r"0 & Species A \\", table)
+            self.assertIn(r"1 & Species B \\", table)
+
     def test_table_uses_class_ids_and_escapes_names(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

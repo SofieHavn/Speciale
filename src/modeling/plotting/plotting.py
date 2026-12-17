@@ -151,6 +151,7 @@ class ModelPlotter:
         history_df,
         filename="loss_curve.png",
         early_stop_epoch=None,
+        model_name=None,
     ):
         required_columns = {"epoch", "train_loss", "val_loss"}
         missing_columns = required_columns - set(history_df.columns)
@@ -159,7 +160,7 @@ class ModelPlotter:
         if history_df.empty:
             return None
 
-        fig, ax = plt.subplots()
+        fig, ax = plt.subplots(figsize=(8.5, 4.8))
         ax.plot(
             history_df["epoch"],
             history_df["train_loss"],
@@ -190,8 +191,16 @@ class ModelPlotter:
                     zorder=5,
                     label=f"Selected epoch ({early_stop_epoch:g})",
                 )
-        ax.set(xlabel="Epoch", ylabel="Loss", title="Training and validation loss")
-        ax.legend()
+        ax.set_xlim(0, 50)
+        ax.set_ylim(0.2, 1.5)
+        ax.set_xlabel("Epoch", fontsize=16)
+        ax.set_ylabel("Loss", fontsize=16)
+        title = "Training and validation loss"
+        if model_name is not None:
+            title += f": {model_name}"
+        ax.set_title(title, fontsize=18)
+        ax.tick_params(axis="both", labelsize=14)
+        ax.legend(fontsize=14)
         ax.grid(True, alpha=0.3)
         fig.tight_layout()
 

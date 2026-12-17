@@ -4,12 +4,81 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from modeling.plotting.plotting import ModelPlotter
+from modeling.plotting.training_loss import main as training_loss_main
 
 SCRIPT = Path(__file__).resolve().parents[1] / "src/modeling/plotting/training_loss.py"
 
 
 class TrainingLossCLITest(unittest.TestCase):
+    def test_loss_plot_uses_fixed_axes_and_larger_text(self):
+        history = pd.DataFrame({
+            "epoch": [1, 25, 60],
+            "train_loss": [2.0, 0.8, 0.1],
+            "val_loss": [2.1, 1.0, 0.2],
+        })
+        figures = []
+        close = plt.close
+
+        def capture_figure(fig):
+            figures.append(fig)
+            close(fig)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture_figure):
+            ModelPlotter(tmp).plot_loss_history(
+                history, early_stop_epoch=25, model_name="Consistency-aware"
+            )
+
+        ax = figures[0].axes[0]
+        self.assertEqual(ax.get_xlim(), (0, 50))
+        self.assertEqual(ax.get_ylim(), (0.2, 1.5))
+        self.assertEqual(list(ax.lines[0].get_xdata()), [1, 25, 60])
+        self.assertEqual(list(ax.lines[0].get_ydata()), [2.0, 0.8, 0.1])
+        self.assertGreaterEqual(ax.xaxis.label.get_fontsize(), 16)
+        self.assertGreaterEqual(ax.yaxis.label.get_fontsize(), 16)
+        self.assertGreaterEqual(ax.title.get_fontsize(), 18)
+        self.assertEqual(ax.get_title(), "Training and validation loss: Consistency-aware")
+        self.assertTrue(all(label.get_fontsize() >= 14 for label in ax.get_xticklabels()))
+        self.assertTrue(all(label.get_fontsize() >= 14 for label in ax.get_yticklabels()))
+        self.assertTrue(all(label.get_fontsize() >= 14 for label in ax.get_legend().get_texts()))
+        self.assertIn("Selected epoch (25)", [label.get_text() for label in ax.get_legend().get_texts()])
+
+    def test_cli_passes_display_names_to_plotter(self):
+        runs = [
+            "vanilla_single/example",
+            "simple_hierarchical/example",
+            "consistency_aware/example/raw",
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp)
+            for run in runs:
+                directory = results / run
+                directory.mkdir(parents=True)
+                (directory / "loss_history.csv").write_text(
+                    "epoch,train_loss,val_loss\n1,1.0,1.2\n"
+                )
+            arguments = [
+                str(SCRIPT), "--results_dir", str(results), "--domain", "insects",
+                "--runs", *runs,
+            ]
+            with patch.object(sys, "argv", arguments), patch.object(
+                ModelPlotter, "plot_loss_history", return_value=Path("loss.png")
+            ) as plot:
+                training_loss_main()
+        self.assertEqual(
+            [call.kwargs["model_name"] for call in plot.call_args_list],
+            ["Vanilla single", "Simple hierarchical", "Consistency-aware"],
+        )
+
     def run_plotter(self, results, domain, *runs):
         return subprocess.run(
             [

@@ -6,6 +6,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from modeling.plotting.plotting import ModelPlotter
+from modeling.plotting.performance_heatmap import model_display_name
 
 
 def main():
@@ -67,6 +68,7 @@ def main():
             history,
             filename=f"{run.parts[0]}_{run.parts[1]}_loss_curve.png",
             early_stop_epoch=selected_epoch,
+            model_name=model_display_name(run, include_ca_criterion=False),
         )
         print(f"Saved {plot_path}")
 

@@ -195,7 +195,7 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         for order, _ in families
     }
     root_position = statistics.mean(order_positions.values())
-    fig, ax = plt.subplots(figsize=(6.2, max(1.8, next_position * 0.34 + 0.6)))
+    fig, ax = plt.subplots(figsize=(9.2, max(1.8, next_position * 0.34 + 0.6)))
     for position in order_positions.values():
         ax.plot(
             [0, 0.5, 0.5, 1],
@@ -236,7 +236,7 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
             text,
             ha="center",
             va="center",
-            fontsize=8,
+            fontsize=11,
             bbox={"boxstyle": "round,pad=0.15", "facecolor": color, "edgecolor": "none"},
             zorder=2,
         )
@@ -254,10 +254,10 @@ def plot_taxonomy(mappings, output_path, domain="insects"):
         label(3.2, position, genus, family_color)
         species = family_genera[family][genus]
         species_label = species[0] if len(species) < 2 else f"{len(species)} species"
-        label(4.9, position, species_label, "white")
+        label(4.9, position, species_label, family_color if len(species) < 2 else "white")
 
     for x, heading in ((0, "Root"), (1, "Order"), (2, "Family"), (3.2, "Genus"), (4.9, "Species")):
-        ax.text(x, -0.8, heading, ha="center", va="center", fontsize=9, fontweight="bold")
+        ax.text(x, -0.8, heading, ha="center", va="center", fontsize=12, fontweight="bold")
     ax.set_xlim(-0.5, 6.5)
     ax.set_ylim(next_position - 0.5, -1.3)
     ax.axis("off")

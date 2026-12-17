@@ -1,6 +1,7 @@
 import argparse
 import re
 from pathlib import Path
+from textwrap import fill
 
 import numpy as np
 import pandas as pd
@@ -119,7 +120,7 @@ def show_example(axis, candidates):
 # Main plotting function
 # ============================================================
 
-def plot_confusion(predictions, output_dir, dataset_key):
+def plot_confusion(predictions, output_dir, dataset_key, top5_only=False):
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -274,6 +275,24 @@ def plot_confusion(predictions, output_dir, dataset_key):
     if top.empty:
         raise ValueError("No confusion pairs found")
 
+    accuracy = np.trace(counts) / len(df)
+
+    if top5_only:
+        selected = top["true_index"].to_numpy()
+        included = np.zeros(n_classes, dtype=bool)
+        included[selected] = True
+        included |= (counts[selected, :] > 0).any(axis=0)
+        included |= (counts[:, selected] > 0).any(axis=1)
+        positions = np.flatnonzero(included)
+        remapped = np.full(n_classes, -1, dtype=int)
+        remapped[positions] = np.arange(len(positions))
+        top["true_index"] = remapped[top["true_index"].to_numpy()]
+        top["predicted_index"] = remapped[top["predicted_index"].to_numpy()]
+        ids = ids[positions]
+        support = support[positions]
+        rates = rates[np.ix_(positions, positions)]
+        n_classes = len(ids)
+
     # ========================================================
     # Compact figure layout
     #
@@ -282,32 +301,23 @@ def plot_confusion(predictions, output_dir, dataset_key):
     # ========================================================
 
     image_size = 1.55
-    image_gap = 0.12
-    row_gap = 0.32
-
-    n_rows = len(top)
-
-    panel_height = (
-        n_rows * image_size
-        + (n_rows - 1) * row_gap
-    )
-
-    matrix_size = panel_height
+    image_gap = 0.45
+    panel_width = len(top) * image_size + (len(top) - 1) * image_gap
+    matrix_size = max(panel_width, 5.0)
 
     left_margin = 0.70
     right_margin = 0.15
-    bottom_margin = 0.65
+    bottom_margin = 0.25
     top_margin = 0.90
 
     colorbar_gap = 0.12
     colorbar_width = 0.23
 
-    panel_gap = 0.90
-    stats_width = 0.90
-    stats_gap = 0.10
-
     matrix_x = left_margin
-    matrix_y = bottom_margin
+    predicted_image_y = bottom_margin
+    true_image_y = predicted_image_y + image_size + 0.70
+    panel_title_y = true_image_y + image_size + 1.15
+    matrix_y = panel_title_y + 0.85
 
     colorbar_x = (
         matrix_x
@@ -315,33 +325,15 @@ def plot_confusion(predictions, output_dir, dataset_key):
         + colorbar_gap
     )
 
-    stats_x = (
+    fig_width = (
         colorbar_x
         + colorbar_width
-        + panel_gap
-    )
-
-    true_image_x = (
-        stats_x
-        + stats_width
-        + stats_gap
-    )
-
-    predicted_image_x = (
-        true_image_x
-        + image_size
-        + image_gap
-    )
-
-    fig_width = (
-        predicted_image_x
-        + image_size
         + right_margin
     )
 
     fig_height = (
-        bottom_margin
-        + panel_height
+        matrix_y
+        + matrix_size
         + top_margin
     )
 
@@ -471,9 +463,6 @@ def plot_confusion(predictions, output_dir, dataset_key):
     # Circle annotations
     # ========================================================
 
-    # Radius of the circumcircle of a 1 x 1 square.
-    # The circle touches all four corners of the cell.
-
     circle_radius = np.sqrt(2) / 2
 
     for row in top.itertuples():
@@ -520,20 +509,12 @@ def plot_confusion(predictions, output_dir, dataset_key):
         )
 
     # ========================================================
-    # Panel b: top 5 most confused species
+    # Panel b: top 5 confusion pairs
     # ========================================================
 
-    image_panel_center = (
-        true_image_x
-        + predicted_image_x
-        + image_size
-    ) / 2
-
-    # Panel label b)
-
     add_text(
-        stats_x,
-        title_y,
+        matrix_x,
+        panel_title_y,
         "b)",
         fontsize=16,
         fontweight="bold",
@@ -544,36 +525,29 @@ def plot_confusion(predictions, output_dir, dataset_key):
     # Panel title
 
     add_text(
-        image_panel_center,
-        title_y,
-        "Top 5 most confused species",
+        matrix_x + matrix_size / 2,
+        panel_title_y,
+        "Top 5 confusion pairs",
         fontsize=14,
         fontweight="bold",
         ha="center",
         va="center",
     )
 
-    # Column headings
-
-    add_text(
-        true_image_x + image_size / 2,
-        panel_top + 0.40,
-        "True species",
-        fontsize=11,
-        fontweight="bold",
-        ha="center",
-        va="center",
-    )
-
-    add_text(
-        predicted_image_x + image_size / 2,
-        panel_top + 0.40,
-        "Predicted species",
-        fontsize=11,
-        fontweight="bold",
-        ha="center",
-        va="center",
-    )
+    for label, image_y in [
+        ("True species", true_image_y),
+        ("Predicted species", predicted_image_y),
+    ]:
+        add_text(
+            matrix_x - 0.12,
+            image_y + image_size / 2,
+            label,
+            fontsize=10,
+            fontweight="bold",
+            rotation=90,
+            ha="right",
+            va="center",
+        )
 
     correct = df.loc[
         df["true_class_id"]
@@ -582,24 +556,18 @@ def plot_confusion(predictions, output_dir, dataset_key):
 
     for i, row in enumerate(top.itertuples()):
 
-        image_y = (
-            panel_top
-            - image_size
-            - i * (image_size + row_gap)
-        )
+        image_x = matrix_x + (matrix_size - panel_width) / 2 + i * (image_size + image_gap)
 
-        # Create tightly positioned image axes.
-
-        left_ax = add_axis(
-            true_image_x,
-            image_y,
+        true_ax = add_axis(
+            image_x,
+            true_image_y,
             image_size,
             image_size,
         )
 
-        right_ax = add_axis(
-            predicted_image_x,
-            image_y,
+        predicted_ax = add_axis(
+            image_x,
+            predicted_image_y,
             image_size,
             image_size,
         )
@@ -622,21 +590,21 @@ def plot_confusion(predictions, output_dir, dataset_key):
         ]
 
         show_example(
-            left_ax,
+            true_ax,
             mistakes,
         )
 
         show_example(
-            right_ax,
+            predicted_ax,
             references,
         )
 
         # Species names directly above images.
 
         add_text(
-            true_image_x + image_size / 2,
-            image_y + image_size + 0.07,
-            row.true_species,
+            image_x + image_size / 2,
+            true_image_y + image_size + 0.07,
+            fill(str(row.true_species), width=22),
             fontsize=10,
             fontstyle="italic",
             ha="center",
@@ -644,9 +612,9 @@ def plot_confusion(predictions, output_dir, dataset_key):
         )
 
         add_text(
-            predicted_image_x + image_size / 2,
-            image_y + image_size + 0.07,
-            row.predicted_species,
+            image_x + image_size / 2,
+            predicted_image_y + image_size + 0.07,
+            fill(str(row.predicted_species), width=22),
             fontsize=10,
             fontstyle="italic",
             ha="center",
@@ -655,13 +623,9 @@ def plot_confusion(predictions, output_dir, dataset_key):
 
         # Rank, fraction and percentage.
 
-        stats_center_x = (
-            stats_x + stats_width / 2
-        )
-
         add_text(
-            stats_center_x,
-            image_y + image_size * 0.72,
+            image_x + image_size / 2 - 0.55,
+            true_image_y + image_size + 0.65,
             str(row.rank),
             ha="center",
             va="center",
@@ -675,8 +639,8 @@ def plot_confusion(predictions, output_dir, dataset_key):
         )
 
         add_text(
-            stats_center_x,
-            image_y + image_size * 0.43,
+            image_x + image_size / 2 + 0.18,
+            true_image_y + image_size + 0.76,
             f"{row.count}/{row.support}",
             ha="center",
             va="center",
@@ -685,8 +649,8 @@ def plot_confusion(predictions, output_dir, dataset_key):
         )
 
         add_text(
-            stats_center_x,
-            image_y + image_size * 0.27,
+            image_x + image_size / 2 + 0.18,
+            true_image_y + image_size + 0.56,
             f"({row.rate:.1%})",
             ha="center",
             va="center",
@@ -699,7 +663,7 @@ def plot_confusion(predictions, output_dir, dataset_key):
 
     prefix = (
         output_dir
-        / f"{dataset_key}_species_openplant_confusion_v3"
+        / f"{dataset_key}_species_openplant_confusion_v3{'_top5' if top5_only else ''}"
     )
 
     top.to_csv(
@@ -759,7 +723,7 @@ def plot_confusion(predictions, output_dir, dataset_key):
     print(f"Number of classes: {n_classes}")
     print(
         f"Accuracy: "
-        f"{np.trace(counts) / len(df):.2%}"
+        f"{accuracy:.2%}"
     )
 
 
@@ -794,12 +758,22 @@ def main():
         default="gbif_test",
     )
 
+    parser.add_argument(
+        "--top5-only",
+        action="store_true",
+        help=(
+            "Show true species in the top five confusion pairs and every species "
+            "confused with them in either direction."
+        ),
+    )
+
     args = parser.parse_args()
 
     plot_confusion(
         predictions=args.predictions,
         output_dir=args.output_dir,
         dataset_key=args.dataset_key,
+        top5_only=args.top5_only,
     )
 
 
