@@ -21,6 +21,72 @@ from modeling.plotting import plot_openplant_confusion
 
 
 class ConfusionPlotTest(unittest.TestCase):
+    def test_reference_images_use_dataset_before_gbif(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name, color in (("current", "green"), ("gbif", "red")):
+                Image.new("RGB", (224, 224), color).save(root / f"{name}.png")
+
+            def row(true_id, predicted_id, image):
+                return {
+                    "true_class_id": true_id,
+                    "predicted_class_id": predicted_id,
+                    "true_species": f"Species {true_id}",
+                    "predicted_species": f"Species {predicted_id}",
+                    "image_path": str(root / image),
+                }
+
+            rows = (
+                [row(1, 2, "current.png")] * 4
+                + [row(1, 3, "current.png")] * 3
+                + [row(1, 4, "current.png")] * 2
+                + [row(1, 5, "current.png")]
+                + [row(2, 1, "current.png")]
+                + [row(3, 3, "current.png")]
+                + [row(4, 4, "missing.png")]
+            )
+            gbif_rows = [
+                {**row(2, 2, "gbif.png"), "true_class_id": 102},
+                {**row(3, 3, "gbif.png"), "true_class_id": 103},
+                {**row(4, 4, "gbif.png"), "true_class_id": 104},
+            ]
+            predictions = root / "predictions.csv"
+            gbif_predictions = root / "gbif.csv"
+            pd.DataFrame(rows).to_csv(predictions, index=False)
+            pd.DataFrame(gbif_rows).to_csv(gbif_predictions, index=False)
+            figures = []
+            close = plt.close
+
+            def capture_figure(fig):
+                figures.append(fig)
+                close(fig)
+
+            with patch.object(plt, "close", capture_figure), patch(
+                "matplotlib.figure.Figure.savefig"
+            ), contextlib.redirect_stdout(io.StringIO()):
+                plot_openplant_confusion.plot_confusion(
+                    predictions, root, "test", gbif_predictions=gbif_predictions
+                )
+
+            top = pd.read_csv(root / "test_species_openplant_confusion_v3_top_confusions.csv")
+            figure = figures[0]
+            self.assertTrue({2, 3, 4, 5}.issubset(set(top["predicted_class_id"])))
+            for index, pair in enumerate(top.itertuples()):
+                if pair.predicted_class_id not in (2, 3, 4, 5):
+                    continue
+                axis = figure.axes[3 + 2 * index]
+                if pair.predicted_class_id == 5:
+                    self.assertFalse(axis.images)
+                    self.assertEqual(axis.texts[0].get_text(), "No example available")
+                else:
+                    pixel = np.asarray(axis.images[0].get_array())[0, 0].tolist()
+                    expected = [255, 0, 0] if pair.predicted_class_id == 4 else [0, 128, 0]
+                    self.assertEqual(pixel, expected)
+            labels = [text.get_text() for text in figure.texts]
+            self.assertIn("Species 4\n(GBIF reference)", labels)
+            self.assertNotIn("Species 2\n(GBIF reference)", labels)
+            self.assertNotIn("Species 3\n(GBIF reference)", labels)
+
     def test_reduced_matrix_labels_fit_without_overlap(self):
         for n_classes in (21, 80):
             with self.subTest(n_classes=n_classes), tempfile.TemporaryDirectory() as tmp:

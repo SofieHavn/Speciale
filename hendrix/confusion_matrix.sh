@@ -8,6 +8,8 @@
 
 # Set TOP5_ONLY=1 to restrict the matrix to the highlighted pairs' true
 # species and species confused with them in either direction.
+# Non-GBIF plots use the same run's gbif_test predictions for reference-image
+# fallback. Override their location with GBIF_PREDICTIONS if needed.
 set -euo pipefail
 
 domain="${1:-}"
@@ -104,12 +106,23 @@ for run in "${runs[@]}"; do
     continue
   fi
 
+  fallback_options=()
+  if [[ "$dataset_key" != "gbif_test" ]]; then
+    gbif_predictions="${GBIF_PREDICTIONS:-$analysis_dir/gbif_test_species_all_predictions.csv}"
+    if [[ ! -f "$gbif_predictions" ]]; then
+      echo "ERROR: GBIF fallback predictions not found: $gbif_predictions" >&2
+      exit 1
+    fi
+    fallback_options+=(--gbif-predictions "$gbif_predictions")
+  fi
+
   mkdir -p "$output_dir"
 
   python -u src/modeling/plotting/plot_openplant_confusion.py \
     --predictions "$predictions" \
     --output-dir "$output_dir" \
     --dataset-key "$dataset_key" \
+    "${fallback_options[@]}" \
     "${plot_options[@]}"
 
   index_prefix="$output_dir/${dataset_key}_species_openplant_confusion_v3${suffix}_class_index"
