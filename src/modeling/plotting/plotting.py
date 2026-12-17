@@ -233,14 +233,15 @@ class ModelPlotter:
                 )
         ax.set_xlim(0, LOSS_MAX_EPOCHS[self.domain])
         ax.set_ylim(0, max_loss)
-        ax.set_xlabel("Epoch", fontsize=16)
-        ax.set_ylabel("Loss", fontsize=16)
+        ax.set_xticks(np.arange(0, LOSS_MAX_EPOCHS[self.domain] + 1, 10))
+        ax.set_xlabel("Epoch", fontsize=20)
+        ax.set_ylabel("Loss", fontsize=20)
         title = "Training and validation loss"
         if model_name is not None:
             title += f": {model_name}"
-        ax.set_title(title, fontsize=18)
-        ax.tick_params(axis="both", labelsize=14)
-        ax.legend(fontsize=14)
+        ax.set_title(title, fontsize=20)
+        ax.tick_params(axis="both", labelsize=20)
+        ax.legend(fontsize=20)
         ax.grid(True, alpha=0.3)
         fig.tight_layout()
 
