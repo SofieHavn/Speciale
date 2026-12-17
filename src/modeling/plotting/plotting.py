@@ -28,9 +28,13 @@ from modeling.data_processing.preparation import (
 
 CORRECT_GENUS_OTHER_ERRORS = "Correct genus: other errors"
 OTHER_ERRORS = "Other errors"
+LOSS_MAX_EPOCHS = {"insects": 65, "plants": 50}
 
 
-def maximum_visible_loss(histories):
+def maximum_visible_loss(histories, domain):
+    if domain not in LOSS_MAX_EPOCHS:
+        raise ValueError("domain must be either 'plants' or 'insects'")
+    max_epoch = LOSS_MAX_EPOCHS[domain]
     maxima = []
     for history in histories:
         missing = {"epoch", "train_loss", "val_loss"} - set(history.columns)
@@ -41,20 +45,22 @@ def maximum_visible_loss(histories):
         epochs = pd.to_numeric(history["epoch"], errors="raise")
         if not np.isfinite(epochs).all():
             raise ValueError("Loss history contains non-finite epochs")
-        visible = epochs.between(0, 50)
+        visible = epochs.between(0, max_epoch)
         if not visible.any():
-            raise ValueError("Loss history has no epochs in the plotted range 0–50")
+            raise ValueError(f"Loss history has no epochs in the plotted range 0–{max_epoch}")
         losses = history.loc[visible, ["train_loss", "val_loss"]].apply(
             pd.to_numeric, errors="raise"
         )
         if not np.isfinite(losses.to_numpy()).all():
-            raise ValueError("Loss history contains non-finite values in epochs 0–50")
+            raise ValueError(
+                f"Loss history contains non-finite values in epochs 0–{max_epoch}"
+            )
         maxima.append(float(losses.to_numpy().max()))
     if not maxima:
         raise ValueError("No loss histories provided")
     maximum = max(maxima)
-    if maximum <= 0.2:
-        raise ValueError("Maximum loss must exceed the y-axis minimum of 0.2")
+    if maximum <= 0:
+        raise ValueError("Maximum loss must exceed the y-axis minimum of 0.0")
     return maximum
 
 
@@ -190,9 +196,9 @@ class ModelPlotter:
             return None
 
         if max_loss is None:
-            max_loss = maximum_visible_loss([history_df])
-        if not np.isfinite(max_loss) or max_loss <= 0.2:
-            raise ValueError("Maximum loss must be finite and exceed 0.2")
+            max_loss = maximum_visible_loss([history_df], self.domain)
+        if not np.isfinite(max_loss) or max_loss <= 0:
+            raise ValueError("Maximum loss must be finite and exceed 0.0")
 
         fig, ax = plt.subplots(figsize=(8.5, 4.8))
         ax.plot(
@@ -225,8 +231,8 @@ class ModelPlotter:
                     zorder=5,
                     label=f"Selected epoch ({early_stop_epoch:g})",
                 )
-        ax.set_xlim(0, 50)
-        ax.set_ylim(0.2, max_loss)
+        ax.set_xlim(0, LOSS_MAX_EPOCHS[self.domain])
+        ax.set_ylim(0, max_loss)
         ax.set_xlabel("Epoch", fontsize=16)
         ax.set_ylabel("Loss", fontsize=16)
         title = "Training and validation loss"

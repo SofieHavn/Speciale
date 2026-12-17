@@ -5,7 +5,7 @@ import sys
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from modeling.plotting.plotting import ModelPlotter, maximum_visible_loss
+from modeling.plotting.plotting import LOSS_MAX_EPOCHS, ModelPlotter, maximum_visible_loss
 from modeling.plotting.performance_heatmap import model_display_name
 
 
@@ -57,8 +57,8 @@ def main():
             raise ValueError(f"Empty loss history: {history_path}")
         histories[run] = history
 
-    max_loss = maximum_visible_loss(histories.values())
-    print(f"Shared maximum loss (epochs 0–50): {max_loss:g}")
+    max_loss = maximum_visible_loss(histories.values(), args.domain)
+    print(f"Shared maximum loss (epochs 0–{LOSS_MAX_EPOCHS[args.domain]}): {max_loss:g}")
 
     plotter = ModelPlotter(output_dir, domain=args.domain)
     for run in runs:

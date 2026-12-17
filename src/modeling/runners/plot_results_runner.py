@@ -8,6 +8,7 @@ sys.path.append(str(Path(__file__).resolve().parents[2]))
 
 from modeling.plotting.plotting import (
     CORRECT_GENUS_OTHER_ERRORS,
+    LOSS_MAX_EPOCHS,
     OTHER_ERRORS,
     ModelPlotter,
     maximum_visible_loss,
@@ -219,8 +220,8 @@ def main():
     if is_validation_dataset:
         for _, _, results_dir in run_directories:
             loss_histories[results_dir] = pd.read_csv(results_dir / "loss_history.csv")
-        max_loss = maximum_visible_loss(loss_histories.values())
-        print(f"Shared maximum loss (epochs 0–50): {max_loss:g}")
+        max_loss = maximum_visible_loss(loss_histories.values(), args.domain)
+        print(f"Shared maximum loss (epochs 0–{LOSS_MAX_EPOCHS[args.domain]}): {max_loss:g}")
 
     for model_name, run_id, results_dir in run_directories:
         output_dir = output_root / model_name / run_id
