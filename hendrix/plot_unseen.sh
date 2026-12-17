@@ -21,7 +21,7 @@ case "$domain" in
         data_dir=/home/gdx888/plants
         venv="$project_dir/.venv"
 
-        dataset_key="${DATASET_KEY:-cnw_pad_test}"
+        dataset_key="${DATASET_KEY:-cnw_discard_test}"
 
         manifest="${CNW_MANIFEST:-$data_dir/prepared_data_cnw.csv}"
 
