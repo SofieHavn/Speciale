@@ -21,6 +21,25 @@ DATASET_KEY=ip102_pad_test sbatch Speciale/hendrix/plot_unseen.sh insects
 SPECIES_FILE=/home/wzp568/Speciale/data/ip102_species_not_in_gbif.txt \
 DATASET_KEY=ip102_resize_test sbatch Speciale/hendrix/plot_unseen.sh insects
 
+# species predictions
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh insects \
+  "Xylocopa iris" "Xylocopa violacea"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh insects \
+  "Phyllotreta undulata" "Phyllotreta vittula"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh insects \
+  "Ceratina cyanea" "Ceratina cucurbitina"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh insects \
+  "Eristalis abusivus" "Eristalis arbustorum"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh insects \
+  "Anthopora retusa" "Plusia putnami"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh insects \
+  "Meloe autumnalis" "Bombus schrenki"
+
 
 
 

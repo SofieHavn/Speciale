@@ -15,12 +15,13 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from modeling.plotting.plotting import ModelPlotter
 from modeling.plotting.training_loss import main as training_loss_main
+from modeling.runners import plot_results_runner
 
 SCRIPT = Path(__file__).resolve().parents[1] / "src/modeling/plotting/training_loss.py"
 
 
 class TrainingLossCLITest(unittest.TestCase):
-    def test_loss_plot_uses_fixed_axes_and_larger_text(self):
+    def test_loss_plot_uses_visible_maximum_and_larger_text(self):
         history = pd.DataFrame({
             "epoch": [1, 25, 60],
             "train_loss": [2.0, 0.8, 0.1],
@@ -40,7 +41,7 @@ class TrainingLossCLITest(unittest.TestCase):
 
         ax = figures[0].axes[0]
         self.assertEqual(ax.get_xlim(), (0, 50))
-        self.assertEqual(ax.get_ylim(), (0.2, 1.5))
+        self.assertEqual(ax.get_ylim(), (0.2, 2.1))
         self.assertEqual(list(ax.lines[0].get_xdata()), [1, 25, 60])
         self.assertEqual(list(ax.lines[0].get_ydata()), [2.0, 0.8, 0.1])
         self.assertGreaterEqual(ax.xaxis.label.get_fontsize(), 16)
@@ -60,12 +61,15 @@ class TrainingLossCLITest(unittest.TestCase):
         ]
         with tempfile.TemporaryDirectory() as tmp:
             results = Path(tmp)
-            for run in runs:
+            histories = [
+                "epoch,train_loss,val_loss\n1,1.0,1.2\n51,500,700\n",
+                "epoch,train_loss,val_loss\n50,1.0,4.0\n",
+                "epoch,train_loss,val_loss\n2,5.5,2.0\n",
+            ]
+            for run, history in zip(runs, histories):
                 directory = results / run
                 directory.mkdir(parents=True)
-                (directory / "loss_history.csv").write_text(
-                    "epoch,train_loss,val_loss\n1,1.0,1.2\n"
-                )
+                (directory / "loss_history.csv").write_text(history)
             arguments = [
                 str(SCRIPT), "--results_dir", str(results), "--domain", "insects",
                 "--runs", *runs,
@@ -78,6 +82,38 @@ class TrainingLossCLITest(unittest.TestCase):
             [call.kwargs["model_name"] for call in plot.call_args_list],
             ["Vanilla single", "Simple hierarchical", "Consistency-aware"],
         )
+        self.assertEqual([call.kwargs["max_loss"] for call in plot.call_args_list], [5.5] * 3)
+
+    def test_validation_results_runner_shares_maximum_across_models(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            results = Path(tmp)
+            for model, maximum in [("vanilla_single", 2.0), ("simple_hierarchical", 4.0)]:
+                directory = results / model / "example"
+                directory.mkdir(parents=True)
+                (directory / "loss_history.csv").write_text(
+                    f"epoch,train_loss,val_loss\n1,1.0,{maximum}\n"
+                )
+                for suffix in ("hard_classes", "performance", "misclassifications", "correct_examples"):
+                    (directory / f"val_species_{suffix}.csv").write_text(
+                        "class_id,class_name\n"
+                    )
+            arguments = [
+                "plot_results_runner.py", "--results_dir", str(results),
+                "--run-ids", "example", "--domain", "insects",
+            ]
+            with patch.object(sys, "argv", arguments), patch.object(
+                plot_results_runner, "ModelPlotter"
+            ) as plotter, patch.object(
+                plot_results_runner, "generate_latex_tables", return_value=[]
+            ), patch.object(
+                plot_results_runner, "create_comparison_table", return_value=None
+            ), patch.object(
+                plot_results_runner, "create_gbif_model_comparison_table", return_value=None
+            ):
+                plot_results_runner.main()
+            calls = plotter.return_value.plot_loss_history.call_args_list
+            self.assertEqual(len(calls), 2)
+            self.assertEqual([call.kwargs["max_loss"] for call in calls], [4.0, 4.0])
 
     def run_plotter(self, results, domain, *runs):
         return subprocess.run(
@@ -151,6 +187,23 @@ class TrainingLossCLITest(unittest.TestCase):
             result = self.run_plotter(results, "insects", run)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("Empty loss history", result.stderr)
+
+    def test_invalid_visible_losses_fail_before_any_plots(self):
+        for history, error in [
+            ("epoch,train_loss,val_loss\n51,2,3\n", "no epochs"),
+            ("epoch,train_loss,val_loss\n1,2,\n", "non-finite"),
+            ("epoch,train_loss,val_loss\n1,0.1,0.2\n", "exceed"),
+        ]:
+            with self.subTest(history=history), tempfile.TemporaryDirectory() as tmp:
+                results = Path(tmp)
+                run = "vanilla_single/example"
+                directory = results / run
+                directory.mkdir(parents=True)
+                (directory / "loss_history.csv").write_text(history)
+                result = self.run_plotter(results, "insects", run)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(error, result.stderr)
+                self.assertFalse((results / "plots").exists())
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import sys
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from modeling.plotting.plotting import ModelPlotter
+from modeling.plotting.plotting import ModelPlotter, maximum_visible_loss
 from modeling.plotting.performance_heatmap import model_display_name
 
 
@@ -49,13 +49,21 @@ def main():
         if not history_path.is_file():
             raise FileNotFoundError(f"Missing loss history: {history_path}")
 
-    plotter = ModelPlotter(output_dir, domain=args.domain)
+    histories = {}
     for run in runs:
-        results_dir = args.results_dir / run
-        history_path = results_dir / "loss_history.csv"
+        history_path = args.results_dir / run / "loss_history.csv"
         history = pd.read_csv(history_path)
         if history.empty:
             raise ValueError(f"Empty loss history: {history_path}")
+        histories[run] = history
+
+    max_loss = maximum_visible_loss(histories.values())
+    print(f"Shared maximum loss (epochs 0–50): {max_loss:g}")
+
+    plotter = ModelPlotter(output_dir, domain=args.domain)
+    for run in runs:
+        results_dir = args.results_dir / run
+        history = histories[run]
 
         selected_epoch = None
         validation_path = results_dir / "val_history.csv"
@@ -69,6 +77,7 @@ def main():
             filename=f"{run.parts[0]}_{run.parts[1]}_loss_curve.png",
             early_stop_epoch=selected_epoch,
             model_name=model_display_name(run, include_ca_criterion=False),
+            max_loss=max_loss,
         )
         print(f"Saved {plot_path}")
 

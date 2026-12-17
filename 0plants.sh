@@ -19,7 +19,24 @@ DATASET_KEY=cnw_resize_test sbatch Speciale/hendrix/plot_unseen.sh plants
 SPECIES_FILE=/home/gdx888/Speciale/data/cnw_species_not_in_gbif.txt \
 DATASET_KEY=cnw_discard_test sbatch Speciale/hendrix/plot_unseen.sh plants
 
+# species predictions for confused
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh plants \
+  "Veronica agrestis" "Veronica persica"
 
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh plants \
+  "Persicaria lapathifolia" "Persicaria maculosa"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh plants \
+  "Bromus secalinus" "Bromus hordeaceus"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh plants \
+  "Bromus secalinus" "Veronica arvensis"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh plants \
+  "Glycine max" "Zea mays"
+
+DATASET_KEY=gbif_test sbatch Speciale/hendrix/circle_diagram.sh plants \
+  "Solanum tuberosum" "Digitaria sanguinalis"
 
 #sbatch Speciale/hendrix/test_tables_plants.sh
 
