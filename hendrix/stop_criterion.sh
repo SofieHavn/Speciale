@@ -26,3 +26,4 @@ echo "Node: $(hostname)"
     --gbif-models consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware consistency_aware \
     --disable-test-time-ensemble True \
     --save_name val_ca_early_stopping_raw
+    --include-criterion
