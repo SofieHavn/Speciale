@@ -395,6 +395,52 @@ def _dataset_history(dataset):
 	return history_filename, dataset_set_label
 
 
+def create_level_accuracy_macro_f1_table(results_dir, output_dir, domain, save_name=None):
+	results_dir = Path(results_dir)
+	history_path = results_dir / "test_history_gbif.csv"
+	f1_path = results_dir / "gbif_test_macro_f1_summary.csv"
+	history = pd.read_csv(history_path)
+	f1 = pd.read_csv(f1_path)
+	accuracy_columns = [f"{level}_acc" for level in CLASS_LEVELS]
+	missing_columns = set(accuracy_columns) - set(history.columns)
+	if missing_columns:
+		raise ValueError(f"{history_path} is missing columns: {', '.join(sorted(missing_columns))}")
+	if history.empty:
+		raise ValueError(f"{history_path} has no accuracy rows")
+	missing_columns = {"level", "macro_f1"} - set(f1.columns)
+	if missing_columns:
+		raise ValueError(f"{f1_path} is missing columns: {', '.join(sorted(missing_columns))}")
+	if f1["level"].duplicated().any():
+		raise ValueError(f"{f1_path} contains duplicate levels")
+	f1 = f1.set_index("level")
+	missing_levels = set(CLASS_LEVELS) - set(f1.index)
+	if missing_levels:
+		raise ValueError(f"{f1_path} is missing levels: {', '.join(sorted(missing_levels))}")
+
+	accuracies = pd.to_numeric(history.iloc[-1][accuracy_columns], errors="raise")
+	macro_f1 = pd.to_numeric(f1.loc[list(CLASS_LEVELS), "macro_f1"], errors="raise")
+	if accuracies.isna().any() or macro_f1.isna().any():
+		raise ValueError("Accuracy and macro F1 values must not be missing")
+	table = pd.DataFrame([
+		{"Metric": "Level accuracy", **{
+			level.title(): accuracies[f"{level}_acc"] for level in CLASS_LEVELS
+		}},
+		{"Metric": "Level macro F1", **{
+			level.title(): macro_f1[level] for level in CLASS_LEVELS
+		}},
+	])
+	output_dir = Path(output_dir)
+	output_dir.mkdir(parents=True, exist_ok=True)
+	output_path = output_dir / f"{save_name or 'gbif_test_accuracy_macro_f1'}.tex"
+	_write_latex_table(
+		table, output_path,
+		caption=f"{domain.title()}: GBIF test accuracy and macro F1 by taxonomic level",
+		label=f"tab:{domain}-gbif-test-accuracy-macro-f1",
+		float_format="%.3f".__mod__,
+	)
+	return output_path
+
+
 def create_gbif_model_comparison_table(
 	run_directories,
 	output_dir,
@@ -757,6 +803,11 @@ def main():
 		"--ca-mode-comparison-run-id",
 		help="Compare the raw and ensemble results for this CA run ID.",
 	)
+	comparison_group.add_argument(
+		"--level-accuracy-macro-f1",
+		action="store_true",
+		help="Compare GBIF test accuracy and macro F1 from CSVs in the specified run directory.",
+	)
 	parser.add_argument(
 		"--gbif-models",
 		nargs="+",
@@ -807,6 +858,27 @@ def main():
 	)
 	add_ca_prediction_mode_argument(parser)
 	args = parser.parse_args()
+
+	if args.level_accuracy_macro_f1:
+		if args.dataset != ["gbif_test"]:
+			parser.error("--level-accuracy-macro-f1 requires --dataset gbif_test")
+		if (
+			args.gbif_models is not None
+			or args.disable_test_time_ensemble is not None
+			or args.include_ca_loss_weights
+			or args.include_criterion
+			or args.checkpoint_dir is not None
+		):
+			parser.error(
+				"--level-accuracy-macro-f1 expects the run's results directory directly "
+				"and cannot be combined with model, checkpoint, or prediction-mode options"
+			)
+		output_path = create_level_accuracy_macro_f1_table(
+			args.results_dir, args.output_dir or args.results_dir, args.domain,
+			save_name=args.save_name,
+		)
+		print(f"Saved {output_path}")
+		return
 
 	if args.ca_mode_comparison_run_id:
 		if len(args.dataset) != 1:

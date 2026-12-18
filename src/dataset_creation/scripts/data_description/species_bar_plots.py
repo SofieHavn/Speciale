@@ -1,4 +1,5 @@
 import argparse
+from collections import Counter
 from itertools import groupby
 import sys
 from pathlib import Path
@@ -7,7 +8,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.patches import Patch
+from matplotlib.patches import Circle, Patch
 from matplotlib.ticker import MaxNLocator, StrMethodFormatter
 import pandas as pd
 
@@ -94,16 +95,19 @@ def plot_counts(counts, dataset_name, domain, output_dir):
         if hide_species_names:
             axis.set_xticks([])
         else:
-            axis.set_xticks(ticks, labels, rotation=45, ha="right", rotation_mode="anchor", fontsize=12)
+            axis.set_xticks(ticks, labels, rotation=45, ha="right", rotation_mode="anchor", fontsize=14)
         padding = 0.4 if reduced else 0
         axis.set_xlim(bars[0].get_x() - padding, bars[-1].get_x() + bars[-1].get_width() + padding)
-        axis.tick_params(axis="y", labelsize=12)
+        axis.tick_params(axis="y", labelsize=14)
         format_count_axis(axis)
-        axis.set_xlabel("Species", fontsize=15)
-        axis.set_ylabel("Number of samples", fontsize=15)
-        axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}", fontsize=18)
+        axis.set_xlabel("Species", fontsize=17)
+        axis.set_ylabel("Number of samples", fontsize=17)
+        axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}", fontsize=20)
         if reduced:
-            count_labels = axis.bar_label(bars, labels=[f"{value:,}" for value in displayed], padding=3, fontsize=10)
+            count_labels = axis.bar_label(
+                bars, labels=["" if i < 10 else f"{value:,}" for i, value in enumerate(displayed)],
+                padding=3, fontsize=12,
+            )
             axis.margins(y=0.2)
         axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
@@ -168,7 +172,7 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         )
         if labeled:
             axis.set_xticks(range(len(entries)), [entry[0] for entry in entries],
-                            rotation=45, ha="right", rotation_mode="anchor", fontsize=12)
+                            rotation=45, ha="right", rotation_mode="anchor", fontsize=14)
         else:
             axis.set_xticks([])
         if bars:
@@ -176,13 +180,13 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         else:
             message = "No species shared with IP102 or TL"
             axis.text(0.5, 0.5, message, transform=axis.transAxes,
-                      ha="center", va="center", fontsize=15)
+                      ha="center", va="center", fontsize=17)
             print(message, flush=True)
-        axis.tick_params(axis="y", labelsize=12)
+        axis.tick_params(axis="y", labelsize=14)
         format_count_axis(axis)
-        axis.set_xlabel("GBIF species", fontsize=15)
-        axis.set_ylabel("Number of GBIF samples", fontsize=15)
-        axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=18)
+        axis.set_xlabel("GBIF species", fontsize=17)
+        axis.set_ylabel("Number of GBIF samples", fontsize=17)
+        axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=20)
         axis.legend(
             handles=[
                 Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
@@ -191,8 +195,8 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
             ],
             title=("Datasets (shared species)" if shared_only else
                    "Datasets (all GBIF species)" if labeled else "Datasets (species count)"),
-            fontsize=12,
-            title_fontsize=13,
+            fontsize=14,
+            title_fontsize=15,
         )
         axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
@@ -206,6 +210,59 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         "are listed in the CSV but not shown in the plot",
         flush=True,
     )
+
+
+def plot_species_venn(datasets, domain, output_dir):
+    species_sets = list(datasets.values())
+    if len(species_sets) == 2:
+        centers = [(-0.62, 0), (0.62, 0)]
+        label_positions = [(-0.9, 1.4), (0.9, 1.4)]
+        regions = [
+            ((True, False), (-1.1, 0)),
+            ((False, True), (1.1, 0)),
+            ((True, True), (0, 0)),
+        ]
+        y_limits = (-1.4, 1.9)
+    elif len(species_sets) == 3:
+        centers = [(-0.65, 0.45), (0.65, 0.45), (0, -0.55)]
+        label_positions = [(-1.25, 1.8), (1.25, 1.8), (0, -1.9)]
+        regions = [
+            ((True, False, False), (-1.2, 0.95)),
+            ((False, True, False), (1.2, 0.95)),
+            ((True, True, False), (0, 0.95)),
+            ((False, False, True), (0, -1.3)),
+            ((True, False, True), (-0.7, -0.3)),
+            ((False, True, True), (0.7, -0.3)),
+            ((True, True, True), (0, 0.05)),
+        ]
+        y_limits = (-2.2, 2.2)
+    else:
+        raise ValueError("A species Venn diagram requires two or three datasets")
+
+    region_counts = Counter(
+        tuple(species in species_set for species_set in species_sets)
+        for species in set().union(*species_sets)
+    )
+    colors = [COLOR_PALETTE[domain]["mid"], COLOR_PALETTE[domain]["complementary"],
+              COLOR_PALETTE["teal"]["mid"]]
+    figure, axis = plt.subplots(figsize=(9, 7))
+    for center, color in zip(centers, colors):
+        axis.add_patch(Circle(center, 1.1, facecolor=color, edgecolor=color, alpha=0.35, linewidth=2))
+    for membership, position in regions:
+        axis.text(*position, f"{region_counts[membership]:,}", ha="center", va="center", fontsize=20)
+    for (name, species), position in zip(datasets.items(), label_positions):
+        axis.text(*position, f"{name}\n(n={len(species):,})", ha="center", va="center", fontsize=17)
+    axis.set_xlim(-2.1, 2.1)
+    axis.set_ylim(*y_limits)
+    axis.set_aspect("equal")
+    axis.axis("off")
+    axis.set_title(f"{domain.title()}: Species overlap", fontsize=20)
+    figure.tight_layout()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    output = output_dir / f"{domain}_species_venn.png"
+    figure.savefig(output, dpi=200)
+    plt.close(figure)
+    print(f"Saved {output}", flush=True)
 
 
 def make_plots(domain, data_dir, external_dir, output_dir):
@@ -261,6 +318,17 @@ def make_plots(domain, data_dir, external_dir, output_dir):
             counts["gbif_sampled"], counts["ip102_pad_resize"],
             counts["bjerge_pad_resize"], output_dir,
         )
+        datasets = {
+            "GBIF": set(counts["gbif_sampled"].index),
+            "IP102": set(counts["ip102_pad_resize"].index),
+            "TL": set(counts["bjerge_pad_resize"].index),
+        }
+    else:
+        datasets = {
+            "GBIF": set(counts["gbif_sampled"].index),
+            "CNW": set(counts["cnw_pad_resize"].index),
+        }
+    plot_species_venn(datasets, domain, output_dir)
 
 
 def main():

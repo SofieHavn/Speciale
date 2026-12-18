@@ -1,6 +1,7 @@
 import contextlib
 from functools import partial
 import io
+import math
 from pathlib import Path
 import sys
 import tempfile
@@ -25,6 +26,76 @@ from modeling.runners import runner_data
 
 
 class SpeciesBarPlotsTest(unittest.TestCase):
+    def test_species_venn_counts_exclusive_regions(self):
+        regions = {
+            "A": {"a1"}, "B": {"b1", "b2"}, "AB": {"ab1", "ab2", "ab3"},
+            "C": {"c1", "c2", "c3", "c4"},
+            "AC": {f"ac{i}" for i in range(5)},
+            "BC": {f"bc{i}" for i in range(6)},
+            "ABC": {f"abc{i}" for i in range(7)},
+        }
+        datasets = {
+            name: set().union(*(species for members, species in regions.items() if key in members))
+            for name, key in (("GBIF", "A"), ("IP102", "B"), ("TL", "C"))
+        }
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            root = Path(tmp)
+            species_bar_plots.plot_species_venn(datasets, "insects", root)
+            species_bar_plots.plot_species_venn(
+                {"GBIF": {"a", "shared"}, "CNW": {"b", "shared"}}, "plants", root,
+            )
+            self.assertTrue((root / "insects_species_venn.png").is_file())
+            self.assertTrue((root / "plants_species_venn.png").is_file())
+
+        insects = figures[0].axes[0]
+        self.assertEqual(insects.get_title(), "Insects: Species overlap")
+        self.assertGreaterEqual(insects.title.get_fontsize(), 20)
+        self.assertTrue(all(text.get_fontsize() >= 17 for text in insects.texts))
+        self.assertEqual(figures[0].texts, [])
+        self.assertEqual([text.get_text() for text in insects.texts[:7]],
+                         ["1", "2", "3", "4", "5", "6", "7"])
+        self.assertEqual([text.get_text() for text in insects.texts[7:]],
+                         ["GBIF\n(n=16)", "IP102\n(n=18)", "TL\n(n=22)"])
+        for text, membership in zip(insects.texts[:7], [
+            (True, False, False), (False, True, False), (True, True, False),
+            (False, False, True), (True, False, True), (False, True, True),
+            (True, True, True),
+        ]):
+            x, y = text.get_position()
+            self.assertEqual(
+                tuple(math.hypot(x - circle.center[0], y - circle.center[1]) < circle.radius
+                      for circle in insects.patches),
+                membership,
+            )
+        plants = figures[1].axes[0]
+        self.assertEqual(plants.get_title(), "Plants: Species overlap")
+        self.assertEqual(figures[1].texts, [])
+        self.assertEqual([text.get_text() for text in plants.texts[:3]], ["1", "1", "1"])
+        self.assertEqual([text.get_text() for text in plants.texts[3:]],
+                         ["GBIF\n(n=2)", "CNW\n(n=2)"])
+
+    def test_species_venn_shows_zero_intersections(self):
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            species_bar_plots.plot_species_venn(
+                {"GBIF": {"a"}, "IP102": {"b"}, "TL": {"c"}}, "insects", Path(tmp),
+            )
+        self.assertEqual([text.get_text() for text in figures[0].axes[0].texts[:7]],
+                         ["1", "1", "0", "1", "0", "0", "0"])
+
     def test_labeled_overlap_condenses_gbif_only_stretches(self):
         names = [f"{letter} a" for letter in "ABCDEFGHIJKL"]
         gbif = pd.Series(range(12, 0, -1), index=names)
@@ -114,8 +185,8 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             axis.get_xlim(),
             (axis.patches[0].get_x(), axis.patches[-1].get_x() + axis.patches[-1].get_width()),
         )
-        self.assertGreaterEqual(axis.title.get_fontsize(), 18)
-        self.assertTrue(all(text.get_fontsize() >= 12 for text in axis.get_legend().get_texts()))
+        self.assertGreaterEqual(axis.title.get_fontsize(), 20)
+        self.assertTrue(all(text.get_fontsize() >= 14 for text in axis.get_legend().get_texts()))
 
         shared = figures[2].axes[0]
         self.assertEqual([label.get_text() for label in shared.get_xticklabels()],
@@ -181,9 +252,10 @@ class SpeciesBarPlotsTest(unittest.TestCase):
         self.assertEqual(figures[0].axes[0].get_title(), "Samples per species: GBIF full dataset")
         for figure in figures:
             axis = figure.axes[0]
-            self.assertGreaterEqual(axis.title.get_fontsize(), 18)
-            self.assertGreaterEqual(axis.xaxis.label.get_fontsize(), 15)
-            self.assertGreaterEqual(axis.yaxis.label.get_fontsize(), 15)
+            self.assertGreaterEqual(axis.title.get_fontsize(), 20)
+            self.assertGreaterEqual(axis.xaxis.label.get_fontsize(), 17)
+            self.assertGreaterEqual(axis.yaxis.label.get_fontsize(), 17)
+            self.assertTrue(all(label.get_fontsize() >= 14 for label in axis.get_yticklabels()))
         reduced = figures[1].axes[0]
         self.assertEqual(reduced.get_xlabel(), "Species")
         self.assertEqual(len(reduced.patches), 20)
@@ -192,19 +264,20 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             list(range(30, 20, -1)) + list(range(10, 0, -1)),
         )
         self.assertIn("10 omitted", reduced.get_xticklabels()[10].get_text())
-        self.assertEqual([text.get_text() for text in reduced.texts], [
-            str(value) for value in list(range(30, 20, -1)) + list(range(10, 0, -1))
-        ])
+        self.assertEqual([text.get_text() for text in reduced.texts],
+                         [""] * 10 + [str(value) for value in range(10, 0, -1)])
         canvas = FigureCanvasAgg(figures[1])
         canvas.draw()
         renderer = canvas.get_renderer()
         axis_box = reduced.get_window_extent(renderer)
         for label in reduced.texts:
+            if not label.get_text():
+                continue
             box = label.get_window_extent(renderer)
             self.assertGreaterEqual(box.x0, axis_box.x0)
             self.assertLessEqual(box.x1, axis_box.x1)
             self.assertLessEqual(box.y1, axis_box.y1)
-            self.assertLessEqual(label.get_fontsize(), 10)
+            self.assertLessEqual(label.get_fontsize(), 12)
         first, last = reduced.patches[0], reduced.patches[-1]
         self.assertLess(first.get_x() - reduced.get_xlim()[0], 0.5)
         self.assertLess(reduced.get_xlim()[1] - (last.get_x() + last.get_width()), 0.5)
@@ -215,7 +288,7 @@ class SpeciesBarPlotsTest(unittest.TestCase):
         canvas.draw()
         renderer = canvas.get_renderer()
         boxes = [label.get_window_extent(renderer) for label in labeled.get_xticklabels()]
-        self.assertTrue(all(label.get_fontsize() >= 12 for label in labeled.get_xticklabels()))
+        self.assertTrue(all(label.get_fontsize() >= 14 for label in labeled.get_xticklabels()))
         self.assertTrue(all(label.get_rotation() == 45 for label in labeled.get_xticklabels()))
         self.assertTrue(all(box.x0 >= 0 and box.x1 <= figures[2].bbox.width and
                             box.y0 >= 0 and box.y1 <= figures[2].bbox.height for box in boxes))
@@ -250,6 +323,8 @@ class SpeciesBarPlotsTest(unittest.TestCase):
         self.assertEqual([label.get_text() for label in axis.get_yticklabels()],
                          ["0", "1,000", "1,000,000"])
         for label, bar in zip(axis.texts, axis.patches):
+            if not label.get_text():
+                continue
             label_box = label.get_window_extent(renderer)
             bar_box = bar.get_window_extent(renderer)
             self.assertGreaterEqual(label_box.x0, bar_box.x0)
@@ -274,6 +349,7 @@ class SpeciesBarPlotsTest(unittest.TestCase):
             self.assertTrue((root / "cnw_discard_species_all_labeled.png").is_file())
             self.assertTrue((root / "cnw_discard_species_all_compact.png").is_file())
         self.assertEqual(len(figures[1].axes[0].patches), 2)
+        self.assertEqual([text.get_text() for text in figures[1].axes[0].texts], ["", ""])
         self.assertEqual(figures[1].axes[0].get_title(), "Samples per species: CNW (discard)")
         self.assertEqual([label.get_text() for label in figures[0].axes[0].get_xticklabels()], ["A a", "B b"])
         self.assertEqual(figures[3].axes[0].get_xticks().tolist(), [])
@@ -316,7 +392,8 @@ class SpeciesBarPlotsTest(unittest.TestCase):
                      patch.object(species_bar_plots, "_image_transforms", return_value=(None, None)), \
                      patch.object(species_bar_plots, "_build_test_datasets", return_value=(loaders, {}, {}, {})), \
                      patch.object(species_bar_plots, "plot_counts") as plot, \
-                     patch.object(species_bar_plots, "plot_insect_overlap") as overlap:
+                     patch.object(species_bar_plots, "plot_insect_overlap") as overlap, \
+                     patch.object(species_bar_plots, "plot_species_venn") as venn:
                     species_bar_plots.make_plots(domain, root, root, root)
                 self.assertEqual(len(plot.call_args_list), len(keys) + 1)
                 self.assertEqual(plot.call_args_list[0].args[0].to_dict(), {"A a": 1, "B b": 1})
@@ -331,6 +408,12 @@ class SpeciesBarPlotsTest(unittest.TestCase):
                     )
                 else:
                     overlap.assert_not_called()
+                venn.assert_called_once()
+                self.assertEqual(
+                    venn.call_args.args[0],
+                    {name: {"A a", "B b"} for name in
+                     (("GBIF", "IP102", "TL") if domain == "insects" else ("GBIF", "CNW"))},
+                )
 
     def test_insect_plots_follow_real_evaluation_loader_and_discard(self):
         with tempfile.TemporaryDirectory() as tmp:

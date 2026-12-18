@@ -16,6 +16,12 @@ echo "Starting table generation"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
+echo "Insects GBIF level accuracy and macro F1"
+python -u /home/wzp568/Speciale/src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results/consistency_aware/ca_a0.25_b0.75/raw \
+  --level-accuracy-macro-f1 \
+  --domain insects
+
  echo "Early stopping"
   python -u src/modeling/plotting/tables.py \
     --results_dir /home/gdx888/plants/analysis_results \
