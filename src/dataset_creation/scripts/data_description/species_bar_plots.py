@@ -98,10 +98,10 @@ def plot_counts(counts, dataset_name, domain, output_dir):
             axis.set_xticks(ticks, labels, rotation=45, ha="right", rotation_mode="anchor", fontsize=14)
         padding = 0.4 if reduced else 0
         axis.set_xlim(bars[0].get_x() - padding, bars[-1].get_x() + bars[-1].get_width() + padding)
-        axis.tick_params(axis="y", labelsize=14)
+        axis.tick_params(axis="y", labelsize=16)
         format_count_axis(axis)
-        axis.set_xlabel("Species", fontsize=17)
-        axis.set_ylabel("Number of samples", fontsize=17)
+        axis.set_xlabel("Species", fontsize=18)
+        axis.set_ylabel("Number of samples", fontsize=18)
         axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}", fontsize=20)
         if reduced:
             count_labels = axis.bar_label(
@@ -180,12 +180,12 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         else:
             message = "No species shared with IP102 or TL"
             axis.text(0.5, 0.5, message, transform=axis.transAxes,
-                      ha="center", va="center", fontsize=17)
+                      ha="center", va="center", fontsize=18)
             print(message, flush=True)
-        axis.tick_params(axis="y", labelsize=14)
+        axis.tick_params(axis="y", labelsize=16)
         format_count_axis(axis)
-        axis.set_xlabel("GBIF species", fontsize=17)
-        axis.set_ylabel("Number of GBIF samples", fontsize=17)
+        axis.set_xlabel("GBIF species", fontsize=18)
+        axis.set_ylabel("Number of GBIF samples", fontsize=18)
         axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=20)
         axis.legend(
             handles=[
@@ -251,7 +251,7 @@ def plot_species_venn(datasets, domain, output_dir):
     for membership, position in regions:
         axis.text(*position, f"{region_counts[membership]:,}", ha="center", va="center", fontsize=20)
     for (name, species), position in zip(datasets.items(), label_positions):
-        axis.text(*position, f"{name}\n(n={len(species):,})", ha="center", va="center", fontsize=17)
+        axis.text(*position, f"{name}\n(n={len(species):,})", ha="center", va="center", fontsize=18)
     axis.set_xlim(-2.1, 2.1)
     axis.set_ylim(*y_limits)
     axis.set_aspect("equal")

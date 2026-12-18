@@ -54,6 +54,5 @@ def main():
         print(f"Total parameters: {total:,}")
         print(f"Trainable parameters: {trainable:,}")
 
-
 if __name__ == "__main__":
     main()
