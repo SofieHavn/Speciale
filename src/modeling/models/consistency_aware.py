@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-
+import torch.nn.functional as F
 
 class SCAD(nn.Module):
     def __init__(self, in_channels):
@@ -98,11 +98,6 @@ class ConsistencyAware(nn.Module):
             predictions[level] = self.classifiers[level](concat_input)
 
         return predictions
-
-
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 
 class CAFL(nn.Module):
     def __init__(self, hierarchy_matrices, sample_counts, theta=0.9, cb_beta=0.9999):

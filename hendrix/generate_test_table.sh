@@ -16,6 +16,24 @@ echo "Starting table generation"
 echo "Job ID: $SLURM_JOB_ID"
 echo "Node: $(hostname)"
 
+echo "Insects GBIF level accuracy and macro F1"
+python -u /home/wzp568/Speciale/src/modeling/plotting/tables.py \
+  --results_dir /home/wzp568/insects/analysis_results/consistency_aware/ca_a0.25_b0.75/raw \
+  --level-accuracy-macro-f1 \
+  --domain insects
+
+ echo "Early stopping"
+  python -u src/modeling/plotting/tables.py \
+    --results_dir /home/gdx888/plants/analysis_results \
+    --output_dir /home/gdx888/plants/analysis_results/plots/plants \
+    --domain plants \
+    --dataset gbif_val \
+    --gbif-model-run-ids ca_a0.5_b0.5 ca_macrof1_a0.5_b0.5 ca_a0.75_b0.25 ca_macrof1_a0.75_b0.25 ca_a0.25_b0.75 ca_macrof1_a0.25_b0.75 ca_a1.0_b0.0 ca_macrof1_a1.0_b0.0 ca_a0.0_b1.0 ca_macrof1_a0.0_b1.0 \
+    --gbif-models vanilla_single vanilla_single_small simple_hierarchical consistency_aware \
+    --disable-test-time-ensemble True \
+    --save_name val_ca_early_stopping_raw
+
+
 # Comparing models on GBIF dataset
   echo "GBIF Test"
   python -u src/modeling/plotting/tables.py \
