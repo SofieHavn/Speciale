@@ -29,6 +29,57 @@ from modeling.runners import runner_data
 
 
 class SpeciesBarPlotsTest(unittest.TestCase):
+    def test_plant_overlap_outputs_gbif_cnw_variants(self):
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            root = Path(tmp)
+            species_bar_plots.plot_species_overlap({
+                "GBIF": pd.Series({"A a": 10, "B b": 9, "C c": 8, "D d": 7}),
+                "CNW": pd.Series({"B b": 2, "D d": 1, "E e": 3}),
+            }, "plants", root)
+            for suffix in ("", "_labeled", "_shared"):
+                self.assertTrue((root / f"gbif_cnw_species_overlap{suffix}.png").is_file())
+            counts = pd.read_csv(root / "gbif_cnw_species_overlap.csv", index_col="species")
+
+        self.assertEqual(counts.loc["E e"].to_dict(),
+                         {"GBIF": 0, "CNW": 3, "datasets": "CNW"})
+        self.assertEqual(counts.loc["B b"].to_dict(),
+                         {"GBIF": 9, "CNW": 2, "datasets": "GBIF + CNW"})
+        all_axis = figures[0].axes[0]
+        self.assertEqual([bar.get_height() for bar in all_axis.patches], [10, 9, 8, 7])
+        self.assertEqual([text.get_text() for text in all_axis.get_legend().get_texts()],
+                         ["GBIF only (2)", "GBIF + CNW (2)"])
+        self.assertEqual(all_axis.get_title(), "Species overlap: GBIF and CNW")
+        shared = figures[2].axes[0]
+        self.assertEqual([text.get_text() for text in shared.get_xticklabels()], ["B b", "D d"])
+        self.assertEqual([bar.get_height() for bar in shared.patches], [9, 7])
+        self.assertEqual([text.get_text() for text in shared.get_legend().get_texts()],
+                         ["GBIF + CNW (2)"])
+
+    def test_plant_overlap_without_shared_species(self):
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            species_bar_plots.plot_species_overlap({
+                "GBIF": pd.Series({"A a": 1}),
+                "CNW": pd.Series({"B b": 1}),
+            }, "plants", Path(tmp))
+        shared = figures[2].axes[0]
+        self.assertEqual(len(shared.patches), 0)
+        self.assertEqual([text.get_text() for text in shared.texts],
+                         ["No species shared with CNW"])
+
     def test_venn_writes_species_membership_tables(self):
         insects = {
             "GBIF": {"A a", "C c", "Species_B & test"},
@@ -54,6 +105,43 @@ class SpeciesBarPlotsTest(unittest.TestCase):
         self.assertIn(r"Species & GBIF & CNW \\", plant_table)
         self.assertIn(r"B b &  & $\checkmark$ \\", plant_table)
         self.assertIn(r"C c & $\checkmark$ & $\checkmark$ \\", plant_table)
+
+    def test_venn_tables_include_discard_without_changing_circles(self):
+        figures = []
+        close = plt.close
+
+        def capture(figure):
+            figures.append(figure)
+            close(figure)
+
+        insects = {"GBIF": {"A a"}, "IP102": {"A a", "B b"}, "TL": {"A a"}}
+        plants = {"GBIF": {"A a"}, "CNW": {"A a", "B b"}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(plt, "close", capture):
+            root = Path(tmp)
+            species_bar_plots.plot_species_venn(
+                insects, "insects", root,
+                membership_datasets={
+                    "GBIF": insects["GBIF"],
+                    "IP102": insects["IP102"],
+                    "IP102 (discard)": {"B b"},
+                    "TL": insects["TL"],
+                },
+            )
+            species_bar_plots.plot_species_venn(
+                plants, "plants", root,
+                membership_datasets={**plants, "CNW (discard)": {"B b"}},
+            )
+            insect_table = (root / "insects_species_membership.tex").read_text(encoding="utf-8")
+            plant_table = (root / "plants_species_membership.tex").read_text(encoding="utf-8")
+
+        self.assertIn(r"Species & GBIF & IP102 & IP102 (discard) & TL \\", insect_table)
+        self.assertIn(r"A a & $\checkmark$ & $\checkmark$ &  & $\checkmark$ \\", insect_table)
+        self.assertIn(r"B b &  & $\checkmark$ & $\checkmark$ &  \\", insect_table)
+        self.assertIn(r"Species & GBIF & CNW & CNW (discard) \\", plant_table)
+        self.assertIn(r"A a & $\checkmark$ & $\checkmark$ &  \\", plant_table)
+        self.assertIn(r"B b &  & $\checkmark$ & $\checkmark$ \\", plant_table)
+        self.assertEqual(len(figures[0].axes[0].patches), 3)
+        self.assertEqual(len(figures[1].axes[0].patches), 2)
 
     @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
     def test_membership_table_compiles_across_pages(self):
@@ -467,6 +555,14 @@ class SpeciesBarPlotsTest(unittest.TestCase):
                     {name: {"A a", "B b"} for name in
                      (("GBIF", "IP102", "TL") if domain == "insects" else ("GBIF", "CNW"))},
                 )
+                self.assertEqual(
+                    venn.call_args.kwargs["membership_datasets"],
+                    ({name: {"A a", "B b"} for name in ("GBIF", "IP102", "TL")}
+                     | {"IP102 (discard)": {"A a"}}
+                     if domain == "insects" else
+                     {"GBIF": {"A a", "B b"}, "CNW": {"A a", "B b"},
+                      "CNW (discard)": {"A a"}}),
+                )
 
     def test_insect_plots_follow_real_evaluation_loader_and_discard(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -567,6 +663,11 @@ class SpeciesBarPlotsTest(unittest.TestCase):
                 "cnw_pad_resize": {"Avena fatua": 2},
                 "cnw_discard": {"Avena fatua": 1},
             })
+            for suffix in ("", "_labeled", "_shared"):
+                self.assertTrue((root / f"gbif_cnw_species_overlap{suffix}.png").is_file())
+            self.assertTrue((root / "gbif_cnw_species_overlap.csv").is_file())
+            self.assertTrue((root / "plants_species_venn.png").is_file())
+            self.assertTrue((root / "plants_species_membership.tex").is_file())
 
 
 if __name__ == "__main__":

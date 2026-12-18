@@ -126,22 +126,31 @@ def plot_counts(counts, dataset_name, domain, output_dir):
         print(f"Saved {output}", flush=True)
 
 
-def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
+def plot_species_overlap(datasets, domain, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
+    dataset_names = list(datasets)
     counts = pd.concat(
-        [gbif.rename("GBIF"), ip102.rename("IP102"), bjerge.rename("TL")],
-        axis=1,
+        [series.rename(name) for name, series in datasets.items()], axis=1
     ).fillna(0).astype(int)
     counts.index.name = "species"
     counts = counts.sort_index().sort_values("GBIF", ascending=False, kind="stable")
     counts["datasets"] = [
-        " + ".join(name for name, count in zip(("GBIF", "IP102", "TL"), row) if count)
-        for row in counts[["GBIF", "IP102", "TL"]].itertuples(index=False, name=None)
+        " + ".join(name for name, count in zip(dataset_names, row) if count)
+        for row in counts[dataset_names].itertuples(index=False, name=None)
     ]
     counts.loc[counts["datasets"] == "GBIF", "datasets"] = "GBIF only"
-    csv_path = output_dir / "gbif_ip102_tl_species_overlap.csv"
+    prefix = "_".join(name.lower() for name in dataset_names)
+    csv_path = output_dir / f"{prefix}_species_overlap.csv"
     counts.to_csv(csv_path)
 
+    colors = (
+        OVERLAP_COLORS if domain == "insects" else {
+            "GBIF only": OVERLAP_COLORS["GBIF only"],
+            "GBIF + CNW": COLOR_PALETTE["plants"]["mid"],
+        }
+    )
+    title_names = ", ".join(dataset_names[:-1]) + f" and {dataset_names[-1]}"
+    external_names = " or ".join(dataset_names[1:])
     displayed = counts[counts["GBIF"] > 0]
     all_entries = list(displayed[["GBIF", "datasets"]].itertuples(name=None))
     for suffix in ("", "_labeled", "_shared"):
@@ -169,7 +178,7 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         bars = axis.bar(
             [i for i, _ in visible],
             [entry[1] for _, entry in visible],
-            color=[OVERLAP_COLORS[entry[2]] for _, entry in visible],
+            color=[colors[entry[2]] for _, entry in visible],
         )
         if labeled:
             axis.set_xticks(range(len(entries)), [entry[0] for entry in entries],
@@ -179,7 +188,7 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         if bars:
             axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
         else:
-            message = "No species shared with IP102 or TL"
+            message = f"No species shared with {external_names}"
             axis.text(0.5, 0.5, message, transform=axis.transAxes,
                       ha="center", va="center", fontsize=18)
             print(message, flush=True)
@@ -187,11 +196,11 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         format_count_axis(axis)
         axis.set_xlabel("GBIF species", fontsize=18)
         axis.set_ylabel("Number of GBIF samples", fontsize=18)
-        axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=20)
+        axis.set_title(f"Species overlap: {title_names}", fontsize=20)
         axis.legend(
             handles=[
                 Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
-                for name, color in OVERLAP_COLORS.items()
+                for name, color in colors.items()
                 if not shared_only or name != "GBIF only"
             ],
             title=("Datasets (shared species)" if shared_only else
@@ -202,7 +211,7 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
         figure.tight_layout()
-        output = output_dir / f"gbif_ip102_tl_species_overlap{suffix}.png"
+        output = output_dir / f"{prefix}_species_overlap{suffix}.png"
         figure.savefig(output, dpi=200)
         plt.close(figure)
         print(f"Saved {output}", flush=True)
@@ -211,6 +220,10 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
         "are listed in the CSV but not shown in the plot",
         flush=True,
     )
+
+
+def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
+    plot_species_overlap({"GBIF": gbif, "IP102": ip102, "TL": bjerge}, "insects", output_dir)
 
 
 def write_species_membership_table(datasets, domain, output_dir):
@@ -250,7 +263,7 @@ def write_species_membership_table(datasets, domain, output_dir):
     print(f"Saved {output}", flush=True)
 
 
-def plot_species_venn(datasets, domain, output_dir):
+def plot_species_venn(datasets, domain, output_dir, membership_datasets=None):
     species_sets = list(datasets.values())
     if len(species_sets) == 2:
         centers = [(-0.62, 0), (0.62, 0)]
@@ -301,7 +314,9 @@ def plot_species_venn(datasets, domain, output_dir):
     figure.savefig(output, dpi=200)
     plt.close(figure)
     print(f"Saved {output}", flush=True)
-    write_species_membership_table(datasets, domain, output_dir)
+    if membership_datasets is None:
+        membership_datasets = datasets
+    write_species_membership_table(membership_datasets, domain, output_dir)
 
 
 def make_plots(domain, data_dir, external_dir, output_dir):
@@ -362,12 +377,26 @@ def make_plots(domain, data_dir, external_dir, output_dir):
             "IP102": set(counts["ip102_pad_resize"].index),
             "TL": set(counts["bjerge_pad_resize"].index),
         }
+        membership_datasets = {
+            "GBIF": datasets["GBIF"],
+            "IP102": datasets["IP102"],
+            "IP102 (discard)": set(counts["ip102_discard"].index),
+            "TL": datasets["TL"],
+        }
     else:
+        plot_species_overlap({
+            "GBIF": counts["gbif_sampled"],
+            "CNW": counts["cnw_pad_resize"],
+        }, "plants", output_dir)
         datasets = {
             "GBIF": set(counts["gbif_sampled"].index),
             "CNW": set(counts["cnw_pad_resize"].index),
         }
-    plot_species_venn(datasets, domain, output_dir)
+        membership_datasets = {
+            **datasets,
+            "CNW (discard)": set(counts["cnw_discard"].index),
+        }
+    plot_species_venn(datasets, domain, output_dir, membership_datasets=membership_datasets)
 
 
 def main():
