@@ -8,6 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.patches import Patch
+from matplotlib.ticker import MaxNLocator, StrMethodFormatter
 import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
@@ -55,12 +56,18 @@ def species_counts(enriched, dataset_name):
     return counts.sort_index().sort_values(ascending=False, kind="stable")
 
 
+def format_count_axis(axis):
+    axis.yaxis.set_major_locator(MaxNLocator(integer=True))
+    axis.yaxis.set_major_formatter(StrMethodFormatter("{x:,.0f}"))
+
+
 def plot_counts(counts, dataset_name, domain, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
     counts.to_csv(output_dir / f"{dataset_name}_species_counts.csv", header=True)
-    for suffix in ("all", "top_bottom_10", "all_labeled"):
+    for suffix in ("all", "top_bottom_10", "all_labeled", "all_compact"):
         reduced = suffix == "top_bottom_10"
         labeled = suffix == "all_labeled"
+        compact = suffix == "all_compact"
         if reduced and len(counts) > 20:
             displayed = pd.concat([counts.head(10), counts.tail(10)])
             positions = list(range(10)) + list(range(11, 21))
@@ -74,29 +81,40 @@ def plot_counts(counts, dataset_name, domain, output_dir):
             ticks = positions
             labels = list(counts.index)
 
-        hide_species_names = domain == "insects" and not reduced and not labeled
+        hide_species_names = compact or (domain == "insects" and not reduced and not labeled)
         if labeled:
             width = max(11, len(ticks) * 0.3 + 2)
         else:
-            width = max(11, min(24, len(ticks) * (0.08 if hide_species_names else 0.65)))
+            original_hides_names = domain == "insects" and not reduced
+            width = max(11, min(24, len(ticks) * (0.08 if original_hides_names else 0.65)))
+            if compact:
+                width *= 0.6
         figure, axis = plt.subplots(figsize=(width, 7))
         bars = axis.bar(positions, displayed.to_numpy(), color=COLOR_PALETTE[domain]["mid"])
         if hide_species_names:
             axis.set_xticks([])
         else:
-            axis.set_xticks(ticks, labels, rotation=90, fontsize=12)
+            axis.set_xticks(ticks, labels, rotation=45, ha="right", rotation_mode="anchor", fontsize=12)
         padding = 0.4 if reduced else 0
         axis.set_xlim(bars[0].get_x() - padding, bars[-1].get_x() + bars[-1].get_width() + padding)
         axis.tick_params(axis="y", labelsize=12)
-        axis.set_xlabel("Species (sorted by sample count)", fontsize=15)
+        format_count_axis(axis)
+        axis.set_xlabel("Species", fontsize=15)
         axis.set_ylabel("Number of samples", fontsize=15)
         axis.set_title(f"Samples per species: {DISPLAY_NAMES.get(dataset_name, dataset_name)}", fontsize=18)
         if reduced:
-            axis.bar_label(bars, labels=[f"{value:,}" for value in displayed], padding=3, fontsize=12)
+            count_labels = axis.bar_label(bars, labels=[f"{value:,}" for value in displayed], padding=3, fontsize=10)
             axis.margins(y=0.2)
         axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
         figure.tight_layout()
+        if reduced:
+            figure.canvas.draw()
+            for bar, label in zip(bars, count_labels):
+                bar_width = bar.get_window_extent().width
+                label_width = label.get_window_extent().width
+                if label_width > 0.9 * bar_width:
+                    label.set_fontsize(label.get_fontsize() * 0.9 * bar_width / label_width)
         output = output_dir / f"{dataset_name}_species_{suffix}.png"
         figure.savefig(output, dpi=200)
         plt.close(figure)
@@ -121,9 +139,13 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
 
     displayed = counts[counts["GBIF"] > 0]
     all_entries = list(displayed[["GBIF", "datasets"]].itertuples(name=None))
-    for labeled in (False, True):
+    for suffix in ("", "_labeled", "_shared"):
+        labeled = bool(suffix)
+        shared_only = suffix == "_shared"
         entries = all_entries
-        if labeled:
+        if shared_only:
+            entries = [entry for entry in all_entries if entry[2] != "GBIF only"]
+        elif labeled:
             entries = []
             for gbif_only, group in groupby(all_entries, key=lambda row: row[2] == "GBIF only"):
                 stretch = list(group)
@@ -145,27 +167,36 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
             color=[OVERLAP_COLORS[entry[2]] for _, entry in visible],
         )
         if labeled:
-            axis.set_xticks(range(len(entries)), [entry[0] for entry in entries], rotation=90, fontsize=12)
+            axis.set_xticks(range(len(entries)), [entry[0] for entry in entries],
+                            rotation=45, ha="right", rotation_mode="anchor", fontsize=12)
         else:
             axis.set_xticks([])
-        axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
+        if bars:
+            axis.set_xlim(bars[0].get_x(), bars[-1].get_x() + bars[-1].get_width())
+        else:
+            message = "No species shared with IP102 or TL"
+            axis.text(0.5, 0.5, message, transform=axis.transAxes,
+                      ha="center", va="center", fontsize=15)
+            print(message, flush=True)
         axis.tick_params(axis="y", labelsize=12)
-        axis.set_xlabel("GBIF species (sorted by sample count)", fontsize=15)
+        format_count_axis(axis)
+        axis.set_xlabel("GBIF species", fontsize=15)
         axis.set_ylabel("Number of GBIF samples", fontsize=15)
         axis.set_title("Species overlap: GBIF, IP102 and TL", fontsize=18)
         axis.legend(
             handles=[
                 Patch(facecolor=color, label=f"{name} ({(displayed['datasets'] == name).sum():,})")
                 for name, color in OVERLAP_COLORS.items()
+                if not shared_only or name != "GBIF only"
             ],
-            title="Datasets (all GBIF species)" if labeled else "Datasets (species count)",
+            title=("Datasets (shared species)" if shared_only else
+                   "Datasets (all GBIF species)" if labeled else "Datasets (species count)"),
             fontsize=12,
             title_fontsize=13,
         )
         axis.grid(axis="y", linestyle="--", alpha=0.3)
         axis.set_axisbelow(True)
         figure.tight_layout()
-        suffix = "_labeled" if labeled else ""
         output = output_dir / f"gbif_ip102_tl_species_overlap{suffix}.png"
         figure.savefig(output, dpi=200)
         plt.close(figure)
