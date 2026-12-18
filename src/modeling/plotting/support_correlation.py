@@ -125,7 +125,7 @@ def plot_support_correlation(
         ax.scatter(
             performance["species_accuracy"],
             performance["support"],
-            label=rf"{label} ($\rho$ = {correlation}, $p$ = {significance}, $n$ = {len(performance)})",
+            label=rf"{label} ($\rho$ = {correlation})",
             color=color,
             alpha=0.65,
             s=24,

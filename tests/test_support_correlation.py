@@ -59,7 +59,7 @@ class SupportCorrelationTest(unittest.TestCase):
             self.assertEqual(ax.get_ylabel(), "GBIF training images per species")
             self.assertEqual(
                 ax.get_legend().get_texts()[0].get_text(),
-                r"VS ($\rho$ = -1.00, $p$ = 0.333, $n$ = 3)",
+                r"VS ($\rho$ = -1.00)",
             )
             self.assertIn("Spearman rho = -1.00, p = 0.333", output.getvalue())
 
@@ -130,11 +130,11 @@ class SupportCorrelationTest(unittest.TestCase):
             self.assertEqual(len(list(output.parent.glob("support_*.png"))), len(runs))
             self.assertEqual(len(figures), len(runs))
             model_labels = [
-                r"VS ($\rho$ = 1.00, $p$ = 1, $n$ = 2)",
-                r"VS* ($\rho$ = 1.00, $p$ = 1, $n$ = 2)",
-                r"SH ($\rho$ = 1.00, $p$ = 1, $n$ = 2)",
-                r"CA ($\rho$ = 1.00, $p$ = 1, $n$ = 2)",
-                r"another_model/another_run ($\rho$ = 1.00, $p$ = 1, $n$ = 2)",
+                r"VS ($\rho$ = 1.00)",
+                r"VS* ($\rho$ = 1.00)",
+                r"SH ($\rho$ = 1.00)",
+                r"CA ($\rho$ = 1.00)",
+                r"another_model/another_run ($\rho$ = 1.00)",
             ]
             for i, (path, figure) in enumerate(zip(outputs, figures)):
                 self.assertTrue(path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"))
@@ -193,7 +193,7 @@ class SupportCorrelationTest(unittest.TestCase):
                 legend = figure.axes[0].get_legend()
                 self.assertEqual(
                     [text.get_text() for text in legend.get_texts()],
-                    [f"CA ({run_name}) ($\\rho$ = undefined, $p$ = undefined, $n$ = 1)", "A"],
+                    [f"CA ({run_name}) ($\\rho$ = undefined)", "A"],
                 )
 
     def test_tied_ranks_and_selected_species(self):
@@ -224,7 +224,7 @@ class SupportCorrelationTest(unittest.TestCase):
             legend = ax.get_legend()
             self.assertEqual(
                 [text.get_text() for text in legend.get_texts()],
-                [r"VS ($\rho$ = 0.87, $p$ = 0.667, $n$ = 3)", "Species B"],
+                [r"VS ($\rho$ = 0.87)", "Species B"],
             )
             self.assertEqual(len(ax.texts), 0)
             np.testing.assert_allclose(ax.collections[1].get_offsets(), [[0.2, 2]])

@@ -13,6 +13,43 @@ from modeling.plotting.tables import main
 
 
 class ModelComparisonTableTest(unittest.TestCase):
+    def test_gbif_accuracy_and_macro_f1_table_uses_latest_history(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pd.DataFrame([
+                {"order_acc": 0.1, "family_acc": 0.2, "genus_acc": 0.3, "species_acc": 0.4},
+                {"order_acc": 0.99, "family_acc": 0.92, "genus_acc": 0.94, "species_acc": 0.87},
+            ]).to_csv(root / "test_history_gbif.csv", index=False)
+            pd.DataFrame([
+                {"level": "species", "macro_f1": 0.8658418243846104},
+                {"level": "order", "macro_f1": 0.987829154467286},
+                {"level": "genus", "macro_f1": 0.9410829752112383},
+                {"level": "family", "macro_f1": 0.9191507286804717},
+            ]).to_csv(root / "gbif_test_macro_f1_summary.csv", index=False)
+            args = ["tables.py", "--results_dir", str(root), "--level-accuracy-macro-f1"]
+            with patch.object(sys, "argv", args), redirect_stdout(StringIO()):
+                main()
+
+            latex = (root / "gbif_test_accuracy_macro_f1.tex").read_text()
+            self.assertIn("Level accuracy & 0.990 & 0.920 & 0.940 & 0.870", latex)
+            self.assertIn("Level macro F1 & 0.988 & 0.919 & 0.941 & 0.866", latex)
+            self.assertLess(latex.index("Level accuracy"), latex.index("Level macro F1"))
+
+    def test_gbif_accuracy_and_macro_f1_rejects_missing_levels(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pd.DataFrame([{
+                "order_acc": 0.9, "family_acc": 0.9, "genus_acc": 0.9, "species_acc": 0.9,
+            }]).to_csv(root / "test_history_gbif.csv", index=False)
+            pd.DataFrame([{"level": "order", "macro_f1": 0.9}]).to_csv(
+                root / "gbif_test_macro_f1_summary.csv", index=False,
+            )
+            args = ["tables.py", "--results_dir", str(root), "--level-accuracy-macro-f1"]
+            with patch.object(sys, "argv", args):
+                with self.assertRaisesRegex(ValueError, "family"):
+                    main()
+            self.assertFalse((root / "gbif_test_accuracy_macro_f1.tex").exists())
+
     def test_multiple_datasets_across_models_and_missing_results(self):
         models = ("vanilla_single", "vanilla_single_small", "simple_hierarchical", "consistency_aware")
         datasets = ("ip102_pad", "ip102_resize", "ip102_discard")

@@ -1,3 +1,4 @@
+sbatch Speciale/hendrix/species_bar_plots_insects.sh
 
 sbatch Speciale/hendrix/insect_taxonomy_tree.sh plot
 sbatch Speciale/hendrix/generate_loss_plots_insects.sh
