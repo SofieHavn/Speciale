@@ -3,6 +3,9 @@ from functools import partial
 import io
 import math
 from pathlib import Path
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -26,6 +29,56 @@ from modeling.runners import runner_data
 
 
 class SpeciesBarPlotsTest(unittest.TestCase):
+    def test_venn_writes_species_membership_tables(self):
+        insects = {
+            "GBIF": {"A a", "C c", "Species_B & test"},
+            "IP102": {"B b", "C c"},
+            "TL": {"C c", "D d"},
+        }
+        plants = {"GBIF": {"A a", "C c"}, "CNW": {"B b", "C c"}}
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            species_bar_plots.plot_species_venn(insects, "insects", root)
+            species_bar_plots.plot_species_venn(plants, "plants", root)
+            insect_table = (root / "insects_species_membership.tex").read_text(encoding="utf-8")
+            plant_table = (root / "plants_species_membership.tex").read_text(encoding="utf-8")
+
+        self.assertIn(r"\begin{longtable}{lccc}", insect_table)
+        self.assertIn(r"Species & GBIF & IP102 & TL \\", insect_table)
+        self.assertIn(r"A a & $\checkmark$ &  &  \\", insect_table)
+        self.assertIn(r"B b &  & $\checkmark$ &  \\", insect_table)
+        self.assertIn(r"C c & $\checkmark$ & $\checkmark$ & $\checkmark$ \\", insect_table)
+        self.assertIn(r"D d &  &  & $\checkmark$ \\", insect_table)
+        self.assertIn(r"Species\_B \& test & $\checkmark$ &  &  \\", insect_table)
+        self.assertLess(insect_table.index("A a &"), insect_table.index("B b &"))
+        self.assertIn(r"Species & GBIF & CNW \\", plant_table)
+        self.assertIn(r"B b &  & $\checkmark$ \\", plant_table)
+        self.assertIn(r"C c & $\checkmark$ & $\checkmark$ \\", plant_table)
+
+    @unittest.skipUnless(shutil.which("pdflatex"), "pdflatex is not installed")
+    def test_membership_table_compiles_across_pages(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            species_bar_plots.plot_species_venn({
+                "GBIF": {f"Species_{i} & test" for i in range(150)},
+                "IP102": {"Species_1 & test"},
+                "TL": {"External species"},
+            }, "insects", root)
+            (root / "main.tex").write_text(
+                "\\documentclass{article}\n"
+                "\\usepackage{booktabs}\n\\usepackage{longtable}\n\\usepackage{amssymb}\n"
+                "\\begin{document}\n\\input{insects_species_membership.tex}\n\\end{document}\n",
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                ["pdflatex", "-interaction=nonstopmode", "-halt-on-error", "main.tex"],
+                cwd=root, capture_output=True, text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout)
+            pages = re.search(r"Output written on main\.pdf \((\d+) pages?", result.stdout)
+            self.assertIsNotNone(pages, result.stdout)
+            self.assertGreater(int(pages.group(1)), 1)
+
     def test_species_venn_counts_exclusive_regions(self):
         regions = {
             "A": {"a1"}, "B": {"b1", "b2"}, "AB": {"ab1", "ab2", "ab3"},

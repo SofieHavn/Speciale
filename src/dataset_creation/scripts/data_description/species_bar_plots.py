@@ -18,6 +18,7 @@ from config import COLOR_PALETTE, HENDRIX_USERS
 from modeling.data_processing.description import DatasetDescriber
 from modeling.data_processing.preparation import GBIFPreparationStrategy
 from modeling.data_processing.prepared_dataset import PreparedDataset
+from modeling.plotting.species_index_table import escape_latex
 from modeling.runners.runner_data import (
     _build_test_datasets,
     _dataset_paths,
@@ -212,6 +213,43 @@ def plot_insect_overlap(gbif, ip102, bjerge, output_dir):
     )
 
 
+def write_species_membership_table(datasets, domain, output_dir):
+    species_names = sorted(
+        set().union(*datasets.values()), key=lambda name: (name.casefold(), name)
+    )
+    headers = " & ".join(["Species", *(escape_latex(name) for name in datasets)]) + r" \\"
+    columns = len(datasets) + 1
+    lines = [
+        r"% Requires \usepackage{longtable}, \usepackage{booktabs}, and \usepackage{amssymb}.",
+        r"\begin{longtable}{l" + "c" * len(datasets) + "}",
+        rf"\caption{{{domain.title()}: Species membership by dataset.}}"
+        rf"\label{{tab:{domain}-species-membership}}" + r"\\",
+        r"\toprule",
+        headers,
+        r"\midrule",
+        r"\endfirsthead",
+        r"\toprule",
+        headers,
+        r"\midrule",
+        r"\endhead",
+        r"\midrule",
+        rf"\multicolumn{{{columns}}}{{r}}{{Continued on next page}}" + r"\\",
+        r"\endfoot",
+        r"\bottomrule",
+        r"\endlastfoot",
+    ]
+    for species in species_names:
+        cells = [escape_latex(species)] + [
+            r"$\checkmark$" if species in members else ""
+            for members in datasets.values()
+        ]
+        lines.append(" & ".join(cells) + r" \\")
+    lines.append(r"\end{longtable}")
+    output = output_dir / f"{domain}_species_membership.tex"
+    output.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Saved {output}", flush=True)
+
+
 def plot_species_venn(datasets, domain, output_dir):
     species_sets = list(datasets.values())
     if len(species_sets) == 2:
@@ -263,6 +301,7 @@ def plot_species_venn(datasets, domain, output_dir):
     figure.savefig(output, dpi=200)
     plt.close(figure)
     print(f"Saved {output}", flush=True)
+    write_species_membership_table(datasets, domain, output_dir)
 
 
 def make_plots(domain, data_dir, external_dir, output_dir):
