@@ -12,7 +12,7 @@ DATA_DIR="/home/gdx888/plants/analysis_results/consistency_aware/ca_a0.25_b0.75/
 cd "$DATA_DIR"
 
 module load python/3.10.18
-source .venv/bin/activate
+source /home/gdx888/Speciale/.venv/bin/activate
 
 PREFIX="${1:-gbif_test}"
 OUTPUT="${PREFIX}_macrof1_without_unk.csv"
