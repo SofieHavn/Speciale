@@ -8,11 +8,11 @@
 
 set -euo pipefail
 
-DATA_DIR="/home/wzp568/insects/analysis_results/consistency_aware/ca_a0.25_b0.75/raw"
+DATA_DIR="/home/gdx888/plants/analysis_results/consistency_aware/ca_a0.25_b0.75/raw"
 cd "$DATA_DIR"
 
 module load python/3.10.18
-source /home/wzp568/.venv/bin/activate
+source .venv/bin/activate
 
 PREFIX="${1:-gbif_test}"
 OUTPUT="${PREFIX}_macrof1_without_unk.csv"
