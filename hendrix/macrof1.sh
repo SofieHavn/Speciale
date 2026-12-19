@@ -21,3 +21,4 @@ python -u /home/wzp568/Speciale/src/modeling/plotting/tables.py \
   --results_dir /home/wzp568/insects/analysis_results/consistency_aware/ca_a0.25_b0.75/raw \
   --level-accuracy-macro-f1 \
   --domain insects
+
