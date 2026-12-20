@@ -398,7 +398,7 @@ def _dataset_history(dataset):
 def create_level_accuracy_macro_f1_table(results_dir, output_dir, domain, save_name=None):
 	results_dir = Path(results_dir)
 	history_path = results_dir / "test_history_gbif.csv"
-	f1_path = results_dir / "gbif_test_macro_f1_summary.csv"
+	f1_path = results_dir / "gbif_test_macrof1_without_unk.csv"
 	history = pd.read_csv(history_path)
 	f1 = pd.read_csv(f1_path)
 	accuracy_columns = [f"{level}_acc" for level in CLASS_LEVELS]
@@ -434,7 +434,7 @@ def create_level_accuracy_macro_f1_table(results_dir, output_dir, domain, save_n
 	output_path = output_dir / f"{save_name or 'gbif_test_accuracy_macro_f1'}.tex"
 	_write_latex_table(
 		table, output_path,
-		caption=f"{domain.title()}: GBIF test accuracy and macro F1 by taxonomic level",
+		caption=f"{domain.title()}: GBIF test accuracy and macro F1 by taxonomic level (macro F1 includes only classes with test samples)",
 		label=f"tab:{domain}-gbif-test-accuracy-macro-f1",
 		float_format="%.3f".__mod__,
 	)
@@ -806,7 +806,7 @@ def main():
 	comparison_group.add_argument(
 		"--level-accuracy-macro-f1",
 		action="store_true",
-		help="Compare GBIF test accuracy and macro F1 from CSVs in the specified run directory.",
+		help="Compare GBIF test accuracy and macro F1 for classes with test samples from CSVs in the specified run directory.",
 	)
 	parser.add_argument(
 		"--gbif-models",
