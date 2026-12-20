@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+"""Provided by co-supervisor """
 """Resolve a species list against the GBIF backbone and download the occurrences.
 
 password = 32JjN!CzkyZ8a2Q

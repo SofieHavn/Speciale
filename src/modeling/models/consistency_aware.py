@@ -156,9 +156,7 @@ class CAFL(nn.Module):
         cafl_in_loss = 0.0
         cafl_de_loss = 0.0
         
-        # ---------------------------------------------------------
         # 1. Backward Induction CAFL_in (Eq. 6, 7, 8)
-        # ---------------------------------------------------------
         # For k = 1 to K-1
         for k in range(self.K - 1):
             P_parent = P_list[k]
@@ -176,9 +174,7 @@ class CAFL(nn.Module):
             
         cafl_in_loss = cafl_in_loss / (self.K - 1)
         
-        # ---------------------------------------------------------
         # 2. Forward Deduction CAFL_de (Eq. 9, 10)
-        # ---------------------------------------------------------
         # For k = 2 to K (Iterating over children)
         for k in range(1, self.K):
             P_parent = P_list[k-1]
