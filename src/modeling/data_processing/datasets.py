@@ -10,9 +10,6 @@ from modeling.data_processing.prepared_dataset import PreparedDataset
 
 
 class AbstractDataset(Dataset, ABC):
-    """
-    
-    """
     def __init__(self, strategy: PreparationStrategy, ext: str):
         self.strategy = strategy
         self.strategy.prepare(ext)

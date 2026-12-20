@@ -245,7 +245,7 @@ DATASETS['Coarse1'] = Dataset({
          87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 255])})
 
 
-
+# Added to this file to support our Scientific version
 DATASETS['Scientific'] = Dataset({
     0: ('Zea mays', (255, 0, 0), [1, 2, 3, 4, 5, 6]),
     1: ('Beta vulgaris', (255, 85, 0), [7, 8, 9, 10, 11, 12]),

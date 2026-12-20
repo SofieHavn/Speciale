@@ -1,7 +1,7 @@
 import torch
 import torch.nn as nn
 
-## heavly inspired by 
+## heavily inspired by 
 ## https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/birds/Birds_ours_resnet.py
 class SimpleHierarchical(nn.Module):
     def __init__(self, model, class_count_dict, feature_size=512):

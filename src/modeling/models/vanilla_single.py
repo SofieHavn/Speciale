@@ -1,6 +1,8 @@
 import torch
 import torch.nn as nn
 
+## heavily inspired by
+## https://github.com/PRIS-CV/Fine-Grained-or-Not/blob/main/birds/Birds_ours_resnet.py
 class VanillaSingle(nn.Module):
     def __init__(self, model, class_count_dict, feature_size=512):
 
@@ -14,12 +16,9 @@ class VanillaSingle(nn.Module):
 
         self.feature_projection = nn.Sequential(
            nn.BatchNorm1d(self.num_ftrs),
-           #nn.Dropout(0.5),
            nn.Linear(self.num_ftrs, feature_size),
            nn.BatchNorm1d(feature_size),
            nn.ELU(inplace=True),
-           #nn.Dropout(0.5),
-           #nn.Linear(feature_size, classes_num),
         )
   
         self.order_classifier = nn.Linear(feature_size, class_count_dict['order'])
@@ -29,12 +28,10 @@ class VanillaSingle(nn.Module):
         
         self.class_count_dict = class_count_dict
      
-    #def forward(self, x, targets):
     def forward(self, x):
         x = self.features(x)
         x = self.pool(x)
 
-        # NOTE: changed
         x = x.flatten(1)
 
         x = self.feature_projection(x) # N * 512
