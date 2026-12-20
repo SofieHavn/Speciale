@@ -1,4 +1,4 @@
-# ignore large data files
+# Ignore large data files
 data/gbif
 
 # Ignore Python environment

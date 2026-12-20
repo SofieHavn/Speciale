@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""Provided by co-supervisor """
+"""Provided by Markos Aivazoglou Vounatsos"""
 """Resolve a species list against the GBIF backbone and download the occurrences.
-
-password = 32JjN!CzkyZ8a2Q
 
 Standalone script — does not import anything from this repository. It is the
 extracted equivalent of the pipeline's ``resolve_keys`` + ``gbif_download``
