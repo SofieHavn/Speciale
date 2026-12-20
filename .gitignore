@@ -1,9 +1,9 @@
 # ignore large data files
 data/gbif
 
-#ignore python environment
+# Ignore Python environment
 .specialeVenv/
-
+venv
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
